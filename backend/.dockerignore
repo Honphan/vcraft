@@ -1,0 +1,14 @@
+node_modules
+dist
+coverage
+src/generated
+uploads
+*.tsbuildinfo
+*.log
+.env
+.env.*
+!.env.example
+.claude
+CLAUDE.md
+Dockerfile
+.dockerignore

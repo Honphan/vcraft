@@ -1,0 +1,48 @@
+import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post } from '@nestjs/common';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
+import { Roles } from '../../common/decorators/roles.decorator.js';
+import type { AuthUser } from '../../common/types/auth-user.js';
+import { UserRole } from '../../generated/prisma/enums.js';
+import { RfqsService } from '../rfqs/rfqs.service.js';
+import { AllocationsService } from './allocations.service.js';
+import { AcceptBidsDto, UpdateAllocationStatusDto } from './dto/allocations.dto.js';
+
+@ApiTags('allocations (điều phối đơn)')
+@ApiBearerAuth()
+@Controller()
+export class AllocationsController {
+  constructor(
+    private readonly allocations: AllocationsService,
+    private readonly rfqs: RfqsService,
+  ) {}
+
+  @Roles(UserRole.BUYER)
+  @Post('rfqs/:rfqId/accept')
+  accept(
+    @CurrentUser('id') userId: string,
+    @Param('rfqId', ParseUUIDPipe) rfqId: string,
+    @Body() dto: AcceptBidsDto,
+  ) {
+    return this.allocations.accept(userId, rfqId, dto);
+  }
+
+  @Get('rfqs/:rfqId/allocations')
+  async listForRfq(
+    @CurrentUser() user: AuthUser,
+    @Param('rfqId', ParseUUIDPipe) rfqId: string,
+  ) {
+    await this.rfqs.findOne(user, rfqId); // kiểm tra quyền xem RFQ
+    return this.allocations.listForRfq(rfqId);
+  }
+
+  @Roles(UserRole.ARTISAN)
+  @Patch('allocations/:id/status')
+  updateStatus(
+    @CurrentUser('id') userId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: UpdateAllocationStatusDto,
+  ) {
+    return this.allocations.updateStatus(userId, id, dto);
+  }
+}

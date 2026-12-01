@@ -1,0 +1,189 @@
+import type {
+  AllocationStatus,
+  ArtworkStatus,
+  BatchStatus,
+  BidStatus,
+  RfqStatus,
+  StepKind,
+  UserRole,
+  UserStatus,
+  WorkshopApproval,
+} from './enums'
+
+/** Kiểu dữ liệu trả về từ backend (JSON). Decimal của Prisma về dạng string. */
+
+export interface Paginated<T> {
+  items: T[]
+  meta: { page: number; limit: number; total: number; totalPages: number }
+}
+
+export interface PaginationParams {
+  page?: number
+  limit?: number
+  q?: string
+}
+
+export interface ApiError {
+  statusCode: number
+  message: string | string[]
+  error?: string
+}
+
+export interface User {
+  id: string
+  email: string
+  fullName: string
+  role: UserRole
+  status: UserStatus
+  mustChangePassword: boolean
+  createdAt: string
+  updatedAt: string
+}
+
+export interface ImageAsset {
+  id: string
+  cloudinaryPublicId: string
+  url: string
+  alt: string | null
+  sortOrder: number
+}
+
+export interface Workshop {
+  id: string
+  ownerId: string
+  slug: string
+  name: string
+  story: string | null
+  address: string | null
+  latitude: string | null
+  longitude: string | null
+  visitingEnabled: boolean
+  visitingHours: string | null
+  approvalStatus: WorkshopApproval
+  approvedAt: string | null
+  createdAt: string
+  images?: ImageAsset[]
+  owner?: Pick<User, 'fullName'> & Partial<Pick<User, 'id' | 'email' | 'status'>>
+  artworks?: Artwork[]
+}
+
+export interface WorkshopPin {
+  id: string
+  slug: string
+  name: string
+  address: string | null
+  latitude: string
+  longitude: string
+  visitingEnabled: boolean
+  visitingHours: string | null
+  images: Pick<ImageAsset, 'url' | 'alt'>[]
+}
+
+export interface Artwork {
+  id: string
+  workshopId: string
+  slug: string
+  title: string
+  theme: string | null
+  story: string | null
+  paperType: string | null
+  technique: string | null
+  displayPrice: string | null
+  coverUrl: string | null
+  status: ArtworkStatus
+  createdAt: string
+  updatedAt: string
+  workshop?: Pick<Workshop, 'id' | 'slug' | 'name'> & Partial<Pick<Workshop, 'address'>>
+  images?: ImageAsset[]
+  batches?: Pick<ProductionBatch, 'batchCode' | 'status' | 'completedAt'>[]
+}
+
+export interface ProductionStep {
+  id: string
+  batchId: string
+  kind: StepKind
+  title: string
+  description: string | null
+  occurredAt: string
+  sortOrder: number
+  images: ImageAsset[]
+}
+
+export interface ProductionBatch {
+  id: string
+  artworkId: string
+  batchCode: string
+  quantity: number
+  status: BatchStatus
+  startedAt: string | null
+  completedAt: string | null
+  publicVisible: boolean
+  createdAt: string
+  artwork?: Pick<Artwork, 'id' | 'title' | 'slug'>
+  steps?: ProductionStep[]
+}
+
+/** Dữ liệu trang truy xuất nguồn gốc (quét QR) */
+export interface TraceData extends ProductionBatch {
+  artwork: Artwork & {
+    images: ImageAsset[]
+    workshop: Pick<Workshop, 'slug' | 'name' | 'story' | 'address' | 'latitude' | 'longitude'> & {
+      owner: { fullName: string }
+    }
+  }
+  steps: ProductionStep[]
+}
+
+export interface Rfq {
+  id: string
+  buyerId: string
+  artworkId: string | null
+  title: string
+  description: string | null
+  quantity: number
+  requiredDate: string | null
+  deliveryAddress: string | null
+  referenceImageUrl: string | null
+  status: RfqStatus
+  version: number
+  sentAt: string | null
+  acceptedAt: string | null
+  deliveredAt: string | null
+  createdAt: string
+  artwork?: Pick<Artwork, 'id' | 'title' | 'slug'> | null
+  bids?: Bid[]
+  _count?: { bids: number; invitations: number }
+}
+
+export interface Bid {
+  id: string
+  rfqId: string
+  workshopId: string
+  unitPrice: string
+  offeredQuantity: number
+  leadDays: number
+  message: string | null
+  status: BidStatus
+  createdAt: string
+  workshop?: Pick<Workshop, 'id' | 'name' | 'slug'>
+  rfq?: Pick<Rfq, 'id' | 'title' | 'quantity' | 'status'>
+  allocation?: OrderAllocation | null
+}
+
+export interface OrderAllocation {
+  id: string
+  bidId: string
+  allocatedQuantity: number
+  status: AllocationStatus
+}
+
+export interface NewsPost {
+  id: string
+  slug: string
+  title: string
+  body: string
+  isPublished: boolean
+  publishedAt: string | null
+  createdAt: string
+  author?: { id: string; fullName: string }
+}

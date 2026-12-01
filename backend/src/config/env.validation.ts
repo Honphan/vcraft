@@ -1,0 +1,62 @@
+import { plainToInstance } from 'class-transformer';
+import {
+  IsIn,
+  IsInt,
+  IsOptional,
+  IsString,
+  IsUrl,
+  MinLength,
+  validateSync,
+} from 'class-validator';
+
+class EnvironmentVariables {
+  @IsOptional()
+  @IsIn(['development', 'production', 'test'])
+  NODE_ENV?: string;
+
+  @IsOptional()
+  @IsInt()
+  PORT?: number;
+
+  @IsString()
+  DATABASE_URL: string;
+
+  @IsString()
+  @MinLength(32)
+  JWT_ACCESS_SECRET: string;
+
+  @IsString()
+  @MinLength(32)
+  JWT_REFRESH_SECRET: string;
+
+  @IsOptional()
+  @IsString()
+  JWT_ACCESS_TTL?: string;
+
+  @IsOptional()
+  @IsInt()
+  JWT_REFRESH_TTL_DAYS?: number;
+
+  @IsOptional()
+  @IsUrl({ require_tld: false })
+  PUBLIC_BASE_URL?: string;
+
+  @IsOptional()
+  @IsUrl({ require_tld: false })
+  FRONTEND_URL?: string;
+}
+
+/** Dừng app ngay khi khởi động nếu .env thiếu hoặc sai. */
+export function validateEnv(config: Record<string, unknown>) {
+  const validated = plainToInstance(EnvironmentVariables, config, {
+    enableImplicitConversion: true,
+  });
+  const errors = validateSync(validated, { skipMissingProperties: false });
+  if (errors.length > 0) {
+    const details = errors
+      .map((e) => `${e.property}: ${Object.values(e.constraints ?? {}).join(', ')}`)
+      .join('\n  ');
+    throw new Error(`Biến môi trường không hợp lệ:\n  ${details}`);
+  }
+  return config;
+}

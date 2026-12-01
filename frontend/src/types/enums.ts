@@ -1,0 +1,98 @@
+/**
+ * Enum đồng bộ với backend/prisma/schema.prisma.
+ * Khi sửa enum ở backend nhớ sửa cả file này.
+ */
+export const UserRole = { ADMIN: 'ADMIN', ARTISAN: 'ARTISAN', BUYER: 'BUYER' } as const
+export type UserRole = (typeof UserRole)[keyof typeof UserRole]
+
+export const UserStatus = { PENDING: 'PENDING', ACTIVE: 'ACTIVE', LOCKED: 'LOCKED' } as const
+export type UserStatus = (typeof UserStatus)[keyof typeof UserStatus]
+
+export const WorkshopApproval = {
+  PENDING: 'PENDING',
+  APPROVED: 'APPROVED',
+  REJECTED: 'REJECTED',
+} as const
+export type WorkshopApproval = (typeof WorkshopApproval)[keyof typeof WorkshopApproval]
+
+export const ArtworkStatus = { DRAFT: 'DRAFT', PUBLISHED: 'PUBLISHED', ARCHIVED: 'ARCHIVED' } as const
+export type ArtworkStatus = (typeof ArtworkStatus)[keyof typeof ArtworkStatus]
+
+export const BatchStatus = {
+  PLANNED: 'PLANNED',
+  IN_PROGRESS: 'IN_PROGRESS',
+  COMPLETED: 'COMPLETED',
+} as const
+export type BatchStatus = (typeof BatchStatus)[keyof typeof BatchStatus]
+
+export const StepKind = {
+  WOODBLOCK_CARVING: 'WOODBLOCK_CARVING',
+  PAPER_COATING: 'PAPER_COATING',
+  COLOR_PREPARATION: 'COLOR_PREPARATION',
+  PRINTING: 'PRINTING',
+  DRYING: 'DRYING',
+  FINISHING: 'FINISHING',
+  OTHER: 'OTHER',
+} as const
+export type StepKind = (typeof StepKind)[keyof typeof StepKind]
+
+export const RfqStatus = {
+  DRAFT: 'DRAFT',
+  SENT: 'SENT',
+  BIDDING: 'BIDDING',
+  ACCEPTED: 'ACCEPTED',
+  IN_PRODUCTION: 'IN_PRODUCTION',
+  DELIVERED: 'DELIVERED',
+  CANCELLED: 'CANCELLED',
+} as const
+export type RfqStatus = (typeof RfqStatus)[keyof typeof RfqStatus]
+
+export const BidStatus = {
+  SUBMITTED: 'SUBMITTED',
+  ACCEPTED: 'ACCEPTED',
+  REJECTED: 'REJECTED',
+  WITHDRAWN: 'WITHDRAWN',
+} as const
+export type BidStatus = (typeof BidStatus)[keyof typeof BidStatus]
+
+export const AllocationStatus = {
+  ASSIGNED: 'ASSIGNED',
+  IN_PRODUCTION: 'IN_PRODUCTION',
+  COMPLETED: 'COMPLETED',
+  CANCELLED: 'CANCELLED',
+} as const
+export type AllocationStatus = (typeof AllocationStatus)[keyof typeof AllocationStatus]
+
+/** Nhãn tiếng Việt để hiển thị */
+export const LABELS: Record<string, string> = {
+  ADMIN: 'Ban quản lý',
+  ARTISAN: 'Nghệ nhân',
+  BUYER: 'Khách hàng',
+  PENDING: 'Chờ duyệt',
+  ACTIVE: 'Hoạt động',
+  LOCKED: 'Đã khoá',
+  APPROVED: 'Đã duyệt',
+  REJECTED: 'Từ chối',
+  PUBLISHED: 'Đang trưng bày',
+  ARCHIVED: 'Lưu trữ',
+  PLANNED: 'Lên kế hoạch',
+  IN_PROGRESS: 'Đang làm',
+  COMPLETED: 'Hoàn thành',
+  WOODBLOCK_CARVING: 'Khắc ván',
+  PAPER_COATING: 'Quét điệp',
+  COLOR_PREPARATION: 'Chế màu',
+  PRINTING: 'In tranh',
+  DRYING: 'Phơi tranh',
+  FINISHING: 'Hoàn thiện',
+  OTHER: 'Khác',
+  DRAFT: 'Nháp',
+  SENT: 'Đã gửi',
+  BIDDING: 'Đang chào giá',
+  ACCEPTED: 'Đã chấp nhận',
+  IN_PRODUCTION: 'Đang sản xuất',
+  DELIVERED: 'Đã giao',
+  CANCELLED: 'Đã huỷ',
+  SUBMITTED: 'Đã gửi giá',
+  WITHDRAWN: 'Đã rút',
+  ASSIGNED: 'Đã giao việc',
+}
