@@ -1,0 +1,39 @@
+import { api } from '@/lib/api-client'
+import type { ProductionBatch, ProductionStep, TraceData } from '@/types/api'
+import type { StepKind } from '@/types/enums'
+
+export interface CreateBatchInput {
+  artworkId: string
+  quantity: number
+  batchCode?: string
+}
+
+export interface CreateStepInput {
+  kind: StepKind
+  title: string
+  description?: string
+  occurredAt: string
+}
+
+export const traceabilityApi = {
+  /** Public — trang quét QR */
+  trace: (batchCode: string) =>
+    api.get<TraceData>(`/public/trace/${encodeURIComponent(batchCode)}`).then((r) => r.data),
+
+  // Artisan
+  mine: () => api.get<ProductionBatch[]>('/batches').then((r) => r.data),
+  byId: (id: string) => api.get<ProductionBatch>(`/batches/${id}`).then((r) => r.data),
+  create: (body: CreateBatchInput) => api.post<ProductionBatch>('/batches', body).then((r) => r.data),
+  addStep: (batchId: string, body: CreateStepInput) =>
+    api.post<ProductionStep>(`/batches/${batchId}/steps`, body).then((r) => r.data),
+  uploadStepImages: (batchId: string, stepId: string, files: File[]) => {
+    const form = new FormData()
+    files.forEach((f) => form.append('images', f))
+    return api.post(`/batches/${batchId}/steps/${stepId}/images`, form).then((r) => r.data)
+  },
+  /** Ảnh QR (PNG) — trả về object URL để hiển thị / tải về */
+  qrObjectUrl: async (batchId: string) => {
+    const res = await api.get<Blob>(`/batches/${batchId}/qr`, { responseType: 'blob' })
+    return URL.createObjectURL(res.data)
+  },
+}

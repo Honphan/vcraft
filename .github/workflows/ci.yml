@@ -1,0 +1,105 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+# Push mới lên cùng nhánh/PR thì huỷ lần chạy cũ
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    name: Backend
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: backend
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: vcraft
+          POSTGRES_PASSWORD: vcraft
+          POSTGRES_DB: vcraft
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U vcraft -d vcraft"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    # Giá trị chỉ dùng cho CI, không phải secret thật
+    env:
+      NODE_ENV: test
+      DATABASE_URL: postgresql://vcraft:vcraft@localhost:5432/vcraft?schema=public
+      JWT_ACCESS_SECRET: ci-access-secret-not-for-production-0000
+      JWT_REFRESH_SECRET: ci-refresh-secret-not-for-production-000
+      CORS_ORIGIN: http://localhost:5173
+      PUBLIC_BASE_URL: http://localhost:3000
+      FRONTEND_URL: http://localhost:5173
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Cài thư viện (kèm prisma generate)
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Build
+        run: npm run build
+
+      - name: Unit test
+        run: npm test
+
+      - name: Migrate database
+        run: npx prisma migrate deploy
+
+      - name: E2E test
+        run: npm run test:e2e
+
+  frontend:
+    name: Frontend
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Cài thư viện
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Test
+        run: npm test
+
+      - name: Build (kèm kiểm tra kiểu)
+        run: npm run build

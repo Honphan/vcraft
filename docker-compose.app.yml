@@ -1,0 +1,90 @@
+# Chạy toàn bộ vCraft (DB + backend + frontend) bằng một lệnh, không cần cài Node hay tạo .env:
+#
+#   docker compose -f docker-compose.app.yml up -d --build
+#
+# Mở http://localhost:8080 (Swagger: http://localhost:8080/api/docs)
+# Tài khoản mẫu: admin@vcraft.vn / Vcraft@123
+#
+# Mọi giá trị đều có mặc định cho máy dev. Khi deploy, đặt các biến dưới đây
+# trong file `.env` cạnh file này (hoặc biến môi trường) để ghi đè:
+#   APP_PORT, APP_URL, POSTGRES_PASSWORD, JWT_ACCESS_SECRET, JWT_REFRESH_SECRET
+
+name: vcraft-app
+
+x-backend-env: &backend-env
+  DATABASE_URL: postgresql://vcraft:${POSTGRES_PASSWORD:-vcraft}@postgres:5432/vcraft?schema=public
+  JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:-dev-access-secret-change-me-when-deploying}
+  JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-dev-refresh-secret-change-me-when-deploying}
+  JWT_ACCESS_TTL: 15m
+  JWT_REFRESH_TTL_DAYS: 7
+  CORS_ORIGIN: ${APP_URL:-http://localhost:8080}
+  # Link ảnh và mã QR trỏ về địa chỉ người dùng mở trong trình duyệt
+  PUBLIC_BASE_URL: ${APP_URL:-http://localhost:8080}
+  FRONTEND_URL: ${APP_URL:-http://localhost:8080}
+  UPLOAD_DIR: uploads
+  MAX_UPLOAD_MB: 10
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: vcraft
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-vcraft}
+      POSTGRES_DB: vcraft
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U vcraft -d vcraft"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # Chạy một lần mỗi khi khởi động: tạo/cập nhật bảng rồi nạp dữ liệu mẫu (seed chạy lại vẫn an toàn)
+  migrate:
+    build:
+      context: ./backend
+      target: build
+    environment:
+      <<: *backend-env
+      NODE_ENV: production
+    command: sh -c "npx prisma migrate deploy && npx prisma db seed"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  api:
+    build:
+      context: ./backend
+      target: runtime
+    restart: unless-stopped
+    environment:
+      <<: *backend-env
+      NODE_ENV: production
+      PORT: 3000
+    volumes:
+      - uploads:/app/uploads
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 15s
+
+  web:
+    build:
+      context: ./frontend
+    restart: unless-stopped
+    ports:
+      - "${APP_PORT:-8080}:80"
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  pgdata:
+  uploads:

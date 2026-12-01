@@ -1,0 +1,370 @@
+// vCraft — tranh Đông Hồ
+// Schema dựng theo docs/ERD.drawio.pdf: 14 bảng, chia 4 nhóm nghiệp vụ.
+// Quy ước: model PascalCase, field camelCase, @@map / @map về snake_case trong DB.
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "esm"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ───────────────────────── ENUMS ─────────────────────────
+
+enum UserRole {
+  ADMIN
+  ARTISAN
+  BUYER
+
+  @@map("user_role")
+}
+
+enum UserStatus {
+  PENDING // artisan mới đăng ký, chờ BQL duyệt
+  ACTIVE
+  LOCKED
+
+  @@map("user_status")
+}
+
+enum WorkshopApproval {
+  PENDING
+  APPROVED
+  REJECTED
+
+  @@map("workshop_approval")
+}
+
+enum ArtworkStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+
+  @@map("artwork_status")
+}
+
+enum BatchStatus {
+  PLANNED
+  IN_PROGRESS
+  COMPLETED
+
+  @@map("batch_status")
+}
+
+/// Các công đoạn làm tranh Đông Hồ
+enum StepKind {
+  WOODBLOCK_CARVING // khắc ván
+  PAPER_COATING // quét điệp lên giấy dó
+  COLOR_PREPARATION // chế màu từ nguyên liệu tự nhiên
+  PRINTING // in từng màu
+  DRYING // phơi tranh
+  FINISHING // hoàn thiện, đóng gói
+  OTHER
+
+  @@map("step_kind")
+}
+
+/// Quotation State Machine — xem src/modules/rfqs/rfq-state-machine.ts
+enum RfqStatus {
+  DRAFT
+  SENT
+  BIDDING
+  ACCEPTED
+  IN_PRODUCTION
+  DELIVERED
+  CANCELLED
+
+  @@map("rfq_status")
+}
+
+enum BidStatus {
+  SUBMITTED
+  ACCEPTED
+  REJECTED
+  WITHDRAWN
+
+  @@map("bid_status")
+}
+
+enum AllocationStatus {
+  ASSIGNED
+  IN_PRODUCTION
+  COMPLETED
+  CANCELLED
+
+  @@map("allocation_status")
+}
+
+// ───────────────────── 01. TÀI KHOẢN ─────────────────────
+
+model User {
+  id                 String     @id @default(uuid()) @db.Uuid
+  email              String     @unique @db.VarChar(255)
+  passwordHash       String     @map("password_hash") @db.VarChar(255)
+  fullName           String     @map("full_name") @db.VarChar(160)
+  role               UserRole
+  status             UserStatus @default(ACTIVE)
+  mustChangePassword Boolean    @default(false) @map("must_change_password")
+  createdAt          DateTime   @default(now()) @map("created_at")
+  updatedAt          DateTime   @updatedAt @map("updated_at")
+
+  sessions          AuthSession[]
+  newsPosts         NewsPost[]
+  ownedWorkshop     Workshop?     @relation("WorkshopOwner")
+  approvedWorkshops Workshop[]    @relation("WorkshopApprover")
+  rfqs              Rfq[]
+
+  @@map("users")
+}
+
+model AuthSession {
+  id               String    @id @default(uuid()) @db.Uuid
+  userId           String    @map("user_id") @db.Uuid
+  refreshTokenHash String    @unique @map("refresh_token_hash") @db.VarChar(128)
+  expiresAt        DateTime  @map("expires_at")
+  revokedAt        DateTime? @map("revoked_at")
+  deviceLabel      String?   @map("device_label") @db.VarChar(160)
+  createdAt        DateTime  @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("auth_sessions")
+}
+
+model NewsPost {
+  id          String    @id @default(uuid()) @db.Uuid
+  authorId    String    @map("author_id") @db.Uuid
+  slug        String    @unique @db.VarChar(180)
+  title       String    @db.VarChar(240)
+  body        String    @db.Text
+  isPublished Boolean   @default(false) @map("is_published")
+  publishedAt DateTime? @map("published_at")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+
+  author User @relation(fields: [authorId], references: [id])
+
+  @@index([authorId])
+  @@index([isPublished, publishedAt])
+  @@map("news_posts")
+}
+
+// ───────────────────── 02. TRIỂN LÃM ─────────────────────
+
+model Workshop {
+  id              String           @id @default(uuid()) @db.Uuid
+  ownerId         String           @unique @map("owner_id") @db.Uuid
+  slug            String           @unique @db.VarChar(180)
+  name            String           @db.VarChar(200)
+  story           String?          @db.Text
+  address         String?          @db.VarChar(400)
+  latitude        Decimal?         @db.Decimal(9, 6)
+  longitude       Decimal?         @db.Decimal(9, 6)
+  visitingEnabled Boolean          @default(false) @map("visiting_enabled")
+  visitingHours   String?          @map("visiting_hours") @db.VarChar(200)
+  approvalStatus  WorkshopApproval @default(PENDING) @map("approval_status")
+  approvedById    String?          @map("approved_by_id") @db.Uuid
+  approvedAt      DateTime?        @map("approved_at")
+  createdAt       DateTime         @default(now()) @map("created_at")
+  updatedAt       DateTime         @updatedAt @map("updated_at")
+
+  owner       User            @relation("WorkshopOwner", fields: [ownerId], references: [id])
+  approvedBy  User?           @relation("WorkshopApprover", fields: [approvedById], references: [id])
+  images      WorkshopImage[]
+  artworks    Artwork[]
+  invitations RfqInvitation[]
+  bids        Bid[]
+
+  @@index([approvalStatus])
+  @@map("workshops")
+}
+
+/// cloudinaryPublicId giữ tên theo ERD; với LocalStorageProvider nó chứa storage key.
+model WorkshopImage {
+  id                 String  @id @default(uuid()) @db.Uuid
+  workshopId         String  @map("workshop_id") @db.Uuid
+  cloudinaryPublicId String  @unique @map("cloudinary_public_id") @db.VarChar(220)
+  url                String  @db.Text
+  alt                String? @db.VarChar(200)
+  sortOrder          Int     @default(0) @map("sort_order")
+
+  workshop Workshop @relation(fields: [workshopId], references: [id], onDelete: Cascade)
+
+  @@index([workshopId])
+  @@map("workshop_images")
+}
+
+model Artwork {
+  id           String        @id @default(uuid()) @db.Uuid
+  workshopId   String        @map("workshop_id") @db.Uuid
+  slug         String        @unique @db.VarChar(180)
+  title        String        @db.VarChar(240)
+  theme        String?       @db.VarChar(120)
+  story        String?       @db.Text
+  paperType    String?       @map("paper_type") @db.VarChar(120)
+  technique    String?       @db.VarChar(160)
+  displayPrice Decimal?      @map("display_price") @db.Decimal(14, 2)
+  coverUrl     String?       @map("cover_url") @db.Text
+  status       ArtworkStatus @default(DRAFT)
+  createdAt    DateTime      @default(now()) @map("created_at")
+  updatedAt    DateTime      @updatedAt @map("updated_at")
+
+  workshop Workshop          @relation(fields: [workshopId], references: [id], onDelete: Cascade)
+  images   ArtworkImage[]
+  batches  ProductionBatch[]
+  rfqs     Rfq[]
+
+  @@index([workshopId])
+  @@index([status])
+  @@map("artworks")
+}
+
+model ArtworkImage {
+  id                 String  @id @default(uuid()) @db.Uuid
+  artworkId          String  @map("artwork_id") @db.Uuid
+  cloudinaryPublicId String  @unique @map("cloudinary_public_id") @db.VarChar(220)
+  url                String  @db.Text
+  alt                String? @db.VarChar(200)
+  sortOrder          Int     @default(0) @map("sort_order")
+
+  artwork Artwork @relation(fields: [artworkId], references: [id], onDelete: Cascade)
+
+  @@index([artworkId])
+  @@map("artwork_images")
+}
+
+// ───────────────────── 03. TRUY XUẤT ─────────────────────
+
+model ProductionBatch {
+  id            String      @id @default(uuid()) @db.Uuid
+  artworkId     String      @map("artwork_id") @db.Uuid
+  batchCode     String      @unique @map("batch_code") @db.VarChar(50)
+  quantity      Int
+  status        BatchStatus @default(PLANNED)
+  startedAt     DateTime?   @map("started_at")
+  completedAt   DateTime?   @map("completed_at")
+  publicVisible Boolean     @default(true) @map("public_visible")
+  createdAt     DateTime    @default(now()) @map("created_at")
+  updatedAt     DateTime    @updatedAt @map("updated_at")
+
+  artwork Artwork          @relation(fields: [artworkId], references: [id], onDelete: Cascade)
+  steps   ProductionStep[]
+
+  @@index([artworkId])
+  @@map("production_batches")
+}
+
+model ProductionStep {
+  id          String   @id @default(uuid()) @db.Uuid
+  batchId     String   @map("batch_id") @db.Uuid
+  kind        StepKind
+  title       String   @db.VarChar(200)
+  description String?  @db.Text
+  occurredAt  DateTime @map("occurred_at")
+  sortOrder   Int      @default(0) @map("sort_order")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  batch  ProductionBatch       @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  images ProductionStepImage[]
+
+  @@index([batchId])
+  @@map("production_steps")
+}
+
+model ProductionStepImage {
+  id                 String  @id @default(uuid()) @db.Uuid
+  stepId             String  @map("step_id") @db.Uuid
+  cloudinaryPublicId String  @unique @map("cloudinary_public_id") @db.VarChar(220)
+  url                String  @db.Text
+  alt                String? @db.VarChar(200)
+  sortOrder          Int     @default(0) @map("sort_order")
+
+  step ProductionStep @relation(fields: [stepId], references: [id], onDelete: Cascade)
+
+  @@index([stepId])
+  @@map("production_step_images")
+}
+
+// ───────────────────── 04. BÁO GIÁ ─────────────────────
+
+model Rfq {
+  id                String    @id @default(uuid()) @db.Uuid
+  buyerId           String    @map("buyer_id") @db.Uuid
+  artworkId         String?   @map("artwork_id") @db.Uuid
+  title             String    @db.VarChar(240)
+  description       String?   @db.Text
+  quantity          Int
+  requiredDate      DateTime? @map("required_date") @db.Date
+  deliveryAddress   String?   @map("delivery_address") @db.VarChar(400)
+  referenceImageUrl String?   @map("reference_image_url") @db.Text
+  status            RfqStatus @default(DRAFT)
+  /// Optimistic lock: mọi lần đổi trạng thái phải kèm version hiện tại
+  version           Int       @default(0)
+  sentAt            DateTime? @map("sent_at")
+  acceptedAt        DateTime? @map("accepted_at")
+  deliveredAt       DateTime? @map("delivered_at")
+  createdAt         DateTime  @default(now()) @map("created_at")
+  updatedAt         DateTime  @updatedAt @map("updated_at")
+
+  buyer       User            @relation(fields: [buyerId], references: [id])
+  artwork     Artwork?        @relation(fields: [artworkId], references: [id], onDelete: SetNull)
+  invitations RfqInvitation[]
+  bids        Bid[]
+
+  @@index([buyerId])
+  @@index([status])
+  @@map("rfqs")
+}
+
+model RfqInvitation {
+  id         String   @id @default(uuid()) @db.Uuid
+  rfqId      String   @map("rfq_id") @db.Uuid
+  workshopId String   @map("workshop_id") @db.Uuid
+  invitedAt  DateTime @default(now()) @map("invited_at")
+
+  rfq      Rfq      @relation(fields: [rfqId], references: [id], onDelete: Cascade)
+  workshop Workshop @relation(fields: [workshopId], references: [id], onDelete: Cascade)
+
+  @@unique([rfqId, workshopId])
+  @@index([workshopId])
+  @@map("rfq_invitations")
+}
+
+model Bid {
+  id              String    @id @default(uuid()) @db.Uuid
+  rfqId           String    @map("rfq_id") @db.Uuid
+  workshopId      String    @map("workshop_id") @db.Uuid
+  unitPrice       Decimal   @map("unit_price") @db.Decimal(14, 2)
+  offeredQuantity Int       @map("offered_quantity")
+  leadDays        Int       @map("lead_days")
+  message         String?   @db.Text
+  status          BidStatus @default(SUBMITTED)
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+
+  rfq        Rfq              @relation(fields: [rfqId], references: [id], onDelete: Cascade)
+  workshop   Workshop         @relation(fields: [workshopId], references: [id], onDelete: Cascade)
+  allocation OrderAllocation?
+
+  /// Mỗi xưởng báo giá tối đa một lần cho một RFQ
+  @@unique([rfqId, workshopId])
+  @@index([workshopId])
+  @@map("bids")
+}
+
+model OrderAllocation {
+  id                String           @id @default(uuid()) @db.Uuid
+  bidId             String           @unique @map("bid_id") @db.Uuid
+  allocatedQuantity Int              @map("allocated_quantity")
+  status            AllocationStatus @default(ASSIGNED)
+  createdAt         DateTime         @default(now()) @map("created_at")
+  updatedAt         DateTime         @updatedAt @map("updated_at")
+
+  bid Bid @relation(fields: [bidId], references: [id], onDelete: Cascade)
+
+  @@map("order_allocations")
+}

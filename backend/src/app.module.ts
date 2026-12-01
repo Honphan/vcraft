@@ -1,0 +1,51 @@
+import { Module } from '@nestjs/common';
+import { ConfigModule } from '@nestjs/config';
+import { APP_FILTER, APP_GUARD } from '@nestjs/core';
+import { PrismaExceptionFilter } from './common/filters/prisma-exception.filter.js';
+import { JwtAuthGuard } from './common/guards/jwt-auth.guard.js';
+import { RolesGuard } from './common/guards/roles.guard.js';
+import { configuration } from './config/configuration.js';
+import { validateEnv } from './config/env.validation.js';
+import { HealthController } from './health/health.controller.js';
+import { AllocationsModule } from './modules/allocations/allocations.module.js';
+import { ArtworksModule } from './modules/artworks/artworks.module.js';
+import { AuthModule } from './modules/auth/auth.module.js';
+import { BidsModule } from './modules/bids/bids.module.js';
+import { NewsModule } from './modules/news/news.module.js';
+import { ProductionBatchesModule } from './modules/production-batches/production-batches.module.js';
+import { RfqsModule } from './modules/rfqs/rfqs.module.js';
+import { UsersModule } from './modules/users/users.module.js';
+import { WorkshopsModule } from './modules/workshops/workshops.module.js';
+import { PrismaModule } from './prisma/prisma.module.js';
+import { StorageModule } from './storage/storage.module.js';
+
+@Module({
+  imports: [
+    ConfigModule.forRoot({
+      isGlobal: true,
+      load: [configuration],
+      validate: validateEnv,
+    }),
+    PrismaModule,
+    StorageModule,
+
+    // Nghiệp vụ
+    AuthModule,
+    UsersModule,
+    WorkshopsModule,
+    ArtworksModule,
+    ProductionBatchesModule,
+    RfqsModule,
+    BidsModule,
+    AllocationsModule,
+    NewsModule,
+  ],
+  controllers: [HealthController],
+  providers: [
+    // Thứ tự quan trọng: xác thực JWT trước, rồi mới kiểm tra vai trò
+    { provide: APP_GUARD, useClass: JwtAuthGuard },
+    { provide: APP_GUARD, useClass: RolesGuard },
+    { provide: APP_FILTER, useClass: PrismaExceptionFilter },
+  ],
+})
+export class AppModule {}
