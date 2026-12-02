@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="256" height="256" fill="none">
+  <title>vCraft Đông Hồ — Gà Đại Cát Mộc Bản</title>
+  <path d="M22 4H98L116 22V98L98 116H22L4 98V22L22 4Z" fill="#FBF6EC" stroke="#252521" stroke-width="4" />
+  <path d="M25.5 10H94.5L110 25.5V94.5L94.5 110H25.5L10 94.5V25.5L25.5 10Z" stroke="#A33C36" stroke-width="1.6" />
+  <path d="M55 56C51 30 33 17 15 26C27 26 39 36 45 55Z" fill="#252521" />
+  <path d="M51 62C44 41 25 33 13 45C25 43 36 49 44 62Z" fill="#365B56" />
+  <path d="M50 69C41 55 24 52 15 64C26 61 36 64 45 72Z" fill="#A33C36" />
+  <path d="M54 75C41 72 28 74 20 82C32 82 44 80 55 78Z" fill="#252521" />
+  <path d="M69 36C66 43 64 50 61 55C55 57 49 63 48 71C47 80 54 88 65 90L62 96H67L70 90C83 89 94 78 94 64C94 55 89 47 85 40C86 35 85 30 81 28C76 26 71 29 69 36Z" fill="#252521" />
+  <path d="M68 30C65 25 67 19 72 20C74 15 80 15 82 20C86 18 91 22 89 27C92 28 91 33 85 33H71Z" fill="#A33C36" />
+  <path d="M84 33C90 31.5 95.5 32.5 99 35C94 36.5 90 37 86 37.5L96 39.5C92 41 88 41 84 40Z" fill="#CFAC54" stroke="#252521" stroke-width="1.2" stroke-linejoin="round" />
+  <path d="M84 40C89 41 91 45.5 87.5 48.5C84.5 50.5 81.5 47.5 81.5 43.5Z" fill="#A33C36" />
+  <circle cx="78.5" cy="34.8" r="3" fill="#FBF6EC" />
+  <circle cx="79.2" cy="34.8" r="1.5" fill="#252521" />
+  <path d="M66 46C72 48.5 79 48.5 85 46L89.5 57.5L84.5 56L81.5 60L76.5 57.5L73 61L68.5 57.5L64.5 60L61.5 56.5Z" fill="#CFAC54" />
+  <path d="M68 48L66 56M73.5 49L72.5 58M79 49L79.5 57.5M84 48L86 55.5" stroke="#252521" stroke-width="1.4" stroke-linecap="round" />
+  <path d="M53 67C60 62 73 61 84 67C82 76 73 83 61 83C54 83 50 75 53 67Z" fill="#A33C36" />
+  <path d="M58 71.5C65 68.5 73 69.5 79 72.5M58 76.8C64.5 75.5 70.5 75.8 75.5 77.8" stroke="#FBF6EC" stroke-width="1.8" stroke-linecap="round" />
+  <path d="M64 91L61 101M61 101L53 102M61 101L66 103M61 101L69 100" stroke="#252521" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
+  <path d="M77 88L80 95.5L86.5 95.5M80 95.5L84 99.5" stroke="#252521" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
+  <path d="M35 103C47 100 62 105 76 101.5C83 100 88 101.5 93 102.5" stroke="#365B56" stroke-width="2.6" stroke-linecap="round" />
+</svg>
