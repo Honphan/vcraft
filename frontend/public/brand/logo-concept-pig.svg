@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="256" height="256" fill="none">
+  <title>vCraft Đông Hồ — Biểu trưng phụ: Lợn Âm Dương</title>
+  <path d="M12 4H108L116 12V108L108 116H12L4 108V12L12 4Z" fill="#FBF6EC" stroke="#A33C36" stroke-width="5" />
+  <path d="M16 11H104L109 16V104L104 109H16L11 104V16L16 11Z" stroke="#252521" stroke-width="1.4" />
+  <path d="M40 34C50 27 63 30 74 31C85 32 94 30 100 38L96 44C87 39 77 40 68 40C58 39 48 38 40 41Z" fill="#A33C36" />
+  <path d="M24 57C24 45 31 38 41 36C51 34 61 37 72 37C85 37 97 35 103 47C108 57 106 74 96 83L93 95H86L84 86C73 89 58 89 48 85L44 95H37L38 81C30 78 25 73 23 67C18 66 15 62 17 58C19 55 22 56 24 57Z" fill="#252521" />
+  <path d="M51 85L53 93H58L58 86Z" fill="#365B56" />
+  <path d="M76 86L78 93H83L82 85Z" fill="#365B56" />
+  <ellipse cx="18.5" cy="60.5" rx="4.5" ry="5.5" transform="rotate(-14 18.5 60.5)" fill="#A33C36" stroke="#252521" stroke-width="1.4" />
+  <circle cx="17.2" cy="59.5" r="1" fill="#FBF6EC" />
+  <circle cx="20" cy="61" r="1" fill="#FBF6EC" />
+  <path d="M21 68C25 71 30 70 33 67" stroke="#FBF6EC" stroke-width="1.8" stroke-linecap="round" />
+  <path d="M31 38C31 32 35 27 40 26C41 31 39 35 36 38Z" fill="#A33C36" stroke="#252521" stroke-width="1.4" />
+  <path d="M40 42C47 40 53 37 56 32C56 40 52 47 44 48Z" fill="#A33C36" stroke="#FBF6EC" stroke-width="1.3" stroke-linejoin="round" />
+  <path d="M27 51C30 47 36 47 39 51C36 54 30 54 27 51Z" fill="#FBF6EC" />
+  <circle cx="33" cy="50.8" r="2.1" fill="#365B56" />
+  <circle cx="33" cy="50.8" r="0.9" fill="#252521" />
+  <path d="M46 56C53 59 55 70 48 77C43 81 36 80 33 77C40 76 45 72 46 66C47 61 46 58 46 56Z" fill="#CFAC54" />
+  <circle cx="71" cy="62" r="15.5" fill="#FBF6EC" />
+  <path d="M71 47.5A14.5 14.5 0 0 0 71 76.5A7.25 7.25 0 0 0 71 62A7.25 7.25 0 0 1 71 47.5Z" fill="#CFAC54" />
+  <path d="M71 47.5A14.5 14.5 0 0 1 71 76.5A7.25 7.25 0 0 0 71 62A7.25 7.25 0 0 1 71 47.5Z" fill="#365B56" />
+  <circle cx="71" cy="54.75" r="2.3" fill="#CFAC54" />
+  <circle cx="71" cy="69.25" r="2.3" fill="#365B56" />
+  <path d="M90 51C95 56 96 67 90 74C99 70 101 57 94 49Z" fill="#A33C36" />
+  <path d="M103 61C108.5 59 111 65 108 70C106 73 103 72 102 69C105 69 106 66 104 64Z" fill="#A33C36" />
+  <path d="M64 104V96" stroke="#365B56" stroke-width="1.8" stroke-linecap="round" />
+  <path d="M64 97.5C61 94 55.5 95 53.5 98.5C57.5 100 61 99.5 64 97.5Z" fill="#365B56" />
+  <path d="M64 97.5C67 94 72.5 95 74.5 98.5C70.5 100 67 99.5 64 97.5Z" fill="#365B56" />
+  <path d="M64 96.5C62.2 93 64 90.5 64 90.5C64 90.5 65.8 93 64 96.5Z" fill="#CFAC54" />
+</svg>

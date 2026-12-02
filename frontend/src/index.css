@@ -8,13 +8,17 @@
 @custom-variant dark (&:is(.dark *));
 
 /*
- * Bảng màu lấy cảm hứng từ tranh Đông Hồ (màu tự nhiên):
- *   giấy điệp (nền ánh vỏ sò) · đỏ son (sỏi son) · đen than (lá tre đốt)
- *   vàng hoè (hoa hoè) · xanh chàm (lá chàm) · xanh lục (lá hoè/lá chàm phối)
+ * Bảng màu & hệ chữ lấy cảm hứng từ tranh dân gian Đông Hồ:
+ *   giấy điệp (#FAF6EE) · đỏ son (#8A251A) · đen than (#1B1716)
+ *   vàng hoè (#C89538) · xanh chàm (#27483E) · xanh lục (#355E52)
  */
 @theme inline {
-    --font-heading: 'Noto Serif Variable', Georgia, serif;
-    --font-sans: 'Geist Variable', sans-serif;
+    --font-heading: 'Source Serif 4', 'Noto Serif Variable', Georgia, serif;
+    --font-serif: 'Source Serif 4', 'Noto Serif Variable', Georgia, serif;
+    --font-hero: 'Merienda', 'Source Serif 4', Georgia, serif;
+    --font-artwork: 'Source Serif 4', Georgia, 'Times New Roman', serif;
+    --font-sans: 'Be Vietnam Pro', 'Geist Variable', system-ui, -apple-system, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
 
     --color-diep: var(--diep);
     --color-son: var(--son);
@@ -64,46 +68,48 @@
 }
 
 :root {
-    /* Màu thương hiệu */
-    --diep: oklch(0.965 0.018 85);
-    --son: oklch(0.53 0.17 32);
-    --than: oklch(0.23 0.012 60);
-    --hoe: oklch(0.84 0.14 88);
-    --cham: oklch(0.42 0.08 250);
-    --luc: oklch(0.52 0.09 150);
+    --diep: #FAF6EE;
+    --son: #8A251A;
+    --than: #1B1716;
+    --hoe: #C89538;
+    --cham: #27483E;
+    --luc: #355E52;
 
-    --background: var(--diep);
-    --foreground: var(--than);
-    --card: oklch(0.985 0.01 85);
-    --card-foreground: var(--than);
-    --popover: oklch(0.985 0.01 85);
-    --popover-foreground: var(--than);
-    --primary: var(--son);
-    --primary-foreground: oklch(0.98 0.01 85);
-    --secondary: oklch(0.92 0.05 88);
-    --secondary-foreground: var(--than);
-    --muted: oklch(0.93 0.02 80);
-    --muted-foreground: oklch(0.48 0.02 60);
-    --accent: oklch(0.9 0.08 88);
-    --accent-foreground: var(--than);
-    --destructive: oklch(0.577 0.245 27.325);
-    --border: oklch(0.87 0.03 75);
-    --input: oklch(0.87 0.03 75);
-    --ring: var(--son);
+    --background: #FAF6EE;
+    --foreground: #1B1716;
+    --card: #FCFAF5;
+    --card-foreground: #1B1716;
+    --popover: #FCFAF5;
+    --popover-foreground: #1B1716;
+    --primary: #8A251A;
+    --primary-foreground: #FAF6EE;
+    --secondary: #F4EDE0;
+    --secondary-foreground: #2D2625;
+    --muted: #F4EDE0;
+    --muted-foreground: #6E615E;
+    --accent: #F8EED8;
+    --accent-foreground: #1B1716;
+    --destructive: #801F20;
+    --border: #E4D7C5;
+    --input: #D8C5A5;
+    --ring: #8A251A;
     --chart-1: var(--son);
     --chart-2: var(--cham);
     --chart-3: var(--hoe);
     --chart-4: var(--luc);
     --chart-5: var(--than);
     --radius: 0.5rem;
-    --sidebar: oklch(0.94 0.025 82);
-    --sidebar-foreground: var(--than);
-    --sidebar-primary: var(--son);
-    --sidebar-primary-foreground: oklch(0.98 0.01 85);
-    --sidebar-accent: oklch(0.9 0.05 85);
-    --sidebar-accent-foreground: var(--than);
-    --sidebar-border: oklch(0.87 0.03 75);
-    --sidebar-ring: var(--son);
+    --sidebar: #F4EDE0;
+    --sidebar-foreground: #1B1716;
+    --sidebar-primary: #8A251A;
+    --sidebar-primary-foreground: #FAF6EE;
+    --sidebar-accent: #EAE0CF;
+    --sidebar-accent-foreground: #1B1716;
+    --sidebar-border: #E4D7C5;
+    --sidebar-ring: #8A251A;
+
+    --primitive-shadow-frame: 0 10px 30px rgba(27, 23, 22, 0.06);
+    --primitive-shadow-panel: 0 20px 45px rgba(27, 23, 22, 0.14);
 }
 
 .dark {
@@ -139,16 +145,330 @@
   * {
     @apply border-border outline-ring/50;
   }
+  html {
+    @apply font-sans;
+    scroll-behavior: smooth;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+    font-optical-sizing: auto;
+  }
   body {
     @apply bg-background text-foreground;
+    min-block-size: 100dvh;
+    overflow-x: clip;
+    position: relative;
   }
   button:not(:disabled), [role="button"]:not(:disabled) {
     cursor: pointer;
+    touch-action: manipulation;
   }
+  h1, h2, h3, h4 {
+    font-family: var(--font-heading);
+    text-wrap: balance;
+    letter-spacing: -0.012em;
+    scroll-margin-top: 6rem;
+  }
+  p {
+    text-wrap: pretty;
+    overflow-wrap: break-word;
+  }
+  dialog:modal {
+    overscroll-behavior: contain;
+  }
+  dialog::backdrop {
+    background: rgba(27, 23, 22, 0.68);
+    backdrop-filter: blur(4px);
+    overflow: hidden;
+    overscroll-behavior: contain;
+  }
+  input:user-invalid,
+  textarea:user-invalid,
+  select:user-invalid {
+    border-color: var(--destructive);
+  }
+}
+
+/* Tactile unbleached giấy dó paper texture & warm parchment scrollbar */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  pointer-events: none;
+  opacity: 0.032;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+.skip-link {
+  position: fixed;
+  inset-block-start: -100%;
+  inset-inline-start: 1rem;
+  z-index: 100;
+  padding: 0.75rem 1.25rem;
+  background-color: var(--foreground);
+  color: var(--background);
+  font-size: 0.875rem;
+  font-weight: 600;
+  border-radius: 9999px;
+  text-decoration: none;
+}
+
+.skip-link:focus {
+  inset-block-start: 1rem;
+}
+
+.editorial-eyebrow {
+  font-family: var(--font-sans);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.45;
+  letter-spacing: 0.04em;
+}
+
+/* Archival Đông Hồ Exhibition Placard Card (staggered dual-layer giấy dó quét điệp sheet) */
+.artwork-archival-card {
+  position: relative;
+  background-color: #F8F3E6;
+  background-image:
+    radial-gradient(#d6c29e 0.75px, transparent 0.75px),
+    radial-gradient(#e5d8be 0.75px, #F8F3E6 0.75px);
+  background-size: 30px 30px;
+  background-position: 0 0, 15px 15px;
+  border: 1px solid #DECDB3;
+  box-shadow: 0 12px 28px -8px rgba(68, 38, 23, 0.14);
+  transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 280ms ease, border-color 240ms ease;
+}
+
+.artwork-archival-card:hover {
+  transform: translateY(-4px);
+  border-color: #CFB896;
+  box-shadow: 0 16px 36px -6px rgba(68, 38, 23, 0.22);
+}
+
+/* Carved Woodblock Printing Mold Buttons (Khuôn In Mộc Bản Đông Hồ) */
+.antique-btn {
+  --wood-face: #8E241E;
+  --wood-face-hover: #7A1E19;
+  --wood-edge: #561410;
+  --wood-ledge: #45100C;
+  --wood-highlight: rgba(250, 246, 238, 0.24);
+  --wood-grain-opacity: 0.14;
+  --wood-grain-img: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='24' viewBox='0 0 140 24' fill='none'%3E%3Cpath d='M0 3.5 C34 2.2 68 4.8 104 3.4 C118 2.9 130 3.7 140 3.3 M0 9.2 C28 10.4 62 8.1 96 9.3 C114 9.9 128 8.8 140 9.1 M0 15.1 C42 13.8 84 16.2 120 14.9 C129 14.6 135 15.2 140 15 M0 20.6 C36 21.7 76 19.6 112 20.8 C124 21.2 133 20.4 140 20.7' stroke='%231B1716' stroke-width='0.75' stroke-opacity='0.65'/%3E%3Cpath d='M12 6.4 H56 M88 12.2 H132 M22 18 H74' stroke='%23FAF6EE' stroke-width='0.5' stroke-opacity='0.45'/%3E%3C/svg%3E");
+  --wood-groove-img: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 64 64' fill='none'%3E%3Cpath d='M7.5 3.5 H56.5 V7.5 H60.5 V56.5 H56.5 V60.5 H7.5 V56.5 H3.5 V7.5 H7.5 Z' stroke='%23FAF6EE' stroke-width='1.3' stroke-opacity='0.62'/%3E%3Cpath d='M7.5 10.6 H10.6 V7.5 M56.5 10.6 H53.4 V7.5 M7.5 53.4 H10.6 V56.5 M56.5 53.4 H53.4 V56.5' stroke='%23FAF6EE' stroke-width='1.05' stroke-opacity='0.46'/%3E%3Crect x='3.1' y='3.1' width='2.6' height='2.6' fill='%23FAF6EE' fill-opacity='0.68'/%3E%3Crect x='58.3' y='3.1' width='2.6' height='2.6' fill='%23FAF6EE' fill-opacity='0.68'/%3E%3Crect x='3.1' y='58.3' width='2.6' height='2.6' fill='%23FAF6EE' fill-opacity='0.68'/%3E%3Crect x='58.3' y='58.3' width='2.6' height='2.6' fill='%23FAF6EE' fill-opacity='0.68'/%3E%3C/svg%3E");
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: 3px;
+  border: 1.5px solid var(--wood-edge);
+  background-color: var(--wood-face);
+  box-shadow:
+    inset 0 1px 0 var(--wood-highlight),
+    inset 0 -1.5px 0 rgba(27, 23, 22, 0.22),
+    0 3px 0 var(--wood-ledge),
+    0 7px 16px -6px rgba(27, 23, 22, 0.26);
+  transition:
+    transform 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 180ms ease,
+    border-color 180ms ease,
+    color 180ms ease;
+}
+
+.antique-btn::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image: var(--wood-grain-img);
+  background-repeat: repeat;
+  background-size: 140px 24px;
+  opacity: var(--wood-grain-opacity);
+}
+
+.antique-btn::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  border: 14px solid transparent;
+  border-image-source: var(--wood-groove-img);
+  border-image-slice: 14;
+  border-image-width: 14px;
+  border-image-repeat: stretch;
+}
+
+.antique-btn:hover:not(:disabled) {
+  background-color: var(--wood-face-hover);
+  transform: translateY(-1px);
+  box-shadow:
+    inset 0 1px 0 var(--wood-highlight),
+    inset 0 -1.5px 0 rgba(27, 23, 22, 0.26),
+    0 4px 0 var(--wood-ledge),
+    0 11px 20px -7px rgba(27, 23, 22, 0.32);
+}
+
+.antique-btn:active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow:
+    inset 0 1.5px 2px rgba(27, 23, 22, 0.25),
+    0 0 0 var(--wood-ledge),
+    0 1px 3px rgba(27, 23, 22, 0.18);
+}
+
+.antique-btn-primary {
+  --wood-face: #8E241E;
+  --wood-face-hover: #791C17;
+  --wood-edge: #571410;
+  --wood-ledge: #440F0B;
+  color: #FAF6EE;
+}
+
+.antique-btn-secondary {
+  --wood-face: #234339;
+  --wood-face-hover: #1B362D;
+  --wood-edge: #132821;
+  --wood-ledge: #0D1E18;
+  --wood-groove-img: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 64 64' fill='none'%3E%3Cpath d='M7.5 3.5 H56.5 V7.5 H60.5 V56.5 H56.5 V60.5 H7.5 V56.5 H3.5 V7.5 H7.5 Z' stroke='%23EAD7B0' stroke-width='1.3' stroke-opacity='0.6'/%3E%3Crect x='3.1' y='3.1' width='2.6' height='2.6' fill='%23EAD7B0' fill-opacity='0.66'/%3E%3Crect x='58.3' y='3.1' width='2.6' height='2.6' fill='%23EAD7B0' fill-opacity='0.66'/%3E%3Crect x='3.1' y='58.3' width='2.6' height='2.6' fill='%23EAD7B0' fill-opacity='0.66'/%3E%3Crect x='58.3' y='58.3' width='2.6' height='2.6' fill='%23EAD7B0' fill-opacity='0.66'/%3E%3C/svg%3E");
+  color: #FAF6EE;
+}
+
+.antique-btn-outline {
+  --wood-face: #F7EFE0;
+  --wood-face-hover: #F2E3D4;
+  --wood-edge: #7A3224;
+  --wood-ledge: #C5AE88;
+  --wood-highlight: rgba(255, 253, 248, 0.85);
+  --wood-grain-opacity: 0.1;
+  --wood-groove-img: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 64 64' fill='none'%3E%3Cpath d='M7.5 3.5 H56.5 V7.5 H60.5 V56.5 H56.5 V60.5 H7.5 V56.5 H3.5 V7.5 H7.5 Z' stroke='%237A291F' stroke-width='1.3' stroke-opacity='0.72'/%3E%3Crect x='3.1' y='3.1' width='2.6' height='2.6' fill='%237A291F' fill-opacity='0.75'/%3E%3Crect x='58.3' y='3.1' width='2.6' height='2.6' fill='%237A291F' fill-opacity='0.75'/%3E%3Crect x='3.1' y='58.3' width='2.6' height='2.6' fill='%237A291F' fill-opacity='0.75'/%3E%3Crect x='58.3' y='58.3' width='2.6' height='2.6' fill='%237A291F' fill-opacity='0.75'/%3E%3C/svg%3E");
+  color: #5C1C14;
+}
+
+.antique-btn-outline-dark {
+  --wood-face: #25201D;
+  --wood-face-hover: #C89538;
+  --wood-edge: #C89538;
+  --wood-ledge: #0D0B0A;
+  --wood-highlight: rgba(234, 215, 176, 0.16);
+  --wood-grain-opacity: 0.18;
+  --wood-groove-img: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 64 64' fill='none'%3E%3Cpath d='M7.5 3.5 H56.5 V7.5 H60.5 V56.5 H56.5 V60.5 H7.5 V56.5 H3.5 V7.5 H7.5 Z' stroke='%23C89538' stroke-width='1.35' stroke-opacity='0.82'/%3E%3Crect x='3.1' y='3.1' width='2.6' height='2.6' fill='%23C89538' fill-opacity='0.88'/%3E%3Crect x='58.3' y='3.1' width='2.6' height='2.6' fill='%23C89538' fill-opacity='0.88'/%3E%3Crect x='3.1' y='58.3' width='2.6' height='2.6' fill='%23C89538' fill-opacity='0.88'/%3E%3Crect x='58.3' y='58.3' width='2.6' height='2.6' fill='%23C89538' fill-opacity='0.88'/%3E%3C/svg%3E");
+  color: #EAD7B0;
+}
+
+.antique-btn-outline-dark:hover:not(:disabled) {
+  color: #1B1716;
+}
+
+.antique-link {
+  position: relative;
+  color: #6A1F18;
+  text-decoration: none;
+  padding-inline: 0.25rem;
+  transition: color 180ms ease;
+}
+
+.antique-link::after {
+  content: "";
+  position: absolute;
+  left: 0.25rem;
+  right: 0.25rem;
+  bottom: 0.35rem;
+  height: 1.5px;
+  background-color: #6A1F18;
+  opacity: 0.85;
+  transition: opacity 180ms ease, transform 200ms ease, background-color 180ms ease;
+}
+
+.antique-link:hover {
+  color: #8E241E;
+}
+
+.woodblock-frame {
+  background-color: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  box-shadow: var(--primitive-shadow-frame);
+}
+
+.arch-frame {
+  border-radius: 9999px 9999px 12px 12px;
+  box-shadow: 0 30px 60px rgba(27, 23, 22, 0.14);
+}
+
+.editorial-underline {
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  border-radius: 0;
+  padding-inline: 0;
+  padding-block: 0.625rem;
+  transition: border-color 200ms ease;
+}
+
+.editorial-underline:focus {
+  border-bottom-color: var(--primary);
+  outline: none;
+}
+
+.diep-sheen {
+  background: linear-gradient(135deg, #FBF8F1 0%, #F1E9DA 46%, #FCF9F2 75%, #EAE0CE 100%);
+}
+
+@keyframes galleryReveal {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes marqueeScroll {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+@keyframes sealRotate {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .animate-gallery-reveal {
+    animation: galleryReveal 560ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .animate-marquee {
+    animation: marqueeScroll 38s linear infinite;
+  }
+
+  .animate-marquee:hover {
+    animation-play-state: paused;
+  }
+
+  .animate-seal-spin {
+    animation: sealRotate 28s linear infinite;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
   html {
-    @apply font-sans;
+    scroll-behavior: auto;
   }
-  h1, h2, h3 {
-    @apply font-heading text-balance;
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }
