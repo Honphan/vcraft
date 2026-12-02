@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 390 124" width="390" height="124" fill="none" shape-rendering="geometricPrecision">
+  <title>Làng Tranh Đông Hồ — Full Horizontal Logo</title>
+  <g transform="translate(8 6) scale(0.7)">
+    <path d="M72 74 C65 34 38 16 13 30 C3 36 1 50 5 61 C9 52 15 47 21 45 C11 54 7 67 11 78 C15 70 20 65 26 63 C17 72 15 84 19 94 C23 86 28 81 34 79 C26 88 26 98 31 106 C35 98 40 94 46 92 C40 99 40 107 46 113 C52 105 60 101 72 99 Z" fill="#1B1716" />
+    <path d="M68 68 C61 35 37 22 16 34 C10 38 7 44 8 51 C17 38 33 33 48 40 C57 44 63 54 66 68 Z" fill="#EFE1C4" />
+    <path d="M65 72 C55 46 33 38 18 51 C13 56 11 63 12 70 C21 55 36 50 50 55 C57 58 62 64 64 72 Z" fill="#BA7E3E" />
+    <path d="M64 77 C52 59 31 55 20 68 C17 73 16 79 18 85 C26 72 39 67 52 70 C57 71 61 74 63 78 Z" fill="#E5CFA5" />
+    <path d="M64 83 C51 71 33 70 24 83 C21 88 22 93 25 97 C32 86 43 82 55 83 C59 83 62 84 64 86 Z" fill="#A96E32" />
+    <path d="M66 89 C53 83 39 85 32 96 C31 99 32 102 35 104 C41 95 50 92 63 92 Z" fill="#D7B47C" />
+    <path d="M68 95 C57 93 48 97 44 106 C44 108 45 109 47 110 C52 103 59 100 68 99 Z" fill="#9E632B" />
+    <path d="M61 58 C52 37 35 31 19 37 M58 67 C48 51 33 48 21 56 M57 75 C46 65 34 65 25 73 M58 84 C49 78 39 79 31 86" stroke="#1B1716" stroke-width="1.25" />
+    <path d="M77 113 C75 120 73.5 126 73 132 L66 129 L71.5 134.5 L56 140 L72 138 L67 148.5 L75.5 139.5 L88 142 L78 135 C79.5 128 81 121 83.5 115 Z" fill="#A86E34" stroke="#1B1716" stroke-width="2.2" stroke-linejoin="miter" stroke-miterlimit="3.5" />
+    <path d="M94 114 C97 121 98.5 127 99 133.5 L91 130 L97 136 L84 144 L99 140 L102.5 152 L104.5 140.5 L120 142 L104.5 135 C104.5 128 104.5 121 104 114 Z" fill="#C08546" stroke="#1B1716" stroke-width="2.2" stroke-linejoin="miter" stroke-miterlimit="3.5" />
+    <path d="M74.5 126 H79 M74 130 H78.5 M99 125 H103.5 M99.5 129.5 H104" stroke="#1B1716" stroke-width="1.2" />
+    <path d="M99 23 C92 28 88 39 84 52 C80 61 74 67 66 70 C57 73 52 84 54 95 C57 109 70 119 89 119 C96 119 102 118 107 115 C122 108 131 94 130 78 C129 65 123 55 119 47 C121 39 123 31 119 24 C115 18 106 17 99 23 Z" fill="#BA7E3E" stroke="#1B1716" stroke-width="3.2" stroke-linejoin="miter" stroke-miterlimit="3" />
+    <path d="M117 50 C124 60 127 72 125 84 C123 97 114 108 99 113 C109 104 114 92 114 78 C114 67 113 57 117 50 Z" fill="#FAF4E6" />
+    <path d="M113 63 L118 65 M114 70 L119 72 M114 77 L119 79 M112 84 L117 86 M109 91 L114 93 M105 98 L110 100" stroke="#834F22" stroke-width="1.25" />
+    <path d="M57 96 C61 108 74 116 90 116 C98 116 105 114 111 110 C99 112 84 110 73 104 C66 100 61 98 57 96 Z" fill="#834F22" />
+    <path d="M72 112 L75 117 L79 113 L83 118 L87 114 M92 113 L96 118 L100 114 L104 118 L108 113" stroke="#1B1716" stroke-width="1.5" stroke-linejoin="miter" />
+    <path d="M86 49 C95 53 106 53 116 48 L120 62 L114.5 58 L111.5 67.5 L105.5 61.5 L100.5 70 L95.5 62.5 L89.5 69.5 L85.5 62.5 L78.5 67.5 Z" fill="#DFBE86" stroke="#1B1716" stroke-width="1.9" stroke-linejoin="miter" stroke-miterlimit="3" />
+    <path d="M91 42 L86.5 59 M97 43 L93.5 63.5 M103 44 L100.8 65.5 M109 45 L108.5 63.5 M114 46 L115.5 58" stroke="#1B1716" stroke-width="1.4" />
+    <path d="M56 92 C64 83 78 78 96 79 C100 87 95 97 83 102 C71 106 59 104 48 105 L53.5 98 L46 96.5 Z" fill="#9A5F28" stroke="#1B1716" stroke-width="2.4" stroke-linejoin="miter" stroke-miterlimit="3" />
+    <path d="M53 97 L84 87 M55 101 L86 93 M62 103 L82 98" stroke="#1B1716" stroke-width="1.6" />
+    <path d="M59 92 L78 85 M61 96 L80 90" stroke="#EFE1C4" stroke-width="1.2" />
+    <path d="M81 74 C85 87 98 94 109 87 C106 79 96 72 81 74 Z" fill="#1B1716" />
+    <path d="M85 73 C91 67 103 69 108 76 C110 81 106 85 99 84 C92 83 87 78 85 73 Z" fill="#FAF4E6" stroke="#1B1716" stroke-width="2.2" stroke-linejoin="miter" />
+    <path d="M91 74 C95 72 101 73 104 77" stroke="#C58C46" stroke-width="1.2" />
+    <path d="M93 24 C88 18 90 10 97 12 C99 4 107 4 109 11 C113 6 121 8 119 15 C125 12 130 16 126 22 C129 24 126 28 120 28 C112 28.5 102 27.5 93 24 Z" fill="#9E2A2B" stroke="#1B1716" stroke-width="2.5" stroke-linejoin="miter" stroke-miterlimit="3" />
+    <path d="M97 16.5 L99.5 23.5 M106 11.5 L106 23.5 M114.5 14 L113.5 23.5 M121 19.5 L118.5 24.5" stroke="#1B1716" stroke-width="1.25" />
+    <path d="M120 26.5 C127 26.5 135 28.5 139.5 32.5 L123 34 L134 37.2 C128.5 38.8 124 38.8 119 37.2 Z" fill="#D4A14E" stroke="#1B1716" stroke-width="2.2" stroke-linejoin="miter" stroke-miterlimit="3.5" />
+    <path d="M121 33 L133 33" stroke="#1B1716" stroke-width="1.25" />
+    <path d="M115 38.5 C122 37.5 128 42.5 126 49.5 C124 55.5 117 57.5 112 53.5 C109 49.5 110 40.5 115 38.5 Z" fill="#9E2A2B" stroke="#1B1716" stroke-width="2.4" stroke-linejoin="miter" />
+    <path d="M116 43.5 C119 43.5 121 46.5 120 50.5" stroke="#D6685C" stroke-width="1.4" stroke-linecap="round" />
+    <path d="M104 32.5 C108 28 114.5 28 118 32.5 C114.5 36 108 36 104 32.5 Z" fill="#FAF4E6" stroke="#1B1716" stroke-width="2" stroke-linejoin="miter" />
+    <circle cx="111.5" cy="32.1" r="2.2" fill="#1B1716" />
+    <circle cx="112.2" cy="31.4" r="0.65" fill="#FAF4E6" />
+    <path d="M102 29 C107 26 114 26 119 29" stroke="#1B1716" stroke-width="1.75" />
+  </g>
+  <text x="128" y="52" fill="#1B1716" font-family="'Source Serif 4', Georgia, serif" font-size="31" font-weight="700" letter-spacing="1.2">LÀNG TRANH</text>
+  <text x="126" y="104" fill="#1B1716" font-family="'Source Serif 4', Georgia, serif" font-size="45" font-weight="700" letter-spacing="0.5">ĐÔNG HỒ</text>
+</svg>

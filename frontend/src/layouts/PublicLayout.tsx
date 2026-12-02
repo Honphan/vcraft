@@ -1,73 +1,352 @@
-import { Link, NavLink, Outlet } from 'react-router-dom'
+import * as React from 'react'
+import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
+import { LogOut, Menu, QrCode, Search, ShoppingBag, User, X } from 'lucide-react'
+import { BrandLogo } from '@/components/common/BrandLogo'
+import { CartDrawer } from '@/components/common/CartDrawer'
+import { HeaderSearch } from '@/components/common/HeaderSearch'
 import { Button } from '@/components/ui/button'
-import { homePathFor } from '@/features/auth/hooks'
-import { cn } from '@/lib/utils'
+import { homePathFor, useLogout } from '@/features/auth/hooks'
+import { useModalDialog } from '@/hooks/useModalDialog'
 import { useAuthStore } from '@/stores/auth.store'
+import { useCartStore } from '@/stores/cart.store'
 
-const NAV = [
-  { to: '/artworks', label: 'Triển lãm' },
-  { to: '/workshops', label: 'Xưởng tranh' },
-  { to: '/map', label: 'Bản đồ làng' },
-  { to: '/news', label: 'Tin làng' },
+const NAV_ITEMS = [
+  { to: '/', label: 'Trang chủ', end: true },
+  { to: '/artworks', label: 'Bộ sưu tập', end: false },
+  { to: '/map', label: 'Bản đồ xưởng', end: false },
+  { to: '/news', label: 'Tin tức', end: false },
 ]
+
+const SECONDARY_LINKS = [
+  ...NAV_ITEMS,
+  { to: '/workshops', label: 'Xưởng tranh', end: false },
+  { to: '/trace/DH-2026-001', label: 'Truy xuất QR', end: false },
+]
+
+function getUserInitials(fullName: string): string {
+  const parts = fullName.trim().split(/\s+/).filter(Boolean)
+  if (parts.length === 0) return 'ĐH'
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase()
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase()
+}
 
 export function Logo() {
   return (
-    <Link to="/" className="flex items-baseline gap-2">
-      <span className="font-heading text-2xl font-bold text-primary">vCraft</span>
-      <span className="hidden text-xs uppercase tracking-widest text-muted-foreground sm:inline">
-        Tranh Đông Hồ
-      </span>
+    <Link to="/" aria-label="Làng Tranh Đông Hồ — Trang chủ" className="shrink-0 focus-visible:outline-offset-4">
+      <BrandLogo tone="color" size="sm" className="xl:hidden" />
+      <BrandLogo tone="color" size="md" className="hidden xl:inline-flex" />
     </Link>
   )
 }
 
 export function PublicLayout() {
+  const location = useLocation()
+  const drawerRef = React.useRef<HTMLDialogElement>(null)
   const user = useAuthStore((s) => s.user)
+  const logout = useLogout()
+  const items = useCartStore((s) => s.items)
+  const openCart = useCartStore((s) => s.openCart)
+
+  const [drawerOpen, setDrawerOpen] = React.useState(false)
+  const [mobileSearchOpen, setMobileSearchOpen] = React.useState(false)
+
+  useModalDialog(drawerRef, drawerOpen, true)
+
+  const totalItems = React.useMemo(
+    () => items.reduce((sum, entry) => sum + entry.quantity, 0),
+    [items],
+  )
+
+  React.useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'auto' })
+    setDrawerOpen(false)
+    setMobileSearchOpen(false)
+  }, [location.pathname, location.search])
 
   return (
     <div className="flex min-h-dvh flex-col">
-      <header className="sticky top-0 z-[1000] border-b bg-background/90 backdrop-blur">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4">
-          <Logo />
-          <nav className="flex items-center gap-1 overflow-x-auto text-sm">
-            {NAV.map((item) => (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                className={({ isActive }) =>
-                  cn(
-                    'rounded-md px-3 py-2 whitespace-nowrap hover:bg-muted',
-                    isActive && 'font-medium text-primary',
-                  )
-                }
+      <a href="#main-content" className="skip-link">
+        Chuyển đến nội dung chính
+      </a>
+
+      {/* Frosted warm giấy dó sticky header (balanced 2-zone layout, max-w-[1400px]) */}
+      <header className="sticky top-0 z-[1000] border-b border-border/80 bg-background/95 backdrop-blur-md">
+        <div className="mx-auto flex h-[74px] max-w-[1400px] items-center justify-between gap-2.5 px-4 sm:gap-4 sm:px-8 lg:gap-8 xl:px-10">
+          {/* Left zone: Brand mark + archival divider + 4 primary navigation links */}
+          <div className="flex shrink-0 items-center gap-5 lg:gap-6 xl:gap-8">
+            <Logo />
+
+            <span aria-hidden="true" className="hidden h-6 w-px bg-border lg:block" />
+
+            <nav aria-label="Điều hướng chính" className="hidden items-center gap-5 lg:flex xl:gap-7">
+              {NAV_ITEMS.map((item) => (
+                <NavLink
+                  key={item.to}
+                  to={item.to}
+                  end={item.end}
+                  className={({ isActive }) =>
+                    `relative inline-flex min-h-10 items-center whitespace-nowrap text-sm font-medium transition-colors xl:text-[15px] ${
+                      isActive
+                        ? 'text-primary after:absolute after:inset-x-0 after:bottom-1 after:h-[1.5px] after:bg-primary'
+                        : 'text-foreground/85 hover:text-primary'
+                    }`
+                  }
+                >
+                  {item.label}
+                </NavLink>
+              ))}
+            </nav>
+          </div>
+
+          {/* Right zone: Flexible product search + hairline divider + Account & Cart pair */}
+          <div className="flex flex-1 items-center justify-end gap-1.5 sm:gap-2.5 lg:gap-3.5">
+            <div className="hidden md:block md:w-64 lg:flex-1 lg:max-w-[340px] xl:max-w-[400px]">
+              <HeaderSearch variant="desktop" />
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setMobileSearchOpen((prev) => !prev)}
+              aria-label={mobileSearchOpen ? 'Đóng tìm kiếm sản phẩm' : 'Mở tìm kiếm sản phẩm'}
+              aria-expanded={mobileSearchOpen}
+              className="flex size-10 items-center justify-center rounded-full border border-border bg-card text-foreground transition-colors hover:border-primary hover:text-primary md:hidden cursor-pointer"
+            >
+              {mobileSearchOpen ? (
+                <X className="size-4" aria-hidden="true" />
+              ) : (
+                <Search className="size-4" aria-hidden="true" />
+              )}
+            </button>
+
+            <span aria-hidden="true" className="hidden h-5 w-px bg-border/80 lg:block" />
+
+            <div className="flex items-center gap-1.5 sm:gap-2">
+              {user ? (
+                <Link
+                  to={homePathFor(user.role)}
+                  aria-label={`Trang tài khoản ${user.fullName}`}
+                  title={`${user.fullName} — Bảng điều khiển`}
+                  className="relative flex size-10 items-center justify-center rounded-full border border-border bg-card text-foreground transition-colors hover:border-primary"
+                >
+                  <span className="flex size-full items-center justify-center rounded-full bg-[#8A251A] font-serif text-xs font-bold text-[#FAF6EE]">
+                    {getUserInitials(user.fullName)}
+                  </span>
+                  <span
+                    aria-hidden="true"
+                    className="absolute right-0 bottom-0 size-2.5 rounded-full border-2 border-background bg-[#27483E]"
+                  />
+                </Link>
+              ) : (
+                <Link
+                  to="/login"
+                  aria-label="Đăng nhập hoặc đăng ký tài khoản"
+                  title="Đăng nhập / Đăng ký"
+                  className="flex size-10 items-center justify-center rounded-full border border-border bg-card text-foreground transition-colors hover:border-primary hover:text-primary"
+                >
+                  <User className="size-4" aria-hidden="true" />
+                </Link>
+              )}
+
+              <button
+                type="button"
+                onClick={openCart}
+                aria-label={`Mở giỏ hàng (${totalItems} sản phẩm)`}
+                title="Giỏ hàng"
+                className="relative flex size-10 items-center justify-center rounded-full border border-border bg-card text-foreground transition-colors hover:border-primary hover:text-primary cursor-pointer"
               >
-                {item.label}
-              </NavLink>
-            ))}
-          </nav>
-          {user ? (
-            <Button asChild variant="outline" size="sm">
-              <Link to={homePathFor(user.role)}>{user.fullName}</Link>
-            </Button>
-          ) : (
-            <Button asChild size="sm">
-              <Link to="/login">Đăng nhập</Link>
-            </Button>
-          )}
+                <ShoppingBag className="size-4" aria-hidden="true" />
+                {totalItems > 0 && (
+                  <span className="absolute -top-1 -right-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-[#8A251A] px-1 font-mono text-[10px] font-bold leading-none text-[#FAF6EE] shadow-sm tabular-nums">
+                    {totalItems > 99 ? '99+' : totalItems}
+                  </span>
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setDrawerOpen(true)}
+                aria-label="Mở trình đơn điều hướng"
+                aria-haspopup="dialog"
+                aria-expanded={drawerOpen}
+                className="flex size-10 items-center justify-center rounded-full border border-border bg-card text-foreground hover:border-primary hover:text-primary lg:hidden cursor-pointer"
+              >
+                <Menu className="size-5" aria-hidden="true" />
+              </button>
+            </div>
+          </div>
         </div>
+
+        {/* Expandable mobile product search bar */}
+        {mobileSearchOpen && (
+          <div className="border-t border-border/70 bg-background px-4 py-3 md:hidden">
+            <HeaderSearch variant="mobile" onSelect={() => setMobileSearchOpen(false)} />
+          </div>
+        )}
       </header>
+
+      {/* Mobile navigation drawer using native modal <dialog> */}
+      <dialog
+        ref={drawerRef}
+        aria-label="Trình đơn di động"
+        onClose={() => setDrawerOpen(false)}
+        {...({ closedby: 'any' } as Record<string, string>)}
+        className="fixed inset-y-0 right-0 m-0 ml-auto h-dvh max-h-dvh w-[min(86vw,21rem)] border-l border-border bg-background p-0 text-foreground shadow-[var(--primitive-shadow-panel)] lg:hidden"
+      >
+        <div className="flex h-full min-h-0 flex-col">
+          <div className="flex items-center justify-between border-b border-border px-5 py-4">
+            <BrandLogo tone="color" size="sm" />
+            <button
+              type="button"
+              onClick={() => setDrawerOpen(false)}
+              aria-label="Đóng trình đơn"
+              autoFocus
+              className="flex min-h-10 min-w-10 items-center justify-center rounded-full border border-border text-muted-foreground hover:border-primary hover:text-primary cursor-pointer"
+            >
+              <X className="size-4" aria-hidden="true" />
+            </button>
+          </div>
+
+          <nav aria-label="Điều hướng di động" className="flex-1 overflow-y-auto px-4 py-5">
+            <ul className="space-y-1.5">
+              {SECONDARY_LINKS.map((item) => (
+                <li key={item.to}>
+                  <NavLink
+                    to={item.to}
+                    end={item.end}
+                    className={({ isActive }) =>
+                      `flex min-h-11 items-center rounded-full px-4 py-2.5 text-sm font-medium transition-colors ${
+                        isActive
+                          ? 'bg-primary text-primary-foreground'
+                          : 'text-foreground hover:bg-muted'
+                      }`
+                    }
+                  >
+                    {item.label}
+                  </NavLink>
+                </li>
+              ))}
+            </ul>
+          </nav>
+
+          <div className="space-y-2.5 border-t border-border p-5">
+            <div className="grid grid-cols-2 gap-2">
+              {user ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    logout()
+                    setDrawerOpen(false)
+                  }}
+                >
+                  <LogOut className="size-3.5" aria-hidden="true" />
+                  Đăng xuất
+                </Button>
+              ) : (
+                <Button asChild variant="outline" size="sm">
+                  <Link to="/login" onClick={() => setDrawerOpen(false)}>
+                    <User className="size-3.5" aria-hidden="true" />
+                    Đăng nhập
+                  </Link>
+                </Button>
+              )}
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setDrawerOpen(false)
+                  openCart()
+                }}
+              >
+                <ShoppingBag className="size-3.5" aria-hidden="true" />
+                Giỏ ({totalItems})
+              </Button>
+            </div>
+            <Button asChild className="antique-btn antique-btn-primary h-10 w-full rounded-[3px]">
+              <Link to="/buyer/rfqs/new" onClick={() => setDrawerOpen(false)}>
+                Gửi yêu cầu đặt in sỉ (RFQ)
+              </Link>
+            </Button>
+          </div>
+        </div>
+      </dialog>
 
       <main className="flex-1">
         <Outlet />
       </main>
 
-      <footer className="border-t bg-muted/40">
-        <div className="mx-auto max-w-6xl px-4 py-8 text-sm text-muted-foreground">
-          <p className="font-heading text-base text-foreground">Tinh hoa làng nghề, muôn phương lan toả</p>
-          <p className="mt-1">Làng tranh dân gian Đông Hồ · Song Hồ, Thuận Thành, Bắc Ninh</p>
+      {/* Poetic Dark Woodblock Ink Footer */}
+      <footer className="bg-foreground text-background pt-20 pb-10">
+        <div className="mx-auto max-w-[1400px] px-5 sm:px-10">
+          <div className="grid gap-12 lg:grid-cols-12 lg:items-end">
+            <div className="lg:col-span-8">
+              <p className="editorial-eyebrow text-[#C89538]">Hoàng Cầm viết về Làng Hồ</p>
+              <blockquote className="mt-5 font-serif text-3xl italic font-medium leading-[1.24] tracking-tight text-background sm:text-5xl lg:text-[3.25rem]">
+                <span className="block">&ldquo;Tranh Đông Hồ gà lợn nét tươi trong</span>
+                <span className="mt-1 block">Màu dân tộc sáng bừng trên giấy điệp&rdquo;</span>
+              </blockquote>
+            </div>
+
+            <div className="flex flex-col gap-6 lg:col-span-4 lg:items-end">
+              <BrandLogo
+                tone="reversed"
+                size="md"
+                subtitle="Song Hồ · Thuận Thành · Bắc Ninh"
+              />
+              <div className="w-full lg:max-w-xs">
+                <p className="editorial-eyebrow text-background/65 lg:text-right">
+                  Mã lô QR đang công bố
+                </p>
+                <ul className="mt-3 grid grid-cols-2 gap-2 text-xs">
+                  {[
+                    { code: 'DH-2026-001', title: 'Đám cưới chuột' },
+                    { code: 'DH-2026-002', title: 'Lợn đàn' },
+                    { code: 'DH-2026-003', title: 'Gà Đại Cát' },
+                    { code: 'DH-2026-004', title: 'Lý ngư vọng nguyệt' },
+                  ].map((item) => (
+                    <li key={item.code}>
+                      <Link
+                        to={`/trace/${item.code}`}
+                        className="flex items-center gap-2 rounded-lg border border-white/12 bg-white/[0.03] px-3 py-2 text-background/90 hover:border-[#C89538] hover:text-[#EAD7B0] transition-colors"
+                      >
+                        <QrCode className="size-3.5 shrink-0 text-[#C89538]" aria-hidden="true" />
+                        <span className="min-w-0 truncate">
+                          <strong translate="no" className="block font-mono text-[11px]">
+                            {item.code}
+                          </strong>
+                          <span className="block truncate font-[family-name:var(--font-artwork)] text-[11.5px] font-semibold text-background/70">
+                            {item.title}
+                          </span>
+                        </span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+          </div>
+
+          <div className="mt-14 flex flex-col justify-between gap-4 border-t border-white/10 pt-8 sm:flex-row sm:items-center">
+            <nav
+              aria-label="Điều hướng chân trang"
+              className="flex flex-wrap gap-x-6 gap-y-2 text-sm text-background/70"
+            >
+              {SECONDARY_LINKS.map((item) => (
+                <Link key={item.to} to={item.to} className="hover:text-[#EAD7B0] transition-colors">
+                  {item.label}
+                </Link>
+              ))}
+            </nav>
+            <p className="text-xs text-background/55">
+              © 2026 vCraft Đông Hồ · Tinh hoa làng nghề, muôn phương lan toả
+            </p>
+          </div>
         </div>
       </footer>
+
+      <CartDrawer />
     </div>
   )
 }
