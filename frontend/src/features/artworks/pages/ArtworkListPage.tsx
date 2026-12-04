@@ -1,11 +1,11 @@
 import * as React from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { ChevronLeft, ChevronRight, Search, X } from 'lucide-react'
+import { Button } from '@/components/ui/button'
 import { SHOWCASE_ARTWORKS } from '@/data/dongHoShowcase'
 import { ArtworkCard } from '@/features/artworks/components/ArtworkCard'
 import { useArtworks } from '@/features/artworks/hooks'
 import { normalizeVietnamese } from '@/lib/format'
-import { Button } from '@/components/ui/button'
 
 const THEME_FILTERS = [
   'Tất cả',
@@ -24,7 +24,12 @@ export default function ArtworkListPage() {
   const q = params.get('q') ?? ''
   const selectedTheme = params.get('theme') ?? 'Tất cả'
 
-  const artworksQuery = useArtworks({ page, q: q || undefined, limit: PAGE_SIZE })
+  const artworksQuery = useArtworks({
+    page,
+    q: q || undefined,
+    theme: selectedTheme === 'Tất cả' ? undefined : selectedTheme,
+    limit: PAGE_SIZE,
+  })
 
   const updateParams = (next: Record<string, string | undefined>) => {
     const merged = new URLSearchParams(params)
@@ -37,7 +42,7 @@ export default function ArtworkListPage() {
   }
 
   const liveData = artworksQuery.data
-  const useLiveApi = Boolean(liveData && liveData.items.length > 0 && selectedTheme === 'Tất cả')
+  const useLiveApi = Boolean(liveData && !artworksQuery.isError)
 
   const fallbackFiltered = React.useMemo(() => {
     const normalizedQ = normalizeVietnamese(q)
@@ -59,13 +64,15 @@ export default function ArtworkListPage() {
     })
   }, [q, selectedTheme])
 
-  const items = useLiveApi && liveData
-    ? liveData.items
-    : fallbackFiltered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
+  const items =
+    useLiveApi && liveData
+      ? liveData.items
+      : fallbackFiltered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
   const totalCount = useLiveApi && liveData ? liveData.meta.total : fallbackFiltered.length
-  const totalPages = useLiveApi && liveData
-    ? liveData.meta.totalPages
-    : Math.max(1, Math.ceil(fallbackFiltered.length / PAGE_SIZE))
+  const totalPages =
+    useLiveApi && liveData
+      ? Math.max(1, liveData.meta.totalPages)
+      : Math.max(1, Math.ceil(fallbackFiltered.length / PAGE_SIZE))
 
   return (
     <div className="bg-background py-12 lg:py-16">
@@ -134,7 +141,7 @@ export default function ArtworkListPage() {
               )}
               <button
                 type="submit"
-                className="ml-1 rounded-full bg-[#8A251A] px-3 py-1 text-xs font-medium text-[#FAF6EE] hover:bg-[#6E1B12] cursor-pointer"
+                className="ml-1 rounded-full bg-primary px-3 py-1 text-xs font-medium text-primary-foreground hover:bg-primary-hover cursor-pointer"
               >
                 Tìm
               </button>
@@ -161,13 +168,9 @@ export default function ArtworkListPage() {
                     page: undefined,
                   })
                 }
-                className={`min-h-10 rounded-[2px] border px-4 py-2 text-sm font-medium transition-all cursor-pointer active:translate-y-[2px] ${
-                  active
-                    ? 'border-[#571410] bg-[#8E241E] text-primary-foreground shadow-[inset_0_0_0_2px_rgba(250,246,238,0.22),0_2px_0_#440F0B]'
-                    : 'border-[#B89F7A] bg-[#F7EFE0] text-[#5C1C14] shadow-[0_2px_0_#C5AE88] hover:border-[#8E241E] hover:text-[#8E241E]'
-                }`}
+                className="stamp-filter-btn px-4 py-2 text-sm font-medium"
               >
-                {theme === 'Tất cả' ? `Tất cả (${SHOWCASE_ARTWORKS.length})` : theme}
+                {theme === 'Tất cả' ? `Tất cả (${totalCount || SHOWCASE_ARTWORKS.length})` : theme}
               </button>
             )
           })}
@@ -179,7 +182,7 @@ export default function ArtworkListPage() {
               <button
                 type="button"
                 onClick={() => updateParams({ q: undefined, page: undefined })}
-                className="inline-flex items-center gap-1.5 rounded-full border border-primary/30 bg-[#FBF1EE] px-3.5 py-1.5 font-medium text-primary hover:bg-primary/10 cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-full border border-primary/30 bg-primary-soft px-3.5 py-1.5 font-medium text-primary hover:bg-primary/10 cursor-pointer"
               >
                 Từ khóa: “{q}”
                 <X className="size-3.5" aria-hidden="true" />
@@ -189,7 +192,7 @@ export default function ArtworkListPage() {
               <button
                 type="button"
                 onClick={() => updateParams({ theme: undefined, page: undefined })}
-                className="inline-flex items-center gap-1.5 rounded-full border border-primary/30 bg-[#FBF1EE] px-3.5 py-1.5 font-medium text-primary hover:bg-primary/10 cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-full border border-primary/30 bg-primary-soft px-3.5 py-1.5 font-medium text-primary hover:bg-primary/10 cursor-pointer"
               >
                 Chủ đề: {selectedTheme}
                 <X className="size-3.5" aria-hidden="true" />
