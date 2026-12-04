@@ -21,6 +21,21 @@ export const configuration = () => ({
     maxMb: Number(process.env.MAX_UPLOAD_MB ?? 10),
     publicBaseUrl: process.env.PUBLIC_BASE_URL ?? 'http://localhost:3000',
   },
+  storage: {
+    driver:
+      process.env.STORAGE_DRIVER ??
+      (process.env.CLOUDINARY_CLOUD_NAME &&
+      process.env.CLOUDINARY_API_KEY &&
+      process.env.CLOUDINARY_API_SECRET
+        ? 'cloudinary'
+        : 'local'),
+    cloudinary: {
+      cloudName: process.env.CLOUDINARY_CLOUD_NAME ?? '',
+      apiKey: process.env.CLOUDINARY_API_KEY ?? '',
+      apiSecret: process.env.CLOUDINARY_API_SECRET ?? '',
+      folder: process.env.CLOUDINARY_FOLDER ?? 'vcraft',
+    },
+  },
   frontendUrl: process.env.FRONTEND_URL ?? 'http://localhost:5173',
 });
 

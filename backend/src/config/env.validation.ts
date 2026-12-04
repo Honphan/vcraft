@@ -44,6 +44,26 @@ class EnvironmentVariables {
   @IsOptional()
   @IsUrl({ require_tld: false })
   FRONTEND_URL?: string;
+
+  @IsOptional()
+  @IsIn(['local', 'cloudinary'])
+  STORAGE_DRIVER?: 'local' | 'cloudinary';
+
+  @IsOptional()
+  @IsString()
+  CLOUDINARY_CLOUD_NAME?: string;
+
+  @IsOptional()
+  @IsString()
+  CLOUDINARY_API_KEY?: string;
+
+  @IsOptional()
+  @IsString()
+  CLOUDINARY_API_SECRET?: string;
+
+  @IsOptional()
+  @IsString()
+  CLOUDINARY_FOLDER?: string;
 }
 
 /** Dừng app ngay khi khởi động nếu .env thiếu hoặc sai. */
@@ -57,6 +77,18 @@ export function validateEnv(config: Record<string, unknown>) {
       .map((e) => `${e.property}: ${Object.values(e.constraints ?? {}).join(', ')}`)
       .join('\n  ');
     throw new Error(`Biến môi trường không hợp lệ:\n  ${details}`);
+  }
+  if (validated.STORAGE_DRIVER === 'cloudinary') {
+    const missing = [
+      !validated.CLOUDINARY_CLOUD_NAME?.trim() && 'CLOUDINARY_CLOUD_NAME',
+      !validated.CLOUDINARY_API_KEY?.trim() && 'CLOUDINARY_API_KEY',
+      !validated.CLOUDINARY_API_SECRET?.trim() && 'CLOUDINARY_API_SECRET',
+    ].filter(Boolean);
+    if (missing.length > 0) {
+      throw new Error(
+        `STORAGE_DRIVER=cloudinary nhưng thiếu biến môi trường: ${missing.join(', ')}`,
+      );
+    }
   }
   return config;
 }
