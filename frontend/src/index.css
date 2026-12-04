@@ -1,8 +1,6 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
-@import "@fontsource-variable/geist";
-@import "@fontsource-variable/noto-serif";
 @import "leaflet/dist/leaflet.css";
 
 @custom-variant dark (&:is(.dark *));
@@ -13,19 +11,35 @@
  *   vàng hoè (#C89538) · xanh chàm (#27483E) · xanh lục (#355E52)
  */
 @theme inline {
-    --font-heading: 'Source Serif 4', 'Noto Serif Variable', Georgia, serif;
-    --font-serif: 'Source Serif 4', 'Noto Serif Variable', Georgia, serif;
+    --font-heading: 'Source Serif 4', Georgia, serif;
+    --font-serif: 'Source Serif 4', Georgia, serif;
     --font-hero: 'Merienda', 'Source Serif 4', Georgia, serif;
     --font-artwork: 'Source Serif 4', Georgia, 'Times New Roman', serif;
-    --font-sans: 'Be Vietnam Pro', 'Geist Variable', system-ui, -apple-system, sans-serif;
+    --font-sans: 'Be Vietnam Pro', system-ui, -apple-system, sans-serif;
     --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
 
     --color-diep: var(--diep);
     --color-son: var(--son);
     --color-than: var(--than);
     --color-hoe: var(--hoe);
+    --color-hoe-light: var(--hoe-light);
+    --color-hoe-dot: var(--hoe-dot);
     --color-cham: var(--cham);
+    --color-cham-soft: var(--cham-soft);
     --color-luc: var(--luc);
+    --color-primary-hover: var(--primary-hover);
+    --color-primary-soft: var(--primary-soft);
+    --color-ink-warm: var(--ink-warm);
+    --color-ink-brown: var(--ink-brown);
+    --color-ink-muted: var(--ink-muted);
+    --color-paper-card: var(--paper-card);
+    --color-paper-mat: var(--paper-mat);
+    --color-paper-chip: var(--paper-chip);
+    --color-frame-border: var(--frame-border);
+    --color-frame-border-hover: var(--frame-border-hover);
+    --color-frame-accent: var(--frame-accent);
+    --color-badge-dark: var(--badge-dark);
+    --color-badge-dark-foreground: var(--badge-dark-foreground);
 
     --color-sidebar-ring: var(--sidebar-ring);
     --color-sidebar-border: var(--sidebar-border);
@@ -72,7 +86,10 @@
     --son: #8A251A;
     --than: #1B1716;
     --hoe: #C89538;
+    --hoe-light: #EAD7B0;
+    --hoe-dot: #D49024;
     --cham: #27483E;
+    --cham-soft: #E5EFEA;
     --luc: #355E52;
 
     --background: #FAF6EE;
@@ -82,6 +99,8 @@
     --popover: #FCFAF5;
     --popover-foreground: #1B1716;
     --primary: #8A251A;
+    --primary-hover: #6E1B12;
+    --primary-soft: #FBF1EE;
     --primary-foreground: #FAF6EE;
     --secondary: #F4EDE0;
     --secondary-foreground: #2D2625;
@@ -93,6 +112,33 @@
     --border: #E4D7C5;
     --input: #D8C5A5;
     --ring: #8A251A;
+
+    --ink-warm: #3B1E11;
+    --ink-brown: #463121;
+    --ink-muted: #78614E;
+    --paper-card: #F8F3E6;
+    --paper-mat: #F2E9D8;
+    --paper-chip: #EFE3CF;
+    --frame-border: #DECDB3;
+    --frame-border-hover: #CFB896;
+    --frame-accent: #A88653;
+    --badge-dark: #2C170B;
+    --badge-dark-foreground: #FDFBF7;
+
+    --stamp-bg: #F7EFE0;
+    --stamp-border: #B89F7A;
+    --stamp-text: #5C1C14;
+    --stamp-shadow: #C5AE88;
+    --stamp-active-bg: #8E241E;
+    --stamp-active-border: #571410;
+    --stamp-active-shadow: #440F0B;
+
+    --pigment-den: #1B1716;
+    --pigment-vang: #E0A838;
+    --pigment-do: #A2352B;
+    --pigment-xanh: #27483E;
+    --pigment-trang: #F4EFE6;
+
     --chart-1: var(--son);
     --chart-2: var(--cham);
     --chart-3: var(--hoe);
@@ -113,6 +159,11 @@
 }
 
 .dark {
+    --diep: #FAF6EE;
+    --hoe-light: #EAD7B0;
+    --hoe-dot: #E0A838;
+    --cham-soft: oklch(0.27 0.04 165);
+
     --background: oklch(0.18 0.01 60);
     --foreground: oklch(0.95 0.015 85);
     --card: oklch(0.23 0.012 60);
@@ -120,6 +171,8 @@
     --popover: oklch(0.23 0.012 60);
     --popover-foreground: oklch(0.95 0.015 85);
     --primary: oklch(0.65 0.16 32);
+    --primary-hover: oklch(0.72 0.16 32);
+    --primary-soft: oklch(0.28 0.05 28);
     --primary-foreground: oklch(0.15 0.01 60);
     --secondary: oklch(0.3 0.02 60);
     --secondary-foreground: oklch(0.95 0.015 85);
@@ -131,6 +184,27 @@
     --border: oklch(1 0 0 / 12%);
     --input: oklch(1 0 0 / 15%);
     --ring: oklch(0.65 0.16 32);
+
+    --ink-warm: oklch(0.94 0.02 75);
+    --ink-brown: oklch(0.86 0.02 75);
+    --ink-muted: oklch(0.74 0.025 75);
+    --paper-card: oklch(0.24 0.014 60);
+    --paper-mat: oklch(0.27 0.016 60);
+    --paper-chip: oklch(0.29 0.018 60);
+    --frame-border: oklch(1 0 0 / 15%);
+    --frame-border-hover: oklch(1 0 0 / 26%);
+    --frame-accent: #C89538;
+    --badge-dark: #1B1716;
+    --badge-dark-foreground: #FAF6EE;
+
+    --stamp-bg: oklch(0.25 0.014 60);
+    --stamp-border: oklch(1 0 0 / 18%);
+    --stamp-text: oklch(0.92 0.02 80);
+    --stamp-shadow: oklch(0.12 0.01 60);
+    --stamp-active-bg: oklch(0.65 0.16 32);
+    --stamp-active-border: oklch(0.5 0.16 32);
+    --stamp-active-shadow: oklch(0.35 0.12 32);
+
     --sidebar: oklch(0.21 0.012 60);
     --sidebar-foreground: oklch(0.95 0.015 85);
     --sidebar-primary: oklch(0.65 0.16 32);
@@ -215,6 +289,33 @@ body::before {
 
 .skip-link:focus {
   inset-block-start: 1rem;
+}
+
+.stamp-filter-btn {
+  min-height: 2.5rem;
+  border-radius: 2px;
+  border: 1px solid var(--stamp-border);
+  background-color: var(--stamp-bg);
+  color: var(--stamp-text);
+  box-shadow: 0 2px 0 var(--stamp-shadow);
+  transition: all 150ms ease;
+  cursor: pointer;
+}
+
+.stamp-filter-btn:hover {
+  border-color: var(--stamp-active-bg);
+  color: var(--stamp-active-bg);
+}
+
+.stamp-filter-btn:active {
+  transform: translateY(2px);
+}
+
+.stamp-filter-btn[aria-pressed="true"] {
+  border-color: var(--stamp-active-border);
+  background-color: var(--stamp-active-bg);
+  color: var(--primary-foreground);
+  box-shadow: inset 0 0 0 2px rgba(250, 246, 238, 0.22), 0 2px 0 var(--stamp-active-shadow);
 }
 
 .editorial-eyebrow {
