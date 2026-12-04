@@ -104,16 +104,16 @@ export const ARCHIVAL_META: Record<string, ArchivalArtworkMeta> = {
 }
 
 const FALLBACK_COVERS_BY_SLUG: Record<string, string> = {
-  'dam-cuoi-chuot': '/images/artworks/dam-cuoi-chuot.jpg',
-  'lon-dan-am-duong': '/images/artworks/lon-am-duong.jpg',
-  'ga-dai-cat': '/images/artworks/ga-dai-cat.jpg',
-  'ga-dan': '/images/artworks/ga-dan.jpg',
-  'ly-ngu-vong-nguyet': '/images/artworks/ly-ngu-vong-nguyet.jpg',
-  'hung-dua': '/images/artworks/hai-dua.jpg',
-  'vinh-hoa': '/images/artworks/vinh-hoa.jpg',
-  'danh-ghen': '/images/artworks/danh-ghen.jpg',
-  'dau-vat': '/images/artworks/dau-vat.jpg',
-  'hai-ba-trung': '/images/artworks/hai-ba-trung.jpg',
+  'dam-cuoi-chuot': '/images/artworks/dam-cuoi-chuot.webp',
+  'lon-dan-am-duong': '/images/artworks/lon-am-duong.webp',
+  'ga-dai-cat': '/images/artworks/ga-dai-cat.webp',
+  'ga-dan': '/images/artworks/ga-dan.webp',
+  'ly-ngu-vong-nguyet': '/images/artworks/ly-ngu-vong-nguyet.webp',
+  'hung-dua': '/images/artworks/hai-dua.webp',
+  'vinh-hoa': '/images/artworks/vinh-hoa.webp',
+  'danh-ghen': '/images/artworks/danh-ghen.webp',
+  'dau-vat': '/images/artworks/dau-vat.webp',
+  'hai-ba-trung': '/images/artworks/hai-ba-trung.webp',
 }
 
 export function getArtworkCoverUrl(artwork: Pick<Artwork, 'slug' | 'coverUrl' | 'images'>): string {
@@ -121,7 +121,7 @@ export function getArtworkCoverUrl(artwork: Pick<Artwork, 'slug' | 'coverUrl' | 
     artwork.coverUrl ||
     artwork.images?.[0]?.url ||
     FALLBACK_COVERS_BY_SLUG[artwork.slug] ||
-    '/images/artworks/dam-cuoi-chuot.jpg'
+    '/images/artworks/dam-cuoi-chuot.webp'
   )
 }
 
@@ -154,7 +154,7 @@ export const SHOWCASE_WORKSHOPS: Workshop[] = [
       {
         id: 'ws-img-01',
         cloudinaryPublicId: 'showcase/ws-01',
-        url: '/images/craft/workshop-courtyard.jpg',
+        url: '/images/craft/workshop-courtyard.webp',
         alt: 'Sân gạch xưởng tranh dòng họ Nguyễn Đăng',
         sortOrder: 1,
       },
@@ -180,7 +180,7 @@ export const SHOWCASE_WORKSHOPS: Workshop[] = [
       {
         id: 'ws-img-02',
         cloudinaryPublicId: 'showcase/ws-02',
-        url: '/images/craft/step-drying.jpg',
+        url: '/images/craft/step-drying.webp',
         alt: 'Giàn phơi tranh nhà lưu giữ mộc bản Nguyễn Hữu',
         sortOrder: 1,
       },
@@ -206,7 +206,7 @@ export const SHOWCASE_WORKSHOPS: Workshop[] = [
       {
         id: 'ws-img-03',
         cloudinaryPublicId: 'showcase/ws-03',
-        url: '/images/craft/step-diep-paper.jpg',
+        url: '/images/craft/step-diep-paper.webp',
         alt: 'Nghệ nhân quét bột điệp trên giấy dó tại Xưởng Trần Đình',
         sortOrder: 1,
       },
@@ -232,7 +232,7 @@ export const SHOWCASE_WORKSHOPS: Workshop[] = [
       {
         id: 'ws-img-04',
         cloudinaryPublicId: 'showcase/ws-04',
-        url: '/images/craft/step-pigments-printing.jpg',
+        url: '/images/craft/step-pigments-printing.webp',
         alt: 'Các bát màu tự nhiên tại Không gian Di sản trẻ Bùi Thị Lan',
         sortOrder: 1,
       },
@@ -254,7 +254,7 @@ export const SHOWCASE_ARTWORKS: Artwork[] = [
     paperType: 'Giấy điệp 2 nước thủ công',
     technique: 'In chồng 5 lớp thủ công, ép tay bằng xơ mướp',
     displayPrice: '420000.00',
-    coverUrl: '/images/artworks/dam-cuoi-chuot.jpg',
+    coverUrl: '/images/artworks/dam-cuoi-chuot.webp',
     status: 'PUBLISHED',
     createdAt: nowIso,
     updatedAt: nowIso,
@@ -272,7 +272,7 @@ export const SHOWCASE_ARTWORKS: Artwork[] = [
     paperType: 'Giấy điệp ánh trai loại đặc biệt',
     technique: 'In 4 bản màu tuần tự, hong nắng tự nhiên',
     displayPrice: '360000.00',
-    coverUrl: '/images/artworks/lon-am-duong.jpg',
+    coverUrl: '/images/artworks/lon-am-duong.webp',
     status: 'PUBLISHED',
     createdAt: nowIso,
     updatedAt: nowIso,
@@ -290,7 +290,7 @@ export const SHOWCASE_ARTWORKS: Artwork[] = [
     paperType: 'Giấy điệp 2 nước thủ công',
     technique: 'In chồng 5 bản, nhấn màu son ở mào và tích gà',
     displayPrice: '390000.00',
-    coverUrl: '/images/artworks/ga-dai-cat.jpg',
+    coverUrl: '/images/artworks/ga-dai-cat.webp',
     status: 'PUBLISHED',
     createdAt: nowIso,
     updatedAt: nowIso,
@@ -308,7 +308,7 @@ export const SHOWCASE_ARTWORKS: Artwork[] = [
     paperType: 'Giấy dó quét điệp cổ truyền',
     technique: 'In 4 lớp thủ công, quét nền điệp mỏng giữ vân chổi lá thông',
     displayPrice: '350000.00',
-    coverUrl: '/images/artworks/ga-dan.jpg',
+    coverUrl: '/images/artworks/ga-dan.webp',
     status: 'PUBLISHED',
     createdAt: nowIso,
     updatedAt: nowIso,
@@ -326,7 +326,7 @@ export const SHOWCASE_ARTWORKS: Artwork[] = [
     paperType: 'Giấy điệp ánh trai loại đặc biệt',
     technique: 'In 5 lớp trên khổ dài, chải điệp mịn 2 lượt',
     displayPrice: '480000.00',
-    coverUrl: '/images/artworks/ly-ngu-vong-nguyet.jpg',
+    coverUrl: '/images/artworks/ly-ngu-vong-nguyet.webp',
     status: 'PUBLISHED',
     createdAt: nowIso,
     updatedAt: nowIso,
@@ -344,7 +344,7 @@ export const SHOWCASE_ARTWORKS: Artwork[] = [
     paperType: 'Giấy điệp 2 nước thủ công',
     technique: 'In chồng 4 lớp thủ công',
     displayPrice: '340000.00',
-    coverUrl: '/images/artworks/hai-dua.jpg',
+    coverUrl: '/images/artworks/hai-dua.webp',
     status: 'PUBLISHED',
     createdAt: nowIso,
     updatedAt: nowIso,
@@ -362,7 +362,7 @@ export const SHOWCASE_ARTWORKS: Artwork[] = [
     paperType: 'Giấy điệp ánh trai loại đặc biệt',
     technique: 'In chồng 5 lớp trên nền điệp ánh vàng nhẹ',
     displayPrice: '380000.00',
-    coverUrl: '/images/artworks/vinh-hoa.jpg',
+    coverUrl: '/images/artworks/vinh-hoa.webp',
     status: 'PUBLISHED',
     createdAt: nowIso,
     updatedAt: nowIso,
@@ -380,7 +380,7 @@ export const SHOWCASE_ARTWORKS: Artwork[] = [
     paperType: 'Giấy dó quét điệp cổ truyền',
     technique: 'In 4 bản khắc thủ công',
     displayPrice: '370000.00',
-    coverUrl: '/images/artworks/danh-ghen.jpg',
+    coverUrl: '/images/artworks/danh-ghen.webp',
     status: 'PUBLISHED',
     createdAt: nowIso,
     updatedAt: nowIso,
@@ -398,7 +398,7 @@ export const SHOWCASE_ARTWORKS: Artwork[] = [
     paperType: 'Giấy điệp 2 nước thủ công',
     technique: 'In chồng 4 lớp, ép đều tay giữ độ sắc của đường cơ',
     displayPrice: '360000.00',
-    coverUrl: '/images/artworks/dau-vat.jpg',
+    coverUrl: '/images/artworks/dau-vat.webp',
     status: 'PUBLISHED',
     createdAt: nowIso,
     updatedAt: nowIso,
@@ -416,7 +416,7 @@ export const SHOWCASE_ARTWORKS: Artwork[] = [
     paperType: 'Giấy điệp ánh trai loại đặc biệt',
     technique: 'In chồng 5 bản màu thủ công, nhấn vàng hòe ở giáp trụ',
     displayPrice: '450000.00',
-    coverUrl: '/images/artworks/hai-ba-trung.jpg',
+    coverUrl: '/images/artworks/hai-ba-trung.webp',
     status: 'PUBLISHED',
     createdAt: nowIso,
     updatedAt: nowIso,
@@ -437,7 +437,7 @@ export const NEWS_EXTRA_BY_SLUG: Record<string, ShowcaseNewsExtra> = {
   'trien-lam-tranh-tet-dong-ho-2026': {
     category: 'Sự kiện làng nghề',
     readTimeMinutes: 4,
-    coverUrl: '/images/craft/workshop-courtyard.jpg',
+    coverUrl: '/images/craft/workshop-courtyard.webp',
     excerpt:
       'Hơn 60 bản in cổ trên giấy điệp và 12 bộ ván khắc gỗ thị quý hiếm được giới thiệu cùng mã QR truy xuất từng công đoạn làm tranh.',
     tags: ['Triển lãm', 'Mộc bản gỗ thị', 'Song Hồ'],
@@ -445,7 +445,7 @@ export const NEWS_EXTRA_BY_SLUG: Record<string, ShowcaseNewsExtra> = {
   'so-hoa-nhat-ky-lo-in-qr': {
     category: 'Chuyển đổi số di sản',
     readTimeMinutes: 3,
-    coverUrl: '/images/craft/step-diep-paper.jpg',
+    coverUrl: '/images/craft/step-diep-paper.webp',
     excerpt:
       'Từ mùa tranh năm nay, mỗi lô in tại 4 xưởng được xác minh đều đính kèm nhật ký 5 công đoạn kèm ảnh thực tế giúp du khách phân biệt tranh in tay truyền thống.',
     tags: ['Truy xuất QR', 'Nhật ký lô in', 'Chống hàng giả'],
@@ -453,7 +453,7 @@ export const NEWS_EXTRA_BY_SLUG: Record<string, ShowcaseNewsExtra> = {
   'lop-truyen-nghe-khac-van-go-thi': {
     category: 'Bảo tồn di sản',
     readTimeMinutes: 5,
-    coverUrl: '/images/craft/step-woodblock.jpg',
+    coverUrl: '/images/craft/step-woodblock.webp',
     excerpt:
       'Các nghệ nhân cao niên dòng họ Nguyễn Đăng và Nguyễn Hữu trực tiếp hướng dẫn kỹ thuật đục nét âm bản, nấu hoa hòe và ủ tro lá tre.',
     tags: ['Truyền nghề', 'Khắc gỗ thị', 'Ngũ sắc tự nhiên'],
@@ -461,7 +461,7 @@ export const NEWS_EXTRA_BY_SLUG: Record<string, ShowcaseNewsExtra> = {
   'bi-quyet-quet-diep-anh-trai-tren-giay-do': {
     category: 'Kỹ nghệ & Chất liệu',
     readTimeMinutes: 4,
-    coverUrl: '/images/craft/step-drying.jpg',
+    coverUrl: '/images/craft/step-drying.webp',
     excerpt:
       'Vỏ sò điệp biển phơi sương, nghiền mịn hòa hồ gạo nếp loãng là linh hồn tạo nên độ óng ánh và nét xước tự nhiên chỉ có ở tranh Đông Hồ.',
     tags: ['Giấy điệp', 'Chổi lá thông', 'Chất liệu truyền thống'],
@@ -469,7 +469,7 @@ export const NEWS_EXTRA_BY_SLUG: Record<string, ShowcaseNewsExtra> = {
   'ky-thuat-in-chong-nam-ban-mau-tu-nhien': {
     category: 'Kỹ nghệ & Chất liệu',
     readTimeMinutes: 5,
-    coverUrl: '/images/craft/step-pigments-printing.jpg',
+    coverUrl: '/images/craft/step-pigments-printing.webp',
     excerpt:
       'Mỗi sắc màu trên bức tranh Đông Hồ là một lần dập ván riêng biệt trên thảm màu xơ mướp, đòi hỏi nghệ nhân căn chuẩn từng milimét.',
     tags: ['Ngũ sắc', 'In chồng bản', 'Thủ công mỹ nghệ'],
@@ -477,7 +477,7 @@ export const NEWS_EXTRA_BY_SLUG: Record<string, ShowcaseNewsExtra> = {
   'tich-truyen-dam-cuoi-chuot-va-tieng-cuoi-dan-gian': {
     category: 'Bảo tồn di sản',
     readTimeMinutes: 4,
-    coverUrl: '/images/artworks/dam-cuoi-chuot.jpg',
+    coverUrl: '/images/artworks/dam-cuoi-chuot.webp',
     excerpt:
       'Đoàn chuột rước dâu thổi kèn, khiêng kiệu nhưng vẫn phải cống lễ mèo lớn là lát cắt hóm hỉnh về thói quen lễ lạt chốn làng xã xưa.',
     tags: ['Đám cưới chuột', 'Tích truyện', 'Mỹ thuật dân gian'],
