@@ -2,7 +2,9 @@
 
 Bài tập lớn INT3306, Phát triển ứng dụng web. Đây là triển lãm số cho **làng tranh dân gian Đông Hồ**: hồ sơ xưởng, trưng bày tác phẩm, nhật ký sản xuất và truy xuất bằng QR, bản đồ làng, yêu cầu báo giá và điều phối đơn sỉ.
 
-Đề bài và ERD nằm trong `docs/`.
+Đề bài nằm trong `docs/`. Thiết kế dữ liệu hiện tại có **16 bảng**: [schema Prisma](backend/prisma/schema.prisma), [ERD nguồn](docs/database/ERD-v1.drawio) và [thiết kế database](docs/database/DB_DESIGN.md). Hai bảng `orders`, `order_items` chuẩn bị cho mua trực tiếp; API Orders chưa được triển khai.
+
+Hồ sơ D1–D7 nằm tại [docs/README.md](docs/README.md), gồm nghiệp vụ, RBAC/IDOR, ERD, API contract, chính sách upload/locking D6 và [biên bản ERD/API D7](docs/database/FREEZE_D7.md). [Mô tả PR](docs/PR_DESCRIPTION.md) đã được chuẩn bị; xác nhận review nhóm và triển khai runtime được theo dõi riêng.
 
 | Phần | Công nghệ |
 |---|---|
@@ -49,7 +51,7 @@ docker compose up -d
 cd backend
 cp .env.example .env
 npm install                         # tự chạy prisma generate
-npx prisma migrate dev              # tạo 14 bảng
+npx prisma migrate dev              # áp dụng migration, schema hiện có 16 bảng
 npm run prisma:seed                 # dữ liệu mẫu
 npm run start:dev
 
@@ -69,7 +71,7 @@ vcraft/
 ├─ docker-compose.yml        PostgreSQL 16
 ├─ docs/                     Đề bài, ERD
 ├─ backend/
-│  ├─ prisma/                schema.prisma (14 bảng theo ERD), migrations/, seed.ts
+│  ├─ prisma/                schema.prisma (16 bảng theo ERD), migrations/, seed.ts
 │  ├─ uploads/               ảnh do LocalStorageProvider lưu (gitignored)
 │  ├─ test/                  e2e
 │  └─ src/
