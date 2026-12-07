@@ -2,13 +2,16 @@ import * as React from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { LogOut, Menu, QrCode, Search, ShoppingBag, User, X } from 'lucide-react'
 import { BrandLogo } from '@/components/common/BrandLogo'
-import { CartDrawer } from '@/components/common/CartDrawer'
 import { HeaderSearch } from '@/components/common/HeaderSearch'
 import { Button } from '@/components/ui/button'
 import { homePathFor, useLogout } from '@/features/auth/hooks'
 import { useModalDialog } from '@/hooks/useModalDialog'
 import { useAuthStore } from '@/stores/auth.store'
 import { useCartStore } from '@/stores/cart.store'
+
+const CartDrawer = React.lazy(() =>
+  import('@/components/common/CartDrawer').then((m) => ({ default: m.CartDrawer })),
+)
 
 const NAV_ITEMS = [
   { to: '/', label: 'Trang chủ', end: true },
@@ -41,14 +44,18 @@ export function Logo() {
 
 export function PublicLayout() {
   const location = useLocation()
+  const routeKey = `${location.pathname}${location.search}`
   const drawerRef = React.useRef<HTMLDialogElement>(null)
   const user = useAuthStore((s) => s.user)
   const logout = useLogout()
   const items = useCartStore((s) => s.items)
+  const isCartOpen = useCartStore((s) => s.isOpen)
   const openCart = useCartStore((s) => s.openCart)
 
-  const [drawerOpen, setDrawerOpen] = React.useState(false)
-  const [mobileSearchOpen, setMobileSearchOpen] = React.useState(false)
+  const [openDrawerAt, setOpenDrawerAt] = React.useState<string | null>(null)
+  const [openSearchAt, setOpenSearchAt] = React.useState<string | null>(null)
+  const drawerOpen = openDrawerAt === routeKey
+  const mobileSearchOpen = openSearchAt === routeKey
 
   useModalDialog(drawerRef, drawerOpen, true)
 
@@ -59,9 +66,7 @@ export function PublicLayout() {
 
   React.useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'auto' })
-    setDrawerOpen(false)
-    setMobileSearchOpen(false)
-  }, [location.pathname, location.search])
+  }, [routeKey])
 
   return (
     <div className="flex min-h-dvh flex-col">
@@ -106,7 +111,7 @@ export function PublicLayout() {
 
             <button
               type="button"
-              onClick={() => setMobileSearchOpen((prev) => !prev)}
+              onClick={() => setOpenSearchAt((prev) => (prev === routeKey ? null : routeKey))}
               aria-label={mobileSearchOpen ? 'Đóng tìm kiếm sản phẩm' : 'Mở tìm kiếm sản phẩm'}
               aria-expanded={mobileSearchOpen}
               className="flex size-10 items-center justify-center rounded-full border border-border bg-card text-foreground transition-colors hover:border-primary hover:text-primary md:hidden cursor-pointer"
@@ -128,12 +133,12 @@ export function PublicLayout() {
                   title={`${user.fullName} — Bảng điều khiển`}
                   className="relative flex size-10 items-center justify-center rounded-full border border-border bg-card text-foreground transition-colors hover:border-primary"
                 >
-                  <span className="flex size-full items-center justify-center rounded-full bg-[#8A251A] font-serif text-xs font-bold text-[#FAF6EE]">
+                  <span className="flex size-full items-center justify-center rounded-full bg-primary font-serif text-xs font-bold text-primary-foreground">
                     {getUserInitials(user.fullName)}
                   </span>
                   <span
                     aria-hidden="true"
-                    className="absolute right-0 bottom-0 size-2.5 rounded-full border-2 border-background bg-[#27483E]"
+                    className="absolute right-0 bottom-0 size-2.5 rounded-full border-2 border-background bg-cham"
                   />
                 </Link>
               ) : (
@@ -156,7 +161,7 @@ export function PublicLayout() {
               >
                 <ShoppingBag className="size-4" aria-hidden="true" />
                 {totalItems > 0 && (
-                  <span className="absolute -top-1 -right-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-[#8A251A] px-1 font-mono text-[10px] font-bold leading-none text-[#FAF6EE] shadow-sm tabular-nums">
+                  <span className="absolute -top-1 -right-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 font-mono text-[10px] font-bold leading-none text-primary-foreground shadow-sm tabular-nums">
                     {totalItems > 99 ? '99+' : totalItems}
                   </span>
                 )}
@@ -164,7 +169,7 @@ export function PublicLayout() {
 
               <button
                 type="button"
-                onClick={() => setDrawerOpen(true)}
+                onClick={() => setOpenDrawerAt(routeKey)}
                 aria-label="Mở trình đơn điều hướng"
                 aria-haspopup="dialog"
                 aria-expanded={drawerOpen}
@@ -179,7 +184,7 @@ export function PublicLayout() {
         {/* Expandable mobile product search bar */}
         {mobileSearchOpen && (
           <div className="border-t border-border/70 bg-background px-4 py-3 md:hidden">
-            <HeaderSearch variant="mobile" onSelect={() => setMobileSearchOpen(false)} />
+            <HeaderSearch variant="mobile" onSelect={() => setOpenSearchAt(null)} />
           </div>
         )}
       </header>
@@ -188,7 +193,7 @@ export function PublicLayout() {
       <dialog
         ref={drawerRef}
         aria-label="Trình đơn di động"
-        onClose={() => setDrawerOpen(false)}
+        onClose={() => setOpenDrawerAt(null)}
         {...({ closedby: 'any' } as Record<string, string>)}
         className="fixed inset-y-0 right-0 m-0 ml-auto h-dvh max-h-dvh w-[min(86vw,21rem)] border-l border-border bg-background p-0 text-foreground shadow-[var(--primitive-shadow-panel)] lg:hidden"
       >
@@ -197,7 +202,7 @@ export function PublicLayout() {
             <BrandLogo tone="color" size="sm" />
             <button
               type="button"
-              onClick={() => setDrawerOpen(false)}
+              onClick={() => setOpenDrawerAt(null)}
               aria-label="Đóng trình đơn"
               autoFocus
               className="flex min-h-10 min-w-10 items-center justify-center rounded-full border border-border text-muted-foreground hover:border-primary hover:text-primary cursor-pointer"
@@ -237,7 +242,7 @@ export function PublicLayout() {
                   size="sm"
                   onClick={() => {
                     logout()
-                    setDrawerOpen(false)
+                    setOpenDrawerAt(null)
                   }}
                 >
                   <LogOut className="size-3.5" aria-hidden="true" />
@@ -245,7 +250,7 @@ export function PublicLayout() {
                 </Button>
               ) : (
                 <Button asChild variant="outline" size="sm">
-                  <Link to="/login" onClick={() => setDrawerOpen(false)}>
+                  <Link to="/login" onClick={() => setOpenDrawerAt(null)}>
                     <User className="size-3.5" aria-hidden="true" />
                     Đăng nhập
                   </Link>
@@ -256,7 +261,7 @@ export function PublicLayout() {
                 variant="outline"
                 size="sm"
                 onClick={() => {
-                  setDrawerOpen(false)
+                  setOpenDrawerAt(null)
                   openCart()
                 }}
               >
@@ -265,7 +270,7 @@ export function PublicLayout() {
               </Button>
             </div>
             <Button asChild className="antique-btn antique-btn-primary h-10 w-full rounded-[3px]">
-              <Link to="/buyer/rfqs/new" onClick={() => setDrawerOpen(false)}>
+              <Link to="/buyer/rfqs/new" onClick={() => setOpenDrawerAt(null)}>
                 Gửi yêu cầu đặt in sỉ (RFQ)
               </Link>
             </Button>
@@ -282,7 +287,7 @@ export function PublicLayout() {
         <div className="mx-auto max-w-[1400px] px-5 sm:px-10">
           <div className="grid gap-12 lg:grid-cols-12 lg:items-end">
             <div className="lg:col-span-8">
-              <p className="editorial-eyebrow text-[#C89538]">Hoàng Cầm viết về Làng Hồ</p>
+              <p className="editorial-eyebrow text-hoe">Hoàng Cầm viết về Làng Hồ</p>
               <blockquote className="mt-5 font-serif text-3xl italic font-medium leading-[1.24] tracking-tight text-background sm:text-5xl lg:text-[3.25rem]">
                 <span className="block">&ldquo;Tranh Đông Hồ gà lợn nét tươi trong</span>
                 <span className="mt-1 block">Màu dân tộc sáng bừng trên giấy điệp&rdquo;</span>
@@ -309,9 +314,9 @@ export function PublicLayout() {
                     <li key={item.code}>
                       <Link
                         to={`/trace/${item.code}`}
-                        className="flex items-center gap-2 rounded-lg border border-white/12 bg-white/[0.03] px-3 py-2 text-background/90 hover:border-[#C89538] hover:text-[#EAD7B0] transition-colors"
+                        className="flex items-center gap-2 rounded-lg border border-white/12 bg-white/[0.03] px-3 py-2 text-background/90 hover:border-hoe hover:text-hoe-light transition-colors"
                       >
-                        <QrCode className="size-3.5 shrink-0 text-[#C89538]" aria-hidden="true" />
+                        <QrCode className="size-3.5 shrink-0 text-hoe" aria-hidden="true" />
                         <span className="min-w-0 truncate">
                           <strong translate="no" className="block font-mono text-[11px]">
                             {item.code}
@@ -334,7 +339,7 @@ export function PublicLayout() {
               className="flex flex-wrap gap-x-6 gap-y-2 text-sm text-background/70"
             >
               {SECONDARY_LINKS.map((item) => (
-                <Link key={item.to} to={item.to} className="hover:text-[#EAD7B0] transition-colors">
+                <Link key={item.to} to={item.to} className="hover:text-hoe-light transition-colors">
                   {item.label}
                 </Link>
               ))}
@@ -346,7 +351,11 @@ export function PublicLayout() {
         </div>
       </footer>
 
-      <CartDrawer />
+      {isCartOpen && (
+        <React.Suspense fallback={null}>
+          <CartDrawer />
+        </React.Suspense>
+      )}
     </div>
   )
 }

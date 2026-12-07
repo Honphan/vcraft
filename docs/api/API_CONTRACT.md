@@ -59,7 +59,7 @@ Các path dưới đây đều tương đối với **`/api`**. “Owner” là 
 | GET | `/artworks/:slug` | Public | Tranh PUBLISHED; hiện không kiểm xưởng APPROVED |
 | POST | `/artworks` | ARTISAN owner | Tranh; workshop từ JWT |
 | PATCH | `/artworks/:id` | ARTISAN owner | Tranh; không đổi workshopId |
-| DELETE | `/artworks/:id` | ARTISAN owner | 204 khi chưa có đơn hàng; 409 khi FK OrderItem chặn xóa, hướng dẫn chuyển status sang ARCHIVED; file cleanup còn TODO |
+| DELETE | `/artworks/:id` | ARTISAN owner | 204 khi chưa có đơn hàng, dọn ảnh sau khi xóa bản ghi thành công; 409 khi FK OrderItem chặn xóa, giữ ảnh và hướng dẫn chuyển status sang ARCHIVED |
 | POST | `/artworks/:id/images` | ARTISAN owner | Array ảnh; multipart images |
 | DELETE | `/artworks/:id/images/:imageId` | ARTISAN owner; ảnh thuộc tranh | 204 |
 | GET | `/batches` | ARTISAN owner | Array lô thuộc tranh của xưởng mình |

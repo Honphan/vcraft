@@ -108,7 +108,7 @@ vcraft/
 - **Backend là ESM**: import tương đối phải có đuôi `.js`. Enum và model lấy từ `src/generated/prisma/*.js`.
 - **Phân quyền**: mọi route mặc định cần JWT. Route công khai gắn `@Public()`, route theo vai trò gắn `@Roles(UserRole.X)`. Frontend có `RequireRole`, nhưng đó chỉ là lớp UX.
 - **Đổi trạng thái RFQ** phải đi qua `RfqsService.transition()`. Hàm này kiểm tra `rfq-state-machine.ts` và khoá lạc quan bằng cột `version`. Client gửi kèm `version` đang thấy và nhận 409 nếu có người vừa đổi trước.
-- **Ảnh**: upload qua `FilesInterceptor('images', …, imageUploadOptions)`. `ImageProcessingService` lưu 3 bản WebP (thumb 320, medium 800, large 1600). Frontend dùng `imageVariant(url, 'thumb')` cho trang danh sách. Muốn chuyển sang Cloudinary thì viết class mới implements `StorageProvider` rồi đổi `useClass` trong `storage.module.ts`.
+- **Ảnh**: upload qua `FilesInterceptor('images', …, imageUploadOptions)`. `ImageProcessingService` lưu 3 bản WebP (thumb 320, medium 800, large 1600). Frontend dùng `imageVariant(url, 'thumb')` cho trang danh sách. Đặt `STORAGE_DRIVER=cloudinary` kèm `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` (và `CLOUDINARY_FOLDER`) để đẩy ảnh lên Cloudinary thay vì lưu cục bộ trong `uploads/`.
 - **Dữ liệu server** dùng react-query (`features/<x>/hooks.ts`). Zustand chỉ giữ state phía client (phiên đăng nhập).
 - **Sửa enum** ở `schema.prisma` thì nhớ sửa cả `frontend/src/types/enums.ts`.
 - **Đổi schema DB**: sửa `schema.prisma` rồi chạy `npx prisma migrate dev --name <ten>`. Commit cả thư mục migration.

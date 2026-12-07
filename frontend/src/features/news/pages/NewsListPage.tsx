@@ -1,10 +1,10 @@
 import * as React from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowRight, Calendar, Clock, Search, X } from 'lucide-react'
+import { Button } from '@/components/ui/button'
 import { NEWS_EXTRA_BY_SLUG, SHOWCASE_NEWS } from '@/data/dongHoShowcase'
 import { useNewsList } from '@/features/news/hooks'
 import { formatDate, normalizeVietnamese } from '@/lib/format'
-import { Button } from '@/components/ui/button'
 
 const NEWS_CATEGORIES = [
   'Tất cả',
@@ -127,11 +127,7 @@ export default function NewsListPage() {
                 type="button"
                 aria-pressed={active}
                 onClick={() => setSelectedCategory(category)}
-                className={`min-h-10 rounded-[2px] border px-4 py-2 text-sm font-medium transition-all cursor-pointer active:translate-y-[2px] ${
-                  active
-                    ? 'border-[#571410] bg-[#8E241E] text-primary-foreground shadow-[inset_0_0_0_2px_rgba(250,246,238,0.22),0_2px_0_#440F0B]'
-                    : 'border-[#B89F7A] bg-[#F7EFE0] text-[#5C1C14] shadow-[0_2px_0_#C5AE88] hover:border-[#8E241E] hover:text-[#8E241E]'
-                }`}
+                className="stamp-filter-btn px-4 py-2 text-sm font-medium"
               >
                 {category}
               </button>
@@ -159,11 +155,11 @@ export default function NewsListPage() {
         ) : (
           <div className="mt-10 space-y-10">
             {leadPost && (
-              <article className="group overflow-hidden rounded-2xl border border-[#DECDB3] bg-card shadow-[0_14px_34px_-12px_rgba(68,38,23,0.14)] transition-shadow hover:shadow-[0_20px_44px_-14px_rgba(68,38,23,0.22)]">
+              <article className="group overflow-hidden rounded-2xl border border-frame-border bg-card shadow-[0_14px_34px_-12px_rgba(68,38,23,0.14)] transition-shadow hover:shadow-[0_20px_44px_-14px_rgba(68,38,23,0.22)]">
                 <Link to={`/news/${leadPost.slug}`} className="grid items-stretch lg:grid-cols-12">
                   <div className="overflow-hidden bg-muted lg:col-span-6">
                     <img
-                      src={NEWS_EXTRA_BY_SLUG[leadPost.slug]?.coverUrl ?? '/images/craft/workshop-courtyard.jpg'}
+                      src={NEWS_EXTRA_BY_SLUG[leadPost.slug]?.coverUrl ?? '/images/craft/workshop-courtyard.webp'}
                       alt={leadPost.title}
                       width={800}
                       height={500}
@@ -173,7 +169,7 @@ export default function NewsListPage() {
                   <div className="flex flex-col justify-between p-7 sm:p-9 lg:col-span-6">
                     <div>
                       <div className="flex flex-wrap items-center gap-3 text-xs font-medium text-muted-foreground">
-                        <span className="rounded-full border border-[#8A251A]/30 bg-[#FBF1EE] px-3 py-0.5 font-semibold text-[#8A251A]">
+                        <span className="rounded-full border border-primary/30 bg-primary-soft px-3 py-0.5 font-semibold text-primary">
                           {NEWS_EXTRA_BY_SLUG[leadPost.slug]?.category ?? 'Tin làng nghề'}
                         </span>
                         <time
@@ -190,7 +186,7 @@ export default function NewsListPage() {
                           </span>
                         )}
                       </div>
-                      <h2 className="mt-4 font-serif text-2xl font-bold leading-snug text-[#3B1E11] transition-colors group-hover:text-[#8A251A] sm:text-3xl">
+                      <h2 className="mt-4 font-serif text-2xl font-bold leading-snug text-ink-warm transition-colors group-hover:text-primary sm:text-3xl">
                         {leadPost.title}
                       </h2>
                       <p className="mt-3 line-clamp-3 font-sans text-base leading-[1.65] text-muted-foreground">
@@ -201,7 +197,7 @@ export default function NewsListPage() {
                       <span className="font-medium text-muted-foreground">
                         {leadPost.author?.fullName ?? 'Ban Quản lý Làng nghề Đông Hồ'}
                       </span>
-                      <span className="inline-flex items-center gap-1.5 font-semibold text-[#8A251A]">
+                      <span className="inline-flex items-center gap-1.5 font-semibold text-primary">
                         Đọc bài viết
                         <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
                       </span>
@@ -218,12 +214,12 @@ export default function NewsListPage() {
                   return (
                     <article
                       key={post.id}
-                      className="group flex flex-col overflow-hidden rounded-xl border border-[#DECDB3] bg-card shadow-[0_10px_24px_-12px_rgba(68,38,23,0.12)] transition-all hover:-translate-y-1 hover:shadow-[0_18px_36px_-14px_rgba(68,38,23,0.2)]"
+                      className="group flex flex-col overflow-hidden rounded-xl border border-frame-border bg-card shadow-[0_10px_24px_-12px_rgba(68,38,23,0.12)] transition-all hover:-translate-y-1 hover:shadow-[0_18px_36px_-14px_rgba(68,38,23,0.2)]"
                     >
                       <Link to={`/news/${post.slug}`} className="flex flex-1 flex-col">
                         <div className="overflow-hidden bg-muted">
                           <img
-                            src={extra?.coverUrl ?? '/images/craft/step-diep-paper.jpg'}
+                            src={extra?.coverUrl ?? '/images/craft/step-diep-paper.webp'}
                             alt={post.title}
                             width={640}
                             height={400}
@@ -233,7 +229,7 @@ export default function NewsListPage() {
                         </div>
                         <div className="flex flex-1 flex-col p-6">
                           <div className="flex flex-wrap items-center gap-2.5 text-xs font-medium text-muted-foreground">
-                            <span className="font-semibold text-[#8A251A]">
+                            <span className="font-semibold text-primary">
                               {extra?.category ?? 'Tin làng nghề'}
                             </span>
                             <span aria-hidden="true">·</span>
@@ -245,7 +241,7 @@ export default function NewsListPage() {
                               {formatDate(post.publishedAt ?? post.createdAt)}
                             </time>
                           </div>
-                          <h2 className="mt-2.5 font-serif text-xl font-bold leading-snug text-[#3B1E11] transition-colors group-hover:text-[#8A251A]">
+                          <h2 className="mt-2.5 font-serif text-xl font-bold leading-snug text-ink-warm transition-colors group-hover:text-primary">
                             {post.title}
                           </h2>
                           <p className="mt-2.5 line-clamp-3 flex-1 font-sans text-sm leading-[1.65] text-muted-foreground">
@@ -255,7 +251,7 @@ export default function NewsListPage() {
                             <span className="truncate text-muted-foreground">
                               {post.author?.fullName ?? 'Ban Quản lý Làng nghề Đông Hồ'}
                             </span>
-                            <span className="inline-flex shrink-0 items-center gap-1 font-semibold text-[#8A251A]">
+                            <span className="inline-flex shrink-0 items-center gap-1 font-semibold text-primary">
                               Chi tiết
                               <ArrowRight className="size-3.5 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
                             </span>
