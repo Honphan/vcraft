@@ -1,6 +1,6 @@
 # API Contract v0.4 — thiết kế D6
 
-**Cập nhật 05/12/2026.** API hiện hành dùng prefix **`/api`**, Swagger ở `/api/docs`. Nguồn hành vi là controller/DTO/service trong `backend/src` và [RBAC](../security/RBAC.md), baseline D1 commit `983dfa9`. [Schema chuẩn](../../backend/prisma/schema.prisma) giữ 16 model/21 FK; Order mở rộng thành 22 scalar ở D6. Có schema/migration source không đồng nghĩa DB đã migrate hoặc API Orders đã được triển khai.
+**Cập nhật 07/12/2026.** API hiện hành dùng prefix **`/api`**, Swagger ở `/api/docs`. Nguồn hành vi là controller/DTO/service trong `backend/src` và [RBAC](../security/RBAC.md), baseline D1 commit `983dfa9`. [Schema chuẩn](../../backend/prisma/schema.prisma) giữ 16 model/21 FK; Order mở rộng thành 22 scalar ở D6. Có schema/migration source không đồng nghĩa DB đã migrate hoặc API Orders đã được triển khai.
 
 Tài liệu phân biệt **hiện hành**, **TODO 501** và **planned**. Các lựa chọn D6 đã được ghi thành thiết kế theo [hướng dẫn được chia sẻ](https://chatgpt.com/share/6b13a773-43ac-83ec-ab95-e93cda025f71), [UPLOAD_SPEC](UPLOAD_SPEC.md), [TRANSACTION_LOCKING](../database/TRANSACTION_LOCKING.md) và [D6_DECISIONS](../database/D6_DECISIONS.md); chưa thay bằng xác nhận TV1/TV3, API Freeze nhóm hoặc bằng chứng runtime. [OpenAPI Orders 3.0.3 v0.4.0](openapi-orders.yaml) mô tả **12 operation planned**, không phải danh sách route đã chạy. Inventory 57 operation hiện hành bên dưới được giữ riêng.
 
@@ -20,11 +20,11 @@ Ví dụ list phân trang:
 
 | HTTP | Ý nghĩa hiện hành |
 |---|---|
-| 400 | UUID/query/body không hợp lệ hoặc field ngoài DTO; Prisma P2003 là tham chiếu không tồn tại. |
+| 400 | UUID/query/body không hợp lệ hoặc field ngoài DTO; Prisma P2003 mặc định là tham chiếu không tồn tại, trừ trường hợp xóa tranh có đơn hàng bên dưới. |
 | 401 | Thiếu/sai/hết hạn access JWT; login hoặc refresh không hợp lệ. |
 | 403 | Sai role; một số route RFQ trả 403 khi không có quyền đọc/đổi trạng thái. |
 | 404 | Không có tài nguyên hoặc owner lookup không khớp; Prisma P2025. Không đổi mọi owner failure thành 403. |
-| 409 | Trùng dữ liệu, workflow không cho phép hoặc version RFQ cũ; Prisma P2002. |
+| 409 | Trùng dữ liệu, workflow không cho phép, version RFQ cũ hoặc xóa tranh đã có trong đơn hàng; Prisma P2002. |
 | 501 | Chỉ ba handler RFQ send, bid submit, accept đang ném NotImplementedException. |
 
 Nest HTTP error thường có `{statusCode,message,error}`; message là string hoặc string[] từ validation. PrismaExceptionFilter trả `{statusCode,message,code,meta}` (meta tùy Prisma), không cùng schema Nest. Chưa có error envelope chuẩn hóa cho toàn API. Ví dụ: `{"statusCode":409,"message":"Yêu cầu báo giá vừa được cập nhật bởi người khác, vui lòng tải lại","error":"Conflict"}`. Không hứa thứ tự/chuỗi thông báo lỗi ổn định.
@@ -59,7 +59,7 @@ Các path dưới đây đều tương đối với **`/api`**. “Owner” là 
 | GET | `/artworks/:slug` | Public | Tranh PUBLISHED; hiện không kiểm xưởng APPROVED |
 | POST | `/artworks` | ARTISAN owner | Tranh; workshop từ JWT |
 | PATCH | `/artworks/:id` | ARTISAN owner | Tranh; không đổi workshopId |
-| DELETE | `/artworks/:id` | ARTISAN owner | 204; file cleanup còn TODO |
+| DELETE | `/artworks/:id` | ARTISAN owner | 204 khi chưa có đơn hàng; 409 khi FK OrderItem chặn xóa, hướng dẫn chuyển status sang ARCHIVED; file cleanup còn TODO |
 | POST | `/artworks/:id/images` | ARTISAN owner | Array ảnh; multipart images |
 | DELETE | `/artworks/:id/images/:imageId` | ARTISAN owner; ảnh thuộc tranh | 204 |
 | GET | `/batches` | ARTISAN owner | Array lô thuộc tranh của xưởng mình |
