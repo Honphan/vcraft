@@ -9,15 +9,10 @@ import { useArtwork } from '@/features/artworks/hooks'
 import { formatVnd } from '@/lib/format'
 import { useCartStore } from '@/stores/cart.store'
 
-export default function ArtworkDetailPage() {
-  const { slug = '' } = useParams()
+function ArtworkDetailContent({ slug }: { slug: string }) {
   const artworkQuery = useArtwork(slug)
   const addItem = useCartStore((s) => s.addItem)
   const [cartQty, setCartQty] = React.useState(1)
-
-  React.useEffect(() => {
-    setCartQty(1)
-  }, [slug])
 
   const fallbackArtwork = React.useMemo(
     () => SHOWCASE_ARTWORKS.find((item) => item.slug === slug || item.id === slug),
@@ -135,7 +130,7 @@ export default function ArtworkDetailPage() {
                   <p className="text-xs font-medium text-muted-foreground">
                     Giá ấn bản tham khảo
                   </p>
-                  <p className="mt-1 font-serif text-3xl font-bold text-[#8A251A] tabular-nums">
+                  <p className="mt-1 font-serif text-3xl font-bold text-primary tabular-nums">
                     {formatVnd(artwork.displayPrice)}
                   </p>
                 </div>
@@ -150,7 +145,7 @@ export default function ArtworkDetailPage() {
               </div>
 
               <div className="mt-6 flex flex-wrap items-center gap-3">
-                <div className="inline-flex h-11 items-center rounded-full border border-[#DECDB3] bg-card px-1.5">
+                <div className="inline-flex h-11 items-center rounded-full border border-frame-border bg-card px-1.5">
                   <button
                     type="button"
                     onClick={() => setCartQty((q) => Math.max(1, q - 1))}
@@ -177,7 +172,7 @@ export default function ArtworkDetailPage() {
                   size="lg"
                   className="antique-btn antique-btn-primary h-11 rounded-[3px] px-5"
                   onClick={() => {
-                    addItem(artwork, cartQty)
+                    addItem(artwork.id, cartQty)
                     toast.success(`Đã thêm “${artwork.title}” (+${cartQty}) vào giỏ hàng`)
                   }}
                 >
@@ -186,7 +181,7 @@ export default function ArtworkDetailPage() {
                 </Button>
 
                 <Button asChild variant="outline" size="lg" className="h-11 rounded-full px-5">
-                  <Link to={`/buyer/rfqs/new?artworkId=${artwork.id}`}>
+                  <Link to={`/buyer/rfqs/new?artworkId=${encodeURIComponent(artwork.id)}`}>
                     <Send className="size-4" aria-hidden="true" />
                     Yêu cầu báo giá mua sỉ
                   </Link>
@@ -241,4 +236,9 @@ export default function ArtworkDetailPage() {
       </div>
     </div>
   )
+}
+
+export default function ArtworkDetailPage() {
+  const { slug = '' } = useParams()
+  return <ArtworkDetailContent key={slug} slug={slug} />
 }

@@ -11,6 +11,28 @@ export default defineConfig({
   resolve: {
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
   },
+  build: {
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [
+            {
+              name: 'vendor-react',
+              test: /[\\/]node_modules[\\/](react|react-dom|scheduler|react-router|react-router-dom)[\\/]/,
+            },
+            {
+              name: 'vendor-data',
+              test: /[\\/]node_modules[\\/](@tanstack[\\/]react-query|axios|zustand)[\\/]/,
+            },
+            {
+              name: 'vendor-ui',
+              test: /[\\/]node_modules[\\/](radix-ui|@radix-ui|lucide-react|sonner|class-variance-authority|clsx|tailwind-merge)[\\/]/,
+            },
+          ],
+        },
+      },
+    },
+  },
   server: {
     port: 5173,
     // Gọi /api và /uploads cùng origin khi dev → không lo CORS

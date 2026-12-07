@@ -11,7 +11,7 @@ export const DONG_HO_CENTER: [number, number] = [21.0552, 106.0862]
 function pinIcon(open: boolean) {
   return L.divIcon({
     className: '',
-    html: `<span style="display:block;width:22px;height:22px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.4);background:${open ? 'var(--son)' : 'var(--cham)'}"></span>`,
+    html: `<span style="display:block;width:22px;height:22px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);border:2px solid var(--background);box-shadow:0 1px 4px rgba(0,0,0,.4);background:${open ? 'var(--son)' : 'var(--cham)'}"></span>`,
     iconSize: [22, 22],
     iconAnchor: [11, 22],
     popupAnchor: [0, -22],
