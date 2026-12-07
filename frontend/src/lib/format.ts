@@ -23,13 +23,36 @@ export function formatDate(value: string | Date | null | undefined): string {
 
 export type ImageVariant = 'thumb' | 'medium' | 'large'
 
+const VARIANT_WIDTH: Record<ImageVariant, number> = {
+  thumb: 320,
+  medium: 800,
+  large: 1600,
+}
+
 /**
- * Backend lưu mỗi ảnh 3 kích thước: ...-thumb.webp / -medium.webp / -large.webp
- * (xem backend/src/storage/image-processing.service.ts). Trang danh sách dùng thumb/medium.
+ * Đổi kích thước ảnh theo 2 nguồn:
+ * 1. Local storage (`...-thumb.webp` / `-medium.webp` / `-large.webp`)
+ * 2. Cloudinary delivery URL (`https://res.cloudinary.com/.../image/upload/...`):
+ *    nếu có hậu tố `-thumb/-medium/-large.webp` thì đổi hậu tố; nếu không có thì
+ *    chèn transform `c_limit,w_<px>,f_auto,q_auto` sau `/image/upload/`.
  */
 export function imageVariant(url: string | null | undefined, variant: ImageVariant): string | undefined {
   if (!url) return undefined
-  return url.replace(/-(thumb|medium|large)\.webp$/, `-${variant}.webp`)
+  if (/-(thumb|medium|large)\.webp($|\?)/.test(url)) {
+    return url.replace(/-(thumb|medium|large)\.webp($|\?)/, `-${variant}.webp$2`)
+  }
+  const cloudinaryUploadMarker = '/image/upload/'
+  if (url.includes('res.cloudinary.com') && url.includes(cloudinaryUploadMarker)) {
+    const idx = url.indexOf(cloudinaryUploadMarker) + cloudinaryUploadMarker.length
+    const prefix = url.slice(0, idx)
+    const rest = url.slice(idx)
+    const firstSegment = rest.split('/')[0] ?? ''
+    const hasTransform = /^(c_|w_|h_|q_|f_)/.test(firstSegment)
+    if (!hasTransform) {
+      return `${prefix}c_limit,w_${VARIANT_WIDTH[variant]},f_auto,q_auto/${rest}`
+    }
+  }
+  return url
 }
 
 /**

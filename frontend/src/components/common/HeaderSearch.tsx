@@ -1,8 +1,9 @@
 import * as React from 'react'
 import { ArrowRight, Search, X } from 'lucide-react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { SHOWCASE_ARTWORKS, getArtworkCoverUrl, ARCHIVAL_META } from '@/data/dongHoShowcase'
+import { ARCHIVAL_META, SHOWCASE_ARTWORKS, getArtworkCoverUrl } from '@/data/dongHoShowcase'
 import { useArtworks } from '@/features/artworks/hooks'
+import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import { formatVnd, imageVariant, normalizeVietnamese } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import type { Artwork } from '@/types/api'
@@ -35,38 +36,48 @@ export function HeaderSearch({
 }: HeaderSearchProps) {
   const navigate = useNavigate()
   const location = useLocation()
+  const routeKey = `${location.pathname}${location.search}`
   const inputId = React.useId()
   const listId = React.useId()
   const containerRef = React.useRef<HTMLDivElement>(null)
   const inputRef = React.useRef<HTMLInputElement>(null)
 
   const [query, setQuery] = React.useState('')
-  const [focused, setFocused] = React.useState(false)
+  const [focusedAt, setFocusedAt] = React.useState<string | null>(null)
   const [activeIndex, setActiveIndex] = React.useState(-1)
 
-  const artworksQuery = useArtworks({ limit: 24 })
-  const sourceArtworks = React.useMemo(() => {
-    const live = artworksQuery.data?.items
-    return live && live.length > 0 ? live : SHOWCASE_ARTWORKS
-  }, [artworksQuery.data])
-
+  const focused = focusedAt === routeKey
   const trimmedQuery = query.trim()
+  const debouncedQuery = useDebouncedValue(trimmedQuery, 250)
+
+  const artworksQuery = useArtworks(
+    { q: debouncedQuery, limit: 5 },
+    { enabled: debouncedQuery.length > 0 },
+  )
+
   const suggestions = React.useMemo(() => {
-    if (!trimmedQuery) return []
-    return sourceArtworks.filter((item) => matchesArtworkQuery(item, trimmedQuery)).slice(0, 5)
-  }, [sourceArtworks, trimmedQuery])
+    if (!debouncedQuery) return []
+    if (artworksQuery.isSuccess) {
+      return artworksQuery.data.items.slice(0, 5)
+    }
+    if (artworksQuery.isError) {
+      return SHOWCASE_ARTWORKS.filter((item) => matchesArtworkQuery(item, debouncedQuery)).slice(0, 5)
+    }
+    return []
+  }, [debouncedQuery, artworksQuery.isSuccess, artworksQuery.isError, artworksQuery.data])
 
+  const effectiveActiveIndex =
+    activeIndex >= 0 && activeIndex < suggestions.length ? activeIndex : -1
+  const isWaitingDebounce = trimmedQuery !== debouncedQuery
+  const isSearching =
+    trimmedQuery.length > 0 &&
+    (isWaitingDebounce || (artworksQuery.isFetching && !artworksQuery.isError))
   const showDropdown = focused && trimmedQuery.length > 0
-
-  React.useEffect(() => {
-    setFocused(false)
-    setActiveIndex(-1)
-  }, [location.pathname, location.search])
 
   React.useEffect(() => {
     const onPointerDown = (e: MouseEvent) => {
       if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
-        setFocused(false)
+        setFocusedAt(null)
         setActiveIndex(-1)
       }
     }
@@ -76,7 +87,7 @@ export function HeaderSearch({
 
   const navigateToArtworkList = (q: string) => {
     const cleaned = q.trim()
-    setFocused(false)
+    setFocusedAt(null)
     setActiveIndex(-1)
     onSelect?.()
     if (!cleaned) {
@@ -87,7 +98,7 @@ export function HeaderSearch({
   }
 
   const navigateToArtwork = (artwork: Artwork) => {
-    setFocused(false)
+    setFocusedAt(null)
     setActiveIndex(-1)
     setQuery('')
     onSelect?.()
@@ -96,8 +107,8 @@ export function HeaderSearch({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
-    if (activeIndex >= 0 && suggestions[activeIndex]) {
-      navigateToArtwork(suggestions[activeIndex])
+    if (effectiveActiveIndex >= 0 && suggestions[effectiveActiveIndex]) {
+      navigateToArtwork(suggestions[effectiveActiveIndex])
       return
     }
     navigateToArtworkList(query)
@@ -105,7 +116,7 @@ export function HeaderSearch({
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Escape') {
-      setFocused(false)
+      setFocusedAt(null)
       setActiveIndex(-1)
       return
     }
@@ -129,9 +140,9 @@ export function HeaderSearch({
       if (e.nativeEvent.isComposing || e.keyCode === 229) {
         return
       }
-      if (activeIndex >= 0 && suggestions[activeIndex]) {
+      if (effectiveActiveIndex >= 0 && suggestions[effectiveActiveIndex]) {
         e.preventDefault()
-        navigateToArtwork(suggestions[activeIndex])
+        navigateToArtwork(suggestions[effectiveActiveIndex])
       }
     }
   }
@@ -158,11 +169,11 @@ export function HeaderSearch({
           enterKeyHint="search"
           autoComplete="off"
           value={query}
-          onFocus={() => setFocused(true)}
+          onFocus={() => setFocusedAt(routeKey)}
           onChange={(e) => {
             setQuery(e.target.value)
             setActiveIndex(-1)
-            setFocused(true)
+            setFocusedAt(routeKey)
           }}
           onKeyDown={handleKeyDown}
           placeholder={
@@ -193,7 +204,7 @@ export function HeaderSearch({
           type="submit"
           aria-label="Tìm kiếm"
           className={cn(
-            'ml-1 flex shrink-0 items-center justify-center rounded-full bg-[#8A251A] text-[#FAF6EE] transition-colors hover:bg-[#6E1B12] cursor-pointer',
+            'ml-1 flex shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground transition-colors hover:bg-primary-hover cursor-pointer',
             variant === 'mobile' ? 'h-7 px-3 text-xs font-medium' : 'size-7',
           )}
         >
@@ -207,13 +218,17 @@ export function HeaderSearch({
           role="region"
           aria-label="Gợi ý tranh phù hợp"
           className={cn(
-            'absolute top-full z-[65] mt-2 overflow-hidden rounded-xl border border-[#DECDB3] bg-card shadow-[0_20px_45px_rgba(27,23,22,0.18)]',
+            'absolute top-full z-[65] mt-2 overflow-hidden rounded-xl border border-frame-border bg-card shadow-[var(--primitive-shadow-panel)]',
             variant === 'desktop'
               ? 'right-0 left-auto w-full min-w-[22rem] max-w-[92vw]'
               : 'inset-x-0',
           )}
         >
-          {suggestions.length === 0 ? (
+          {isSearching && suggestions.length === 0 ? (
+            <div className="px-4 py-5 text-center text-xs text-muted-foreground">
+              Đang tìm kiếm “{trimmedQuery}”…
+            </div>
+          ) : suggestions.length === 0 ? (
             <div className="px-4 py-5 text-center">
               <p className="text-xs text-muted-foreground">
                 Chưa thấy tranh khớp với “<strong>{trimmedQuery}</strong>”.
@@ -231,7 +246,7 @@ export function HeaderSearch({
             <>
               <ul className="divide-y divide-border/70">
                 {suggestions.map((item, idx) => {
-                  const isActive = idx === activeIndex
+                  const isActive = idx === effectiveActiveIndex
                   const coverSrc =
                     imageVariant(item.coverUrl, 'thumb') ?? getArtworkCoverUrl(item)
                   const dimensions = ARCHIVAL_META[item.slug]?.dimensions ?? '37 × 26 cm'
@@ -251,17 +266,17 @@ export function HeaderSearch({
                           alt={item.title}
                           width={48}
                           height={36}
-                          className="h-10 w-12 shrink-0 rounded border border-[#DECDB3] bg-[#F2E9D8] object-contain p-0.5"
+                          className="h-10 w-12 shrink-0 rounded border border-frame-border bg-paper-mat object-contain p-0.5"
                         />
                         <div className="min-w-0 flex-1">
-                          <p className="truncate font-[family-name:var(--font-artwork)] text-sm font-bold text-[#3B1E11]">
+                          <p className="truncate font-[family-name:var(--font-artwork)] text-sm font-bold text-ink-warm">
                             {item.title}
                           </p>
                           <p className="truncate font-mono text-[11px] text-muted-foreground">
                             {dimensions}
                           </p>
                         </div>
-                        <span className="shrink-0 font-serif text-xs font-bold text-[#8A251A] tabular-nums">
+                        <span className="shrink-0 font-serif text-xs font-bold text-primary tabular-nums">
                           {formatVnd(item.displayPrice)}
                         </span>
                       </button>

@@ -1,0 +1,149 @@
+import { PassThrough } from 'node:stream';
+import type { ConfigService } from '@nestjs/config';
+import { validateEnv } from '../config/env.validation.js';
+import {
+  CloudinaryStorageProvider,
+  toCloudinaryPublicId,
+  type CloudinaryClientLike,
+} from './cloudinary-storage.provider.js';
+
+function fakeConfig(overrides: Record<string, string> = {}): ConfigService {
+  const map: Record<string, string> = {
+    'storage.cloudinary.cloudName': 'demo-cloud',
+    'storage.cloudinary.apiKey': 'demo-key',
+    'storage.cloudinary.apiSecret': 'demo-secret',
+    'storage.cloudinary.folder': 'vcraft',
+    ...overrides,
+  };
+  return {
+    get: (key: string) => map[key],
+  } as unknown as ConfigService;
+}
+
+describe('toCloudinaryPublicId', () => {
+  it('loại bỏ đuôi file và gắn folder gốc', () => {
+    expect(toCloudinaryPublicId('artworks/123/abc-large.webp', 'vcraft')).toBe(
+      'vcraft/artworks/123/abc-large',
+    );
+    expect(toCloudinaryPublicId('vcraft/artworks/123/abc.webp', 'vcraft')).toBe(
+      'vcraft/artworks/123/abc',
+    );
+    expect(toCloudinaryPublicId('workshops/w1/hero.png', '')).toBe('workshops/w1/hero');
+  });
+
+  it('chặn path traversal và key rỗng', () => {
+    expect(() => toCloudinaryPublicId('../secret.webp', 'vcraft')).toThrow();
+    expect(() => toCloudinaryPublicId('/abs/file.webp', 'vcraft')).toThrow();
+    expect(() => toCloudinaryPublicId('', 'vcraft')).toThrow();
+  });
+});
+
+describe('CloudinaryStorageProvider', () => {
+  it('upload buffer qua stream và trả về secure_url', async () => {
+    const configSpy = vi.fn();
+    const destroySpy = vi.fn().mockResolvedValue({ result: 'ok' });
+    let capturedPublicId = '';
+    const chunks: Buffer[] = [];
+
+    const mockClient: CloudinaryClientLike = {
+      config: configSpy,
+      uploader: {
+        upload_stream: (options, callback) => {
+          capturedPublicId = options.public_id ?? '';
+          const stream = new PassThrough();
+          stream.on('data', (chunk: Buffer) => chunks.push(chunk));
+          stream.on('finish', () => {
+            callback(null, {
+              public_id: capturedPublicId,
+              secure_url: `https://res.cloudinary.com/demo-cloud/image/upload/v1/${capturedPublicId}.webp`,
+            });
+          });
+          return stream;
+        },
+        destroy: destroySpy,
+      },
+      url: (publicId) =>
+        `https://res.cloudinary.com/demo-cloud/image/upload/${publicId}.webp`,
+    };
+
+    const provider = new CloudinaryStorageProvider(fakeConfig(), mockClient);
+    expect(configSpy).toHaveBeenCalledWith({
+      cloud_name: 'demo-cloud',
+      api_key: 'demo-key',
+      api_secret: 'demo-secret',
+      secure: true,
+    });
+
+    const stored = await provider.put(
+      'artworks/1/img-thumb.webp',
+      Buffer.from('webp-bytes'),
+      'image/webp',
+    );
+    expect(capturedPublicId).toBe('vcraft/artworks/1/img-thumb');
+    expect(Buffer.concat(chunks).toString()).toBe('webp-bytes');
+    expect(stored).toEqual({
+      key: 'artworks/1/img-thumb.webp',
+      url: 'https://res.cloudinary.com/demo-cloud/image/upload/v1/vcraft/artworks/1/img-thumb.webp',
+    });
+
+    expect(provider.publicUrl('artworks/1/img-thumb.webp')).toBe(
+      'https://res.cloudinary.com/demo-cloud/image/upload/vcraft/artworks/1/img-thumb.webp',
+    );
+
+    await provider.delete('artworks/1/img-thumb.webp');
+    expect(destroySpy).toHaveBeenCalledWith('vcraft/artworks/1/img-thumb', {
+      resource_type: 'image',
+      invalidate: true,
+    });
+  });
+
+  it('không ném lỗi khi xóa ảnh Cloudinary thất bại', async () => {
+    const mockClient: CloudinaryClientLike = {
+      config: vi.fn(),
+      uploader: {
+        upload_stream: vi.fn() as unknown as CloudinaryClientLike['uploader']['upload_stream'],
+        destroy: vi.fn().mockRejectedValue(new Error('network error')),
+      },
+      url: vi.fn().mockReturnValue(''),
+    };
+
+    const provider = new CloudinaryStorageProvider(fakeConfig(), mockClient);
+    await expect(provider.delete('artworks/1/img-thumb.webp')).resolves.toBeUndefined();
+  });
+
+  it('báo lỗi khi thiếu cấu hình Cloudinary', () => {
+    expect(() =>
+      new CloudinaryStorageProvider(fakeConfig({ 'storage.cloudinary.apiSecret': '' })),
+    ).toThrow(/CLOUDINARY_API_SECRET/);
+  });
+});
+
+describe('validateEnv (storage)', () => {
+  const baseEnv = {
+    DATABASE_URL: 'postgresql://vcraft:vcraft@localhost:5432/vcraft?schema=public',
+    JWT_ACCESS_SECRET: 'a'.repeat(32),
+    JWT_REFRESH_SECRET: 'b'.repeat(32),
+  };
+
+  it('cho phép mặc định local không cần Cloudinary', () => {
+    expect(() => validateEnv(baseEnv)).not.toThrow();
+  });
+
+  it('báo lỗi khi STORAGE_DRIVER=cloudinary nhưng thiếu credentials', () => {
+    expect(() =>
+      validateEnv({ ...baseEnv, STORAGE_DRIVER: 'cloudinary' }),
+    ).toThrow(/CLOUDINARY_CLOUD_NAME/);
+  });
+
+  it('chấp nhận STORAGE_DRIVER=cloudinary khi đủ biến môi trường', () => {
+    expect(() =>
+      validateEnv({
+        ...baseEnv,
+        STORAGE_DRIVER: 'cloudinary',
+        CLOUDINARY_CLOUD_NAME: 'cloud',
+        CLOUDINARY_API_KEY: 'key',
+        CLOUDINARY_API_SECRET: 'secret',
+      }),
+    ).not.toThrow();
+  });
+});
