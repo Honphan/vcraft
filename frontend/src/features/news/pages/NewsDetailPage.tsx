@@ -2,10 +2,10 @@ import * as React from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, ArrowRight, Calendar, Check, Clock, Share2 } from 'lucide-react'
 import { toast } from 'sonner'
+import { Button } from '@/components/ui/button'
 import { NEWS_EXTRA_BY_SLUG, SHOWCASE_NEWS } from '@/data/dongHoShowcase'
 import { useNewsPost } from '@/features/news/hooks'
 import { formatDate } from '@/lib/format'
-import { Button } from '@/components/ui/button'
 
 export default function NewsDetailPage() {
   const { slug = '' } = useParams()
@@ -88,7 +88,7 @@ export default function NewsDetailPage() {
         <article className="mt-7">
           <header className="space-y-4">
             <div className="flex flex-wrap items-center gap-3 text-xs font-medium text-muted-foreground">
-              <span className="rounded-full border border-[#8A251A]/30 bg-[#FBF1EE] px-3 py-0.5 font-semibold text-[#8A251A]">
+              <span className="rounded-full border border-primary/30 bg-primary-soft px-3 py-0.5 font-semibold text-primary">
                 {extra?.category ?? 'Tin làng nghề'}
               </span>
               <time
@@ -109,7 +109,7 @@ export default function NewsDetailPage() {
             <h1
               id="main-content"
               tabIndex={-1}
-              className="font-serif text-[clamp(1.85rem,1.35rem+1.8vw,2.75rem)] font-bold leading-[1.22] text-[#3B1E11]"
+              className="font-serif text-[clamp(1.85rem,1.35rem+1.8vw,2.75rem)] font-bold leading-[1.22] text-ink-warm"
             >
               {post.title}
             </h1>
@@ -121,7 +121,7 @@ export default function NewsDetailPage() {
               <Button type="button" variant="outline" size="sm" onClick={handleCopyShareLink}>
                 {copied ? (
                   <>
-                    <Check className="size-3.5 text-[#27483E]" aria-hidden="true" />
+                    <Check className="size-3.5 text-cham" aria-hidden="true" />
                     Đã sao chép
                   </>
                 ) : (
@@ -135,7 +135,7 @@ export default function NewsDetailPage() {
           </header>
 
           {extra?.coverUrl && (
-            <figure className="mt-8 overflow-hidden rounded-2xl border border-[#DECDB3] bg-[#F2E9D8] p-2.5 shadow-sm">
+            <figure className="mt-8 overflow-hidden rounded-2xl border border-frame-border bg-paper-mat p-2.5 shadow-sm">
               <img
                 src={extra.coverUrl}
                 alt={post.title}
@@ -149,7 +149,7 @@ export default function NewsDetailPage() {
 
           <div className="mt-8 space-y-5 font-sans text-[17px] leading-[1.75] text-foreground/85">
             {extra?.excerpt && (
-              <p className="font-serif text-xl font-medium leading-relaxed text-[#3B1E11]">
+              <p className="font-serif text-xl font-medium leading-relaxed text-ink-warm">
                 {extra.excerpt}
               </p>
             )}
@@ -166,7 +166,7 @@ export default function NewsDetailPage() {
               {extra.tags.map((tag) => (
                 <span
                   key={tag}
-                  className="rounded-full border border-[#DFCFB7] bg-[#F3EAD9] px-3 py-1 text-xs font-medium text-[#78614E]"
+                  className="rounded-full border border-frame-border bg-paper-chip px-3 py-1 text-xs font-medium text-ink-muted"
                 >
                   {tag}
                 </span>
@@ -200,11 +200,11 @@ export default function NewsDetailPage() {
                 return (
                   <article
                     key={item.id}
-                    className="group overflow-hidden rounded-xl border border-[#DECDB3] bg-card transition-shadow hover:shadow-md"
+                    className="group overflow-hidden rounded-xl border border-frame-border bg-card transition-shadow hover:shadow-md"
                   >
                     <Link to={`/news/${item.slug}`} className="flex h-full flex-col">
                       <img
-                        src={itemExtra?.coverUrl ?? '/images/craft/step-diep-paper.jpg'}
+                        src={itemExtra?.coverUrl ?? '/images/craft/step-diep-paper.webp'}
                         alt={item.title}
                         width={400}
                         height={240}
@@ -212,10 +212,10 @@ export default function NewsDetailPage() {
                         className="aspect-[16/10] w-full object-cover"
                       />
                       <div className="flex flex-1 flex-col p-4">
-                        <span className="text-[11px] font-semibold text-[#8A251A]">
+                        <span className="text-[11px] font-semibold text-primary">
                           {itemExtra?.category ?? 'Tin làng nghề'}
                         </span>
-                        <h3 className="mt-1.5 font-serif text-base font-bold leading-snug text-[#3B1E11] group-hover:text-[#8A251A]">
+                        <h3 className="mt-1.5 font-serif text-base font-bold leading-snug text-ink-warm group-hover:text-primary">
                           {item.title}
                         </h3>
                         <time

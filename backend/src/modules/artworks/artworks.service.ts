@@ -21,12 +21,20 @@ export class ArtworksService {
   ) {}
 
   async listPublic(query: ListArtworksQueryDto) {
+    const trimmedQ = query.q?.trim();
     const where: Prisma.ArtworkWhereInput = {
       status: ArtworkStatus.PUBLISHED,
       workshop: { approvalStatus: WorkshopApproval.APPROVED },
       workshopId: query.workshopId,
       theme: query.theme,
-      ...(query.q && { title: { contains: query.q, mode: 'insensitive' } }),
+      ...(query.ids?.length && { id: { in: query.ids } }),
+      ...(trimmedQ && {
+        OR: [
+          { title: { contains: trimmedQ, mode: 'insensitive' } },
+          { theme: { contains: trimmedQ, mode: 'insensitive' } },
+          { workshop: { name: { contains: trimmedQ, mode: 'insensitive' } } },
+        ],
+      }),
     };
     const [items, total] = await this.prisma.$transaction([
       this.prisma.artwork.findMany({
@@ -80,8 +88,14 @@ export class ArtworksService {
 
   async remove(ownerId: string, id: string) {
     await this.requireOwnArtwork(ownerId, id);
-    // TODO: xoá file ảnh trong storage trước khi xoá bản ghi
+    const images = await this.prisma.artworkImage.findMany({
+      where: { artworkId: id },
+      select: { cloudinaryPublicId: true },
+    });
     await this.prisma.artwork.delete({ where: { id } });
+    await Promise.all(
+      images.map((img) => this.images.remove(img.cloudinaryPublicId)),
+    );
   }
 
   async addImages(ownerId: string, id: string, files: Express.Multer.File[]) {
