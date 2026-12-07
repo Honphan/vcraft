@@ -31,3 +31,6 @@ Thumbs.db
 
 # TypeScript incremental build cache
 *.tsbuildinfo
+
+# Temporary validation and export tools
+/tmp/

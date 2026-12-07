@@ -1,5 +1,6 @@
 // vCraft — tranh Đông Hồ
-// Schema dựng theo docs/ERD.drawio.pdf: 14 bảng, chia 4 nhóm nghiệp vụ.
+// Thiết kế 16 bảng: docs/database/ERD-v1.drawio và docs/database/DB_DESIGN.md.
+// Giữ quy ước 14 bảng hiện có, bổ sung đơn mua trực tiếp độc lập với RFQ.
 // Quy ước: model PascalCase, field camelCase, @@map / @map về snake_case trong DB.
 
 generator client {
@@ -98,6 +99,33 @@ enum AllocationStatus {
   @@map("allocation_status")
 }
 
+/// Đơn mua trực tiếp; không thay thế RfqStatus hoặc AllocationStatus.
+enum OrderStatus {
+  PENDING
+  CONFIRMED
+  PROCESSING
+  SHIPPING
+  DELIVERED
+  CANCELLED
+
+  @@map("order_status")
+}
+
+enum PaymentMethod {
+  COD
+  BANK_TRANSFER
+
+  @@map("payment_method")
+}
+
+enum PaymentStatus {
+  UNPAID
+  PAID
+  REFUNDED
+
+  @@map("payment_status")
+}
+
 // ───────────────────── 01. TÀI KHOẢN ─────────────────────
 
 model User {
@@ -116,6 +144,7 @@ model User {
   ownedWorkshop     Workshop?     @relation("WorkshopOwner")
   approvedWorkshops Workshop[]    @relation("WorkshopApprover")
   rfqs              Rfq[]
+  orders            Order[]
 
   @@map("users")
 }
@@ -178,6 +207,7 @@ model Workshop {
   artworks    Artwork[]
   invitations RfqInvitation[]
   bids        Bid[]
+  orders      Order[]
 
   @@index([approvalStatus])
   @@map("workshops")
@@ -199,24 +229,27 @@ model WorkshopImage {
 }
 
 model Artwork {
-  id           String        @id @default(uuid()) @db.Uuid
-  workshopId   String        @map("workshop_id") @db.Uuid
-  slug         String        @unique @db.VarChar(180)
-  title        String        @db.VarChar(240)
-  theme        String?       @db.VarChar(120)
-  story        String?       @db.Text
-  paperType    String?       @map("paper_type") @db.VarChar(120)
-  technique    String?       @db.VarChar(160)
-  displayPrice Decimal?      @map("display_price") @db.Decimal(14, 2)
-  coverUrl     String?       @map("cover_url") @db.Text
-  status       ArtworkStatus @default(DRAFT)
-  createdAt    DateTime      @default(now()) @map("created_at")
-  updatedAt    DateTime      @updatedAt @map("updated_at")
+  id            String        @id @default(uuid()) @db.Uuid
+  workshopId    String        @map("workshop_id") @db.Uuid
+  slug          String        @unique @db.VarChar(180)
+  title         String        @db.VarChar(240)
+  theme         String?       @db.VarChar(120)
+  story         String?       @db.Text
+  paperType     String?       @map("paper_type") @db.VarChar(120)
+  technique     String?       @db.VarChar(160)
+  displayPrice  Decimal?      @map("display_price") @db.Decimal(14, 2)
+  saleEnabled   Boolean       @default(false) @map("sale_enabled")
+  stockQuantity Int           @default(0) @map("stock_quantity")
+  coverUrl      String?       @map("cover_url") @db.Text
+  status        ArtworkStatus @default(DRAFT)
+  createdAt     DateTime      @default(now()) @map("created_at")
+  updatedAt     DateTime      @updatedAt @map("updated_at")
 
-  workshop Workshop          @relation(fields: [workshopId], references: [id], onDelete: Cascade)
-  images   ArtworkImage[]
-  batches  ProductionBatch[]
-  rfqs     Rfq[]
+  workshop   Workshop          @relation(fields: [workshopId], references: [id], onDelete: Cascade)
+  images     ArtworkImage[]
+  batches    ProductionBatch[]
+  rfqs       Rfq[]
+  orderItems OrderItem[]
 
   @@index([workshopId])
   @@index([status])
@@ -367,4 +400,63 @@ model OrderAllocation {
   bid Bid @relation(fields: [bidId], references: [id], onDelete: Cascade)
 
   @@map("order_allocations")
+}
+
+// ─────────────────── 05. MUA TRỰC TIẾP ───────────────────
+
+/// Một đơn thuộc một buyer và một xưởng; giá được chốt tại thời điểm tạo đơn.
+/// Service phải kiểm tra quyền, điều kiện bán và giảm kho trong transaction.
+model Order {
+  id                 String        @id @default(uuid()) @db.Uuid
+  orderCode          String        @unique @map("order_code") @db.VarChar(40)
+  buyerId            String        @map("buyer_id") @db.Uuid
+  workshopId         String        @map("workshop_id") @db.Uuid
+  receiverName       String        @map("receiver_name") @db.VarChar(160)
+  receiverPhone      String        @map("receiver_phone") @db.VarChar(30)
+  deliveryAddress    String        @map("delivery_address") @db.VarChar(400)
+  note               String?       @db.Text
+  /// Snapshot phí giao hàng: đơn mới 30.000 VND; dữ liệu trước D6 giữ phí lịch sử.
+  shippingFee        Decimal       @default(30000) @map("shipping_fee") @db.Decimal(14, 2)
+  totalAmount        Decimal       @map("total_amount") @db.Decimal(14, 2)
+  status             OrderStatus   @default(PENDING)
+  paymentMethod      PaymentMethod @default(COD) @map("payment_method")
+  paymentStatus      PaymentStatus @default(UNPAID) @map("payment_status")
+  /// Nullable để giữ dữ liệu cũ; service tạo đơn mới bắt buộc cấp hạn 24 giờ.
+  expiresAt          DateTime?     @map("expires_at")
+  /// Key và SHA-256 của request đã chuẩn hóa; bắt buộc cho checkout mới ở service.
+  idempotencyKey     String?       @map("idempotency_key") @db.VarChar(128)
+  requestFingerprint String?       @map("request_fingerprint") @db.Char(64)
+  confirmedAt        DateTime?     @map("confirmed_at")
+  paidAt             DateTime?     @map("paid_at")
+  cancelledAt        DateTime?     @map("cancelled_at")
+  cancelReason       String?       @map("cancel_reason") @db.VarChar(500)
+  createdAt          DateTime      @default(now()) @map("created_at")
+  updatedAt          DateTime      @updatedAt @map("updated_at")
+
+  buyer    User        @relation(fields: [buyerId], references: [id], onDelete: Restrict)
+  workshop Workshop    @relation(fields: [workshopId], references: [id], onDelete: Restrict)
+  items    OrderItem[]
+
+  @@unique([buyerId, idempotencyKey])
+  @@index([buyerId, createdAt])
+  @@index([workshopId, status])
+  @@index([status, expiresAt])
+  @@map("orders")
+}
+
+/// Snapshot đơn giá/thành tiền; service gộp hoặc từ chối artwork trùng trong request.
+model OrderItem {
+  id        String  @id @default(uuid()) @db.Uuid
+  orderId   String  @map("order_id") @db.Uuid
+  artworkId String  @map("artwork_id") @db.Uuid
+  quantity  Int
+  unitPrice Decimal @map("unit_price") @db.Decimal(14, 2)
+  lineTotal Decimal @map("line_total") @db.Decimal(14, 2)
+
+  order   Order   @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  artwork Artwork @relation(fields: [artworkId], references: [id], onDelete: Restrict)
+
+  @@unique([orderId, artworkId])
+  @@index([artworkId])
+  @@map("order_items")
 }
