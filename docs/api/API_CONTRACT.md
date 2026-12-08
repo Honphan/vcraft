@@ -1,6 +1,6 @@
 # API Contract v0.4 — thiết kế D6
 
-**Cập nhật 07/12/2026.** API hiện hành dùng prefix **`/api`**, Swagger ở `/api/docs`. Nguồn hành vi là controller/DTO/service trong `backend/src` và [RBAC](../security/RBAC.md), baseline D1 commit `983dfa9`. [Schema chuẩn](../../backend/prisma/schema.prisma) giữ 16 model/21 FK; Order mở rộng thành 22 scalar ở D6. Có schema/migration source không đồng nghĩa DB đã migrate hoặc API Orders đã được triển khai.
+**Rà soát/cập nhật 09/12/2026.** API hiện hành dùng prefix **`/api`**, Swagger ở `/api/docs`. Nguồn hành vi hiện tại là controller/DTO/service trong `backend/src`; [RBAC](../security/RBAC.md) và hồ sơ D7 giữ baseline D1 commit `983dfa9`/snapshot 05/12 để đối chiếu lịch sử. [Schema chuẩn](../../backend/prisma/schema.prisma) giữ 16 model/21 FK; Order mở rộng thành 22 scalar ở D6. Có schema/migration source không đồng nghĩa DB đã migrate hoặc API Orders đã được triển khai.
 
 Tài liệu phân biệt **hiện hành**, **TODO 501** và **planned**. Các lựa chọn D6 đã được ghi thành thiết kế theo [hướng dẫn được chia sẻ](https://chatgpt.com/share/6b13a773-43ac-83ec-ab95-e93cda025f71), [UPLOAD_SPEC](UPLOAD_SPEC.md), [TRANSACTION_LOCKING](../database/TRANSACTION_LOCKING.md) và [D6_DECISIONS](../database/D6_DECISIONS.md); chưa thay bằng xác nhận TV1/TV3, API Freeze nhóm hoặc bằng chứng runtime. [OpenAPI Orders 3.0.3 v0.4.0](openapi-orders.yaml) mô tả **12 operation planned**, không phải danh sách route đã chạy. Inventory 57 operation hiện hành bên dưới được giữ riêng.
 
@@ -25,9 +25,13 @@ Ví dụ list phân trang:
 | 403 | Sai role; một số route RFQ trả 403 khi không có quyền đọc/đổi trạng thái. |
 | 404 | Không có tài nguyên hoặc owner lookup không khớp; Prisma P2025. Không đổi mọi owner failure thành 403. |
 | 409 | Trùng dữ liệu, workflow không cho phép, version RFQ cũ hoặc xóa tranh đã có trong đơn hàng; Prisma P2002. |
+| 413 | File upload vượt giới hạn `MAX_UPLOAD_MB` hiện hành; không có nghĩa parser đã áp giới hạn 5 MiB của D6. |
+| 500 | Lỗi DB chưa được map hoặc lỗi bất ngờ; không coi mọi vi phạm CHECK là 400/409. |
 | 501 | Chỉ ba handler RFQ send, bid submit, accept đang ném NotImplementedException. |
 
 Nest HTTP error thường có `{statusCode,message,error}`; message là string hoặc string[] từ validation. PrismaExceptionFilter trả `{statusCode,message,code,meta}` (meta tùy Prisma), không cùng schema Nest. Chưa có error envelope chuẩn hóa cho toàn API. Ví dụ: `{"statusCode":409,"message":"Yêu cầu báo giá vừa được cập nhật bởi người khác, vui lòng tải lại","error":"Conflict"}`. Không hứa thứ tự/chuỗi thông báo lỗi ổn định.
+
+[Migration ràng buộc số 07/12](../database/NUMERIC_CONSTRAINTS.md) thêm CHECK cho tồn không âm, lượng dương và giá/tiền không âm, không `NaN`; giá bán trực tiếp >0 và tổng tiền đúng vẫn cần service. DTO hiện hành thường chặn số không hợp lệ bằng 400 trước DB, nhưng filter chỉ map P2002/P2003/P2025: lỗi CHECK lọt đến DB chưa có mã HTTP nghiệp vụ riêng. Không áp các optional machine code của Orders planned cho response hiện hành.
 
 ## 2. Inventory 57 operation hiện hành
 
@@ -54,7 +58,7 @@ Các path dưới đây đều tương đối với **`/api`**. “Owner” là 
 | GET | `/workshops/:slug` | Public | Xưởng APPROVED + tranh PUBLISHED |
 | GET | `/admin/workshops` | ADMIN | Phân trang; approvalStatus/q |
 | PATCH | `/admin/workshops/:id/review` | ADMIN | Xưởng; APPROVED hoặc REJECTED |
-| GET | `/artworks` | Public | Phân trang; PUBLISHED + xưởng APPROVED; workshopId/theme/q |
+| GET | `/artworks` | Public | Phân trang; PUBLISHED + xưởng APPROVED; workshopId/theme/q/ids |
 | GET | `/artworks/mine` | ARTISAN owner | Array tranh mọi status của xưởng mình |
 | GET | `/artworks/:slug` | Public | Tranh PUBLISHED; hiện không kiểm xưởng APPROVED |
 | POST | `/artworks` | ARTISAN owner | Tranh; workshop từ JWT |
@@ -94,6 +98,34 @@ Các path dưới đây đều tương đối với **`/api`**. “Owner” là 
 | DELETE | `/admin/news/:id` | ADMIN | 204 |
 
 `/artisan/artworks`, `/trace/:batchCode` là route UI, không thay API bằng các đường dẫn đó. Không có `/rfqs/invitations` hoặc `POST /rfqs/:id/allocations` trong backend.
+
+### 2.1. DTO hiện hành ngoài RFQ/Orders
+
+`?` dưới đây là field optional; PATCH dùng PartialType nhận các field create dưới dạng optional trừ khi ghi tập field riêng. Các bảng mô tả validator hiện có, không tự bổ sung trim, giới hạn hoặc điều kiện nghiệp vụ D6 vào runtime. Enum lấy từ [schema](../../backend/prisma/schema.prisma); UUID trong body/query vẫn phải hợp lệ.
+
+| DTO/endpoint | Input hiện hành |
+|---|---|
+| Register | `email` email ≤255; `password` string 8–72; `fullName` string 2–160; `role` BUYER/ARTISAN. |
+| Login | `email` email; `password` string; `deviceLabel?` string ≤160. |
+| Refresh/logout | `refreshToken` string trong JSON body, không phải access JWT. |
+| ADMIN create user | `email` email ≤255; `fullName` string 2–160; `role` UserRole; `temporaryPassword` string ≥8 (DTO hiện chưa có max72). |
+| ADMIN user status/review workshop | Tương ứng `{status: UserStatus}` / `{approvalStatus: APPROVED\|REJECTED}`; không nhận actor ID. |
+| Create/PATCH workshop | `name` string 2–200; `story?` string; `address?` string ≤400; `latitude?`/`longitude?` tọa độ hợp lệ; `visitingEnabled?` boolean; `visitingHours?` string ≤200. |
+| Create/PATCH artwork | `title` string 2–240; `theme?`/`paperType?` string ≤120; `story?` string; `technique?` string ≤160; `displayPrice?` number ≥0, tối đa 2 số lẻ; `status?` ArtworkStatus. Chưa nhận saleEnabled/stockQuantity. |
+| Create batch | `artworkId` UUID; `quantity` integer ≥1; `batchCode?` string ≤50 khớp `^[A-Z0-9-]+$` (server sinh khi thiếu); `publicVisible?` boolean. |
+| PATCH batch | Chỉ `quantity?` integer ≥1, `status?` BatchStatus, `publicVisible?` boolean; không nhận artworkId/batchCode. |
+| Create/PATCH production step | `kind` StepKind; `title` string ≤200 (chưa có min length); `description?` string; `occurredAt` ngày hợp lệ; `sortOrder?` integer. Parent lấy từ route, không nhận batchId. |
+| Create/PATCH news | `title` string 5–240; `body` string; `isPublished?` boolean. Author/slug do server cấp. |
+
+List phân trang nhận page/limit/q từ DTO chung. Bộ lọc bổ sung: users `role,status`; workshops public `visiting` là chuỗi `true`/`false`, admin `approvalStatus`; artworks `workshopId,theme,ids`; RFQ `status`. Artwork `ids` nhận CSV hoặc query lặp, trim từng ID, tối đa 50 UUID; service lọc `id in ids` cùng public gate và q tìm title/theme/tên xưởng. Không có DTO phân trang cho các list array trong mục 1. News dùng page/limit/q; RFQ q được nhận nhưng hiện chưa lọc như inventory đã ghi.
+
+Nguồn: [auth DTO](../../backend/src/modules/auth/dto/register.dto.ts), [users DTO](../../backend/src/modules/users/dto/users.dto.ts), [workshop DTO](../../backend/src/modules/workshops/dto/workshops.dto.ts), [artwork DTO](../../backend/src/modules/artworks/dto/artworks.dto.ts), [batch/step DTO](../../backend/src/modules/production-batches/dto/production-batches.dto.ts), [news DTO](../../backend/src/modules/news/dto/news.dto.ts). DTO chỉ kiểm cấu trúc; quyền owner và workflow vẫn nằm trong service.
+
+### 2.2. Response hiện hành và dữ liệu nhạy cảm
+
+User public có `id,email,fullName,role,status,mustChangePassword,createdAt,updatedAt`, không có passwordHash. Register/create user/me trả User public; login trả `{accessToken,refreshToken,user}`; refresh chỉ `{accessToken,refreshToken}`; logout 204. JWT là access token, refresh token là chuỗi ngẫu nhiên để rotation, không dùng hai loại thay nhau.
+
+Workshop/artwork/batch/step/news hiện trả scalar entity theo schema và các relation `include/select` được nêu trong inventory; list phân trang bọc items/meta, list array giữ array. Ảnh hiện còn trả scalar `cloudinaryPublicId` và URL public ở một số include; không coi việc có provider Cloudinary là đã có DTO lọc key/private gate. Quy tắc chỉ trả gate URL cho proof/reference là **đích D6 tại mục 5**, cần triển khai serializer đồng bộ cho detail, trace, upload và list. Response tiền/nullable của Orders đã được chốt riêng tại mục 4.1.
 
 ## 3. RFQ: baseline và thiết kế D6
 
@@ -179,6 +211,8 @@ Luồng chính `PENDING → CONFIRMED → PROCESSING → SHIPPING → DELIVERED`
 
 Cancel bắt buộc JSON **`{expectedStatus, reason?}`**; reason sau trim tối đa 500, rỗng thành null. BUYER chỉ expectedStatus=PENDING; ARTISAN PENDING/CONFIRMED; ADMIN PENDING/CONFIRMED/PROCESSING/SHIPPING và **reason bắt buộc, không chuỗi trắng**. ExpectedStatus ngoài tập actor→400. Source hiện hành khác token→409; không tự nâng PENDING thành CONFIRMED để hủy. Khi chưa CANCELLED, chỉ UNPAID được hủy; PAID/REFUNDED hoặc DELIVERED→409, kể cả ADMIN.
 
+ADMIN phải kiểm tra thực tế trước khi gọi hủy; riêng `SHIPPING` phải xác minh khả năng thu hồi hàng và hoàn tồn, chưa xác minh thì chưa thực hiện action. Đây là điều kiện vận hành theo D6, không phải kiểm tra carrier tự động hoặc field bổ sung trong DTO; API không thể suy ra hàng đã thu hồi chỉ từ `expectedStatus` và reason.
+
 Transaction thắng CAS sang CANCELLED ghi cancelledAt/cancelReason và tăng tồn từ lượng OrderItem đã lưu, đúng một lần. Lỗi hoàn một item rollback cả status và mọi phần kho. Actor đã được xác thực, đúng scope và body hợp lệ gọi lại một đơn **đã CANCELLED nhận 200** Order hiện tại, giữ timestamps/reason và không hoàn kho lần nữa; nhánh replay không đòi expectedStatus khớp CANCELLED. Quyền/body vẫn phải được kiểm trước replay. Cancel-vs-confirm: chỉ một action tiêu thụ source PENDING; confirm thắng thì cancel cũ 409, artisan/admin muốn hủy CONFIRMED phải tải lại rồi gửi request mới hợp lệ.
 
 ### 4.4. Xác nhận thanh toán thủ công
@@ -199,7 +233,7 @@ Artwork.saleEnabled/stockQuantity đã có trong schema thiết kế nhưng DTO 
 
 ## 5. Upload, private read và đổi mật khẩu planned
 
-[UPLOAD_SPEC](UPLOAD_SPEC.md) là hợp đồng chi tiết: backend validate rồi Cloudinary, images multipart, 5 MiB/file, 1–5 file/request, tổng workshop10/artwork10/step6; RFQ đúng một file/tổng một. MIME thực JPEG/PNG/WebP, magic+decode, mỗi chiều sau xoay 400–6000 và ≤20 MP; ba WebP 320/800/1600 quality80. Baseline vẫn 10 file × mặc định 10 MiB, LocalStorage/static public 30d; không ghi target thành runtime.
+[UPLOAD_SPEC](UPLOAD_SPEC.md) là hợp đồng chi tiết: backend validate rồi Cloudinary, images multipart, 5 MiB/file, 1–5 file/request, tổng workshop10/artwork10/step6; RFQ đúng một file/tổng một. MIME thực JPEG/PNG/WebP, magic+decode, mỗi chiều sau xoay 400–6000 và ≤20 MP; ba WebP 320/800/1600 quality80. Source hiện tại vẫn 10 file × mặc định 10 MiB; StorageModule đã chọn local hoặc Cloudinary theo cấu hình, nhưng cả hai còn trả URL public. `/uploads/*` vẫn public/cache30d kể cả khi chọn Cloudinary; private delivery/gate/queue D6 chưa có. MIME header ngoài allowlist hiện trả 400; các mã upload đích bên dưới chưa phải cam kết runtime.
 
 | Operation ngoài Orders | Quyền/đích D6 | Response/lỗi đích |
 |---|---|---|
