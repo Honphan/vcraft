@@ -1,8 +1,15 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { paginate } from '../../common/dto/paginated-response.js';
 import { uniqueSlug } from '../../common/utils/slugify.js';
-import type { Prisma } from '../../generated/prisma/client.js';
-import { ArtworkStatus, WorkshopApproval } from '../../generated/prisma/enums.js';
+import { Prisma } from '../../generated/prisma/client.js';
+import {
+  ArtworkStatus,
+  WorkshopApproval,
+} from '../../generated/prisma/enums.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { ImageProcessingService } from '../../storage/image-processing.service.js';
 import { WorkshopsService } from '../workshops/workshops.service.js';
@@ -53,7 +60,9 @@ export class ArtworksService {
     const artwork = await this.prisma.artwork.findFirst({
       where: { slug, status: ArtworkStatus.PUBLISHED },
       include: {
-        workshop: { select: { id: true, slug: true, name: true, address: true } },
+        workshop: {
+          select: { id: true, slug: true, name: true, address: true },
+        },
         images: { orderBy: { sortOrder: 'asc' } },
         batches: {
           where: { publicVisible: true },
@@ -92,7 +101,20 @@ export class ArtworksService {
       where: { artworkId: id },
       select: { cloudinaryPublicId: true },
     });
-    await this.prisma.artwork.delete({ where: { id } });
+    try {
+      await this.prisma.artwork.delete({ where: { id } });
+    } catch (error) {
+      // Giữ FK làm chốt kiểm tra cả khi đơn hàng được tạo đồng thời với thao tác xóa.
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2003'
+      ) {
+        throw new ConflictException(
+          'Tác phẩm đã có trong đơn hàng nên không thể xóa. Hãy chuyển sang trạng thái lưu trữ để ngừng trưng bày.',
+        );
+      }
+      throw error;
+    }
     await Promise.all(
       images.map((img) => this.images.remove(img.cloudinaryPublicId)),
     );
@@ -143,7 +165,8 @@ export class ArtworksService {
     const artwork = await this.prisma.artwork.findFirst({
       where: { id: artworkId, workshopId: workshop.id },
     });
-    if (!artwork) throw new NotFoundException('Không tìm thấy tác phẩm của bạn');
+    if (!artwork)
+      throw new NotFoundException('Không tìm thấy tác phẩm của bạn');
     return artwork;
   }
 }

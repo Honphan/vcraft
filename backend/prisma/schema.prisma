@@ -2,6 +2,8 @@
 // Thiết kế 16 bảng: docs/database/ERD-v1.drawio và docs/database/DB_DESIGN.md.
 // Giữ quy ước 14 bảng hiện có, bổ sung đơn mua trực tiếp độc lập với RFQ.
 // Quy ước: model PascalCase, field camelCase, @@map / @map về snake_case trong DB.
+// CHECK cho tồn kho, số lượng và tiền nằm trong migration 20261207000100_numeric_constraints.
+// Prisma chưa biểu diễn CHECK trong schema: triển khai bằng migrate deploy, không dùng db push.
 
 generator client {
   provider     = "prisma-client"
