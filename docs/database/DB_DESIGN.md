@@ -1,6 +1,6 @@
 # Thiết kế cơ sở dữ liệu D2–D6 — vCraft Đông Hồ
 
-**Ngày cập nhật:** 05/12/2026. **Nguồn chuẩn:** [backend/prisma/schema.prisma](../../backend/prisma/schema.prisma). Thiết kế mở rộng nền `983dfa9` trên nhánh `Huyen/db-design` từ 14 lên **16 model**, giữ generator và phần cũ của repo. D6 bổ sung chính sách Orders theo [quyết định D6](D6_DECISIONS.md); [biên bản D7](FREEZE_D7.md) ghi phiên bản và kết quả kiểm tra riêng, không đồng nghĩa đã áp migration lên database dự án.
+**Ngày rà soát/cập nhật:** 09/12/2026 (Asia/Bangkok), đối chiếu source tại `02e202d`. **Nguồn chuẩn:** [backend/prisma/schema.prisma](../../backend/prisma/schema.prisma) và [các migration](../../backend/prisma/migrations/). Thiết kế D2–D6 mở rộng nền `983dfa9` trên nhánh `Huyen/db-design` từ 14 lên **16 model**, giữ generator và phần cũ của repo. D6 bổ sung chính sách Orders theo [quyết định D6](D6_DECISIONS.md); [biên bản D7](FREEZE_D7.md) và manifest là snapshot lịch sử ngày 05/12, không phải checksum của lần cập nhật này hoặc bằng chứng đã áp migration lên database dự án.
 
 **Bổ sung sau review PR #4 (07/12/2026):** [ràng buộc số](NUMERIC_CONSTRAINTS.md)
 được triển khai bằng migration mới: tồn kho không âm, mọi quantity phải dương,
@@ -22,6 +22,29 @@ giá/tiền không âm và không phải `NaN`. Giá trưng bày vẫn nullable;
 | Nội dung | NewsPost → `news_posts` | Tin cộng đồng do admin đăng. |
 
 Model dùng PascalCase, field camelCase; `@map`/`@@map` ánh xạ về snake_case. Mọi ID giữ `@default(uuid()) @db.Uuid`. Timestamp giữ DateTime/TIMESTAMP(3) của repo: createdAt có default now, updatedAt dùng `@updatedAt` và không thêm default DB; `Rfq.requiredDate` giữ `@db.Date`. Giá là Decimal(14,2), tọa độ Decimal(9,6).
+
+### Đối chiếu từng model với schema hiện tại
+
+Tổng **155 scalar field, 21 FK, 12 enum**. Scalar bao gồm cột FK và enum, không tính relation field. Mọi bảng có primary key `id`; bảng dưới liệt kê unique ngoài PK và index không unique theo tên field Prisma. Kiểu/nullability/default chi tiết lấy từ schema, FK và CHECK được tách ở mục 4–5.
+
+| Model | Số scalar | Unique ngoài PK | Index không unique |
+|---|---:|---|---|
+| User | 9 | email | — |
+| AuthSession | 7 | refreshTokenHash | userId |
+| Workshop | 15 | ownerId; slug | approvalStatus |
+| WorkshopImage | 6 | cloudinaryPublicId | workshopId |
+| Artwork | 15 | slug | workshopId; status |
+| ArtworkImage | 6 | cloudinaryPublicId | artworkId |
+| ProductionBatch | 10 | batchCode | artworkId |
+| ProductionStep | 8 | — | batchId |
+| ProductionStepImage | 6 | cloudinaryPublicId | stepId |
+| Rfq | 16 | — | buyerId; status |
+| RfqInvitation | 4 | (rfqId, workshopId) | workshopId |
+| Bid | 10 | (rfqId, workshopId) | workshopId |
+| OrderAllocation | 6 | bidId | — |
+| Order | 22 | orderCode; (buyerId, idempotencyKey) | (buyerId, createdAt); (workshopId, status); (status, expiresAt) |
+| OrderItem | 6 | (orderId, artworkId) | artworkId |
+| NewsPost | 9 | slug | authorId; (isPublished, publishedAt) |
 
 ## 2. Phần mở rộng mua trực tiếp
 
@@ -133,6 +156,8 @@ Gồm **17 FK kế thừa và 4 FK mới**. Mỗi dòng là một FK vật lý; 
 
 User có 0..1 workshop; workshop có 0..N artwork; artwork có 0..N batch; batch có 0..N step. RFQ có 0..N invitation/bid; bid có 0..1 allocation. Order gắn đúng một buyer và một workshop. Về FK, order có thể có 0..N item; yêu cầu ít nhất một item phải kiểm tra ở nghiệp vụ.
 
+FK `OrderItem.artworkId` bảo vệ lịch sử đơn: không xóa được tranh đã được tham chiếu, kể cả đơn đã hủy. [ArtworksService.remove](../../backend/src/modules/artworks/artworks.service.ts) hiện chuyển lỗi FK `P2003` thành HTTP 409 và chỉ dọn ảnh sau khi xóa DB thành công. ARTISAN có thể chuyển tranh sang `ARCHIVED` để ngừng trưng bày; không xóa OrderItem để vượt ràng buộc này.
+
 ## 5. Ràng buộc DB và kiểm tra service
 
 | DB/schema đã biểu diễn | Điều DB/schema chưa tự bảo đảm |
@@ -145,6 +170,16 @@ User có 0..1 workshop; workshop có 0..N artwork; artwork có 0..N batch; batch
 
 Giữ index nền repo, gồm Bid.workshopId và NewsPost.authorId; không thay toàn bộ bằng composite index của ZIP. Đối chiếu [schema](../../backend/prisma/schema.prisma) và [migration](../../backend/prisma/migrations/), không áp DDL độc lập song song với Prisma Migrate.
 
+### 12 CHECK số liệu sau review PR #4
+
+| Cột PostgreSQL | CHECK |
+|---|---|
+| `artworks.stock_quantity` | `>= 0`. |
+| `production_batches.quantity`, `rfqs.quantity`, `bids.offered_quantity`, `order_allocations.allocated_quantity`, `order_items.quantity` | Mỗi cột `> 0`. |
+| `artworks.display_price`, `bids.unit_price`, `orders.shipping_fee`, `orders.total_amount`, `order_items.unit_price`, `order_items.line_total` | Mỗi cột `>= 0` và khác `NaN`; riêng display_price vẫn cho phép NULL. |
+
+Đây là CHECK trong SQL migration, không xuất hiện dưới dạng thuộc tính Prisma. Giá 0 được DB chấp nhận để tương thích dữ liệu/DTO; checkout bán trực tiếp vẫn phải kiểm `displayPrice > 0`. CHECK không tính `lineTotal`, không chứng minh tổng phân bổ hoặc thay thế transaction chống bán vượt tồn.
+
 ## 6. Hai luồng và trạng thái triển khai
 
 **Đặt riêng có khung ứng dụng:** BUYER tạo RFQ → mời xưởng → ARTISAN bid → **BUYER accept kèm phân bổ** → sản xuất/giao. Giữ state machine/quyền D1; ADMIN không thay BUYER accept/phân bổ. `RfqsService.send`, `BidsService.submit`, `AllocationsService.accept` còn trả **501**. Xem [workflow D1](WORKFLOW.md), [RBAC](../security/RBAC.md).
@@ -153,10 +188,12 @@ Giữ index nền repo, gồm Bid.workshopId và NewsPost.authorId; không thay 
 
 D6 đã chốt trừ kho khi tạo PENDING, hết hạn PENDING UNPAID sau 24 giờ, giỏ một xưởng/đơn, shippingFee snapshot 30.000 VND và totalAmount gồm phí. BUYER hủy PENDING; ARTISAN hủy PENDING/CONFIRMED chưa trả tiền; ADMIN có action hủy riêng trước DELIVERED khi chưa trả tiền và phải ghi lý do. Hủy lặp trả đơn hiện tại, hoàn kho đúng một lần. BANK_TRANSFER chỉ PROCESSING sau PAID; ARTISAN xác minh chuyển khoản/COD thủ công, server ghi paidAt. Đơn PAID/REFUNDED không tự hủy/hoàn tiền. Xem chính xác điều kiện và CAS trong [TRANSACTION_LOCKING](TRANSACTION_LOCKING.md).
 
-Mốc 48 giờ sau confirmedAt chỉ yêu cầu kiểm tra chuyển khoản thủ công, không auto-cancel CONFIRMED. Thuế, khuyến mãi, tính phí theo địa lý, cổng thanh toán, tracking/carrier và hoàn tiền tự động ngoài MVP. OrderAllocation vẫn là phần việc RFQ, không phải Order mua trực tiếp.
+ADMIN phải kiểm tra thực tế trước khi hủy; riêng SHIPPING cần xác minh khả năng thu hồi hàng/hoàn tồn trước khi gọi action. Mốc 48 giờ sau confirmedAt chỉ yêu cầu kiểm tra chuyển khoản thủ công, không auto-cancel CONFIRMED. Thuế, khuyến mãi, tính phí theo địa lý, cổng thanh toán, tracking/carrier và hoàn tiền tự động ngoài MVP. OrderAllocation vẫn là phần việc RFQ, không phải Order mua trực tiếp.
 
 ## 7. Migration và bàn giao D7
 
 Giữ nguyên init 14 bảng và [migration thêm Orders](../../backend/prisma/migrations/20261205000100_add_direct_orders/migration.sql); thêm [migration chính sách D6](../../backend/prisma/migrations/20261205000200_d6_order_policy/migration.sql). D6 thêm 8 cột vào Orders, không đổi số bảng/FK; migration bảo toàn totalAmount cũ và phí lịch sử 0, metadata cũ nullable, default phí mới 30000. Không tự backfill thời hạn hoặc thông tin thanh toán không có bằng chứng.
+
+Source hiện tại có **4 migration SQL** theo thứ tự: init → add_direct_orders → d6_order_policy → [numeric_constraints ngày 07/12](../../backend/prisma/migrations/20261207000100_numeric_constraints/migration.sql). Migration thứ tư thêm 12 CHECK trong một transaction, không đổi số bảng/FK/field và không sửa giá trị lịch sử. Nếu dữ liệu cũ vi phạm thì toàn bộ migration rollback; rà soát và xử lý dữ liệu theo [NUMERIC_CONSTRAINTS](NUMERIC_CONSTRAINTS.md) trước khi deploy. Dùng Prisma Migrate để giữ các CHECK, không thay bằng `db push`.
 
 [PRISMA_SETUP](PRISMA_SETUP.md) và [kết quả kiểm tra D6–D7](VALIDATION_D6_D7.md) phân biệt kiểm tra source/SQL tạm với database dự án. [Biên bản D7](FREEZE_D7.md) và manifest chốt artifact/checksum; xác nhận nhóm, commit/PR và triển khai có trạng thái riêng. Không coi planned API hoặc ca kiểm thử chưa chạy là chức năng đã hoàn tất.
