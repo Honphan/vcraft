@@ -2,6 +2,11 @@
 
 **Ngày cập nhật:** 05/12/2026. **Nguồn chuẩn:** [backend/prisma/schema.prisma](../../backend/prisma/schema.prisma). Thiết kế mở rộng nền `983dfa9` trên nhánh `Huyen/db-design` từ 14 lên **16 model**, giữ generator và phần cũ của repo. D6 bổ sung chính sách Orders theo [quyết định D6](D6_DECISIONS.md); [biên bản D7](FREEZE_D7.md) ghi phiên bản và kết quả kiểm tra riêng, không đồng nghĩa đã áp migration lên database dự án.
 
+**Bổ sung sau review PR #4 (07/12/2026):** [ràng buộc số](NUMERIC_CONSTRAINTS.md)
+được triển khai bằng migration mới: tồn kho không âm, mọi quantity phải dương,
+giá/tiền không âm và không phải `NaN`. Giá trưng bày vẫn nullable; tồn và tiền 0
+được giữ theo nghiệp vụ. Hồ sơ Freeze D7 vẫn ghi phiên bản lịch sử riêng.
+
 Đọc cùng [workflow D1 và thiết kế D2–D5](WORKFLOW.md), [RBAC](../security/RBAC.md), [checklist D1](../security/SECURITY_CHECKLIST.md), [hướng dẫn Prisma](PRISMA_SETUP.md), [ERD chỉnh sửa được](ERD-v1.drawio) và [ghi chú ERD](ERD_NOTES.md). RBAC D1 ghi nhận baseline ứng dụng tại commit nền; hai model mới mở rộng cấu trúc dữ liệu, chưa bổ sung nghiệp vụ runtime.
 
 ## 1. Phạm vi 16 model, 7 nhóm
@@ -56,7 +61,7 @@ Order response không trả idempotencyKey/requestFingerprint: có 20 scalar cô
 |---|---|
 | id | UUID, primary key, default uuid(). |
 | orderId, artworkId | UUID bắt buộc, FK tới Order và Artwork. |
-| quantity | Int bắt buộc, chưa có CHECK số lượng dương. |
+| quantity | Int bắt buộc, CHECK > 0 từ migration sau review PR #4. |
 | unitPrice, lineTotal | Decimal(14,2) bắt buộc, snapshot giá; không phải generated columns. |
 
 Unique `(orderId, artworkId)` chặn trùng một mẫu tranh trong cùng đơn; index artworkId. Relation fields là order/artwork; item không có timestamp riêng.
@@ -135,8 +140,8 @@ User có 0..1 workshop; workshop có 0..N artwork; artwork có 0..N batch; batch
 | PK, kiểu dữ liệu, precision, nullability và enum. | Role buyer/owner/author, quyền người gọi; định dạng điện thoại; transition hợp lệ. |
 | Unique email, Workshop.ownerId, các slug, batchCode, refreshTokenHash, storage key từng bảng ảnh. | Owner phải là ARTISAN; trạng thái user/xưởng; publication/approval khi public. |
 | Unique invitation và bid `(rfqId, workshopId)`, allocation.bidId. | Invitation trước bid; bid đúng trạng thái; tổng phân bổ bằng quantity, không vượt offeredQuantity. Ba service send/submit/accept vẫn 501. |
-| Order.orderCode và `(buyerId,idempotencyKey)` unique; OrderItem `(orderId,artworkId)` unique; 4 FK và index mới. | Key/fingerprint bắt buộc cho request mới, so sánh payload/replay; item cùng xưởng; ít nhất một item; quantity/giá/tồn không âm; tổng tiền đúng. |
-| Default cờ bán/tồn và trạng thái. | Giảm/hoàn kho nguyên tử, chống mua đồng thời, hủy idempotent, thanh toán có xác thực; chưa có CHECK/trigger cho các quy tắc này. |
+| Order.orderCode và `(buyerId,idempotencyKey)` unique; OrderItem `(orderId,artworkId)` unique; 4 FK và index mới. | Key/fingerprint bắt buộc cho request mới, so sánh payload/replay; item cùng xưởng; ít nhất một item; tổng tiền đúng. |
+| CHECK tồn >= 0, quantity > 0 và giá/tiền >= 0, loại NaN theo [migration sau review](NUMERIC_CONSTRAINTS.md); default cờ bán/tồn và trạng thái. | Giảm/hoàn kho nguyên tử, chống mua đồng thời, hủy idempotent, thanh toán có xác thực; không có trigger cho các quy tắc này. |
 
 Giữ index nền repo, gồm Bid.workshopId và NewsPost.authorId; không thay toàn bộ bằng composite index của ZIP. Đối chiếu [schema](../../backend/prisma/schema.prisma) và [migration](../../backend/prisma/migrations/), không áp DDL độc lập song song với Prisma Migrate.
 

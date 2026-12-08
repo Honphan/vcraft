@@ -56,8 +56,14 @@ DATABASE_URL=postgresql://vcraft:vcraft@localhost:5432/vcraft?schema=public
 | [20261201145203_init](../../backend/prisma/migrations/20261201145203_init/migration.sql) | Giữ nguyên lịch sử init 14 bảng. |
 | [20261205000100_add_direct_orders](../../backend/prisma/migrations/20261205000100_add_direct_orders/migration.sql) | Thêm 3 enum, Artwork.saleEnabled/stockQuantity, orders/order_items, 5 unique/index và 4 FK Restrict. |
 | [20261205000200_d6_order_policy](../../backend/prisma/migrations/20261205000200_d6_order_policy/migration.sql) | Thêm 8 scalar Order: shippingFee, expiresAt, idempotencyKey, requestFingerprint, confirmedAt, paidAt, cancelledAt, cancelReason; unique buyerId+key và index status+expiresAt. Không thêm bảng/FK. |
+| [20261207000100_numeric_constraints](../../backend/prisma/migrations/20261207000100_numeric_constraints/migration.sql) | Sau review PR #4: CHECK tồn kho không âm, quantity dương, giá/tiền không âm và không phải NaN. Validate dữ liệu cũ trong transaction, không tự sửa dữ liệu. |
 
 Inverse relations User.orders/Workshop.orders/Artwork.orderItems không thêm cột SQL. Không đổi enum, nullability, default, UUID, timestamp, FK/index của 14 model cũ để chạy theo ZIP; không cần backfill nhằm siết các trường optional cũ trong lần mở rộng này.
+
+Migration numeric là phần bổ sung sau hồ sơ D6–D7. Xem [hướng dẫn kiểm dữ liệu cũ,
+triển khai và regression test](NUMERIC_CONSTRAINTS.md) trước khi áp dụng. CHECK
+không được biểu diễn trong Prisma schema; giữ SQL migration trong source control
+và dùng `migrate deploy` để cài các constraint lên database đích.
 
 Migration D6 thêm shippingFee=0 cho dữ liệu legacy rồi đổi default thành 30000 cho đơn mới, giữ totalAmount lịch sử. Các deadline/key/fingerprint/timestamp nullable nhằm giữ dữ liệu cũ; service mới phải cấp giá trị bắt buộc, không tự suy deadline hoặc fingerprint giả cho legacy. Order từ 14 scalar ở migration D2–D5 lên **22 scalar** sau D6; OrderItem vẫn 6.
 
