@@ -208,15 +208,30 @@ export function HeroSection({ heroArtwork, heroWorkshop }: HeroSectionProps) {
         </div>
       </section>
 
-      {/* Slow Editorial Marquee Ribbon */}
-      <div aria-hidden="true" className="overflow-hidden border-y border-border bg-muted/70 py-5">
-        <div className="animate-marquee flex w-max items-center gap-8 whitespace-nowrap">
-          {[...MARQUEE_PHRASES, ...MARQUEE_PHRASES].map((phrase, idx) => (
-            <React.Fragment key={`${phrase}-${idx}`}>
-              <span className="font-serif text-xl italic text-primary/90 sm:text-2xl">{phrase}</span>
-              <span className="text-sm text-hoe">✦</span>
-            </React.Fragment>
-          ))}
+      {/* Slow Editorial Marquee Ribbon (strictly contained inside main 1400px column) */}
+      <div aria-hidden="true" className="bg-background py-1">
+        <div className="mx-auto max-w-[1400px] px-5 sm:px-10">
+          <div className="border-y border-border bg-muted/70 px-3 py-4 sm:px-5">
+            <div className="marquee-mask overflow-hidden">
+              <div className="animate-marquee flex w-max">
+                {[0, 1].map((copyIdx) => (
+                  <div
+                    key={copyIdx}
+                    className="flex shrink-0 items-center gap-8 pr-8 whitespace-nowrap"
+                  >
+                    {MARQUEE_PHRASES.map((phrase, idx) => (
+                      <React.Fragment key={`${copyIdx}-${phrase}-${idx}`}>
+                        <span className="font-serif text-xl italic text-primary/90 sm:text-2xl">
+                          {phrase}
+                        </span>
+                        <span className="text-sm text-hoe">✦</span>
+                      </React.Fragment>
+                    ))}
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
         </div>
       </div>
     </>

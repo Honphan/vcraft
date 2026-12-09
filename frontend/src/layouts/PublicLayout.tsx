@@ -45,6 +45,7 @@ export function Logo() {
 export function PublicLayout() {
   const location = useLocation()
   const routeKey = `${location.pathname}${location.search}`
+  const isHomePage = location.pathname === '/'
   const hideFooter = location.pathname === '/login' || location.pathname === '/register'
   const drawerRef = React.useRef<HTMLDialogElement>(null)
   const user = useAuthStore((s) => s.user)
@@ -104,29 +105,48 @@ export function PublicLayout() {
             </nav>
           </div>
 
-          {/* Right zone: Flexible product search + hairline divider + Account & Cart pair */}
+          {/* Right zone: Flexible product search (home only) + hairline divider + Cart & Account pair */}
           <div className="flex flex-1 items-center justify-end gap-1.5 sm:gap-2.5 lg:gap-3.5">
-            <div className="hidden md:block md:w-64 lg:flex-1 lg:max-w-[340px] xl:max-w-[400px]">
-              <HeaderSearch variant="desktop" />
-            </div>
+            {isHomePage && (
+              <>
+                <div className="hidden md:block md:w-64 lg:flex-1 lg:max-w-[340px] xl:max-w-[400px]">
+                  <HeaderSearch variant="desktop" />
+                </div>
 
-            <button
-              type="button"
-              onClick={() => setOpenSearchAt((prev) => (prev === routeKey ? null : routeKey))}
-              aria-label={mobileSearchOpen ? 'Đóng tìm kiếm sản phẩm' : 'Mở tìm kiếm sản phẩm'}
-              aria-expanded={mobileSearchOpen}
-              className="flex size-10 items-center justify-center rounded-full border border-border bg-card text-foreground transition-colors hover:border-primary hover:text-primary md:hidden cursor-pointer"
-            >
-              {mobileSearchOpen ? (
-                <X className="size-4" aria-hidden="true" />
-              ) : (
-                <Search className="size-4" aria-hidden="true" />
-              )}
-            </button>
+                <button
+                  type="button"
+                  onClick={() => setOpenSearchAt((prev) => (prev === routeKey ? null : routeKey))}
+                  aria-label={mobileSearchOpen ? 'Đóng tìm kiếm sản phẩm' : 'Mở tìm kiếm sản phẩm'}
+                  aria-expanded={mobileSearchOpen}
+                  className="flex size-10 items-center justify-center rounded-full border border-border bg-card text-foreground transition-colors hover:border-primary hover:text-primary md:hidden cursor-pointer"
+                >
+                  {mobileSearchOpen ? (
+                    <X className="size-4" aria-hidden="true" />
+                  ) : (
+                    <Search className="size-4" aria-hidden="true" />
+                  )}
+                </button>
 
-            <span aria-hidden="true" className="hidden h-5 w-px bg-border/80 lg:block" />
+                <span aria-hidden="true" className="hidden h-5 w-px bg-border/80 lg:block" />
+              </>
+            )}
 
             <div className="flex items-center gap-1.5 sm:gap-2">
+              <button
+                type="button"
+                onClick={openCart}
+                aria-label={`Mở giỏ hàng (${totalItems} sản phẩm)`}
+                title="Giỏ hàng"
+                className="relative flex size-10 items-center justify-center rounded-full border border-border bg-card text-foreground transition-colors hover:border-primary hover:text-primary cursor-pointer"
+              >
+                <ShoppingBag className="size-4" aria-hidden="true" />
+                {totalItems > 0 && (
+                  <span className="absolute -top-1 -right-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 font-mono text-[10px] font-bold leading-none text-primary-foreground shadow-sm tabular-nums">
+                    {totalItems > 99 ? '99+' : totalItems}
+                  </span>
+                )}
+              </button>
+
               {user ? (
                 <Link
                   to={homePathFor(user.role)}
@@ -155,21 +175,6 @@ export function PublicLayout() {
 
               <button
                 type="button"
-                onClick={openCart}
-                aria-label={`Mở giỏ hàng (${totalItems} sản phẩm)`}
-                title="Giỏ hàng"
-                className="relative flex size-10 items-center justify-center rounded-full border border-border bg-card text-foreground transition-colors hover:border-primary hover:text-primary cursor-pointer"
-              >
-                <ShoppingBag className="size-4" aria-hidden="true" />
-                {totalItems > 0 && (
-                  <span className="absolute -top-1 -right-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 font-mono text-[10px] font-bold leading-none text-primary-foreground shadow-sm tabular-nums">
-                    {totalItems > 99 ? '99+' : totalItems}
-                  </span>
-                )}
-              </button>
-
-              <button
-                type="button"
                 onClick={() => setOpenDrawerAt(routeKey)}
                 aria-label="Mở trình đơn điều hướng"
                 aria-haspopup="dialog"
@@ -182,8 +187,8 @@ export function PublicLayout() {
           </div>
         </div>
 
-        {/* Expandable mobile product search bar */}
-        {mobileSearchOpen && (
+        {/* Expandable mobile product search bar (home only) */}
+        {isHomePage && mobileSearchOpen && (
           <div className="border-t border-border/70 bg-background px-4 py-3 md:hidden">
             <HeaderSearch variant="mobile" onSelect={() => setOpenSearchAt(null)} />
           </div>
@@ -236,6 +241,18 @@ export function PublicLayout() {
 
           <div className="space-y-2.5 border-t border-border p-5">
             <div className="grid grid-cols-2 gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setOpenDrawerAt(null)
+                  openCart()
+                }}
+              >
+                <ShoppingBag className="size-3.5" aria-hidden="true" />
+                Giỏ ({totalItems})
+              </Button>
               {user ? (
                 <Button
                   type="button"
@@ -257,18 +274,6 @@ export function PublicLayout() {
                   </Link>
                 </Button>
               )}
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  setOpenDrawerAt(null)
-                  openCart()
-                }}
-              >
-                <ShoppingBag className="size-3.5" aria-hidden="true" />
-                Giỏ ({totalItems})
-              </Button>
             </div>
             <Button asChild className="antique-btn antique-btn-primary h-10 w-full rounded-[3px]">
               <Link to="/buyer/rfqs/new" onClick={() => setOpenDrawerAt(null)}>
