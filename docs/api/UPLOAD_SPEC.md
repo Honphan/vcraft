@@ -1,21 +1,23 @@
 # Đặc tả upload ảnh D6
 
-**Cập nhật: 05/12/2026. Trạng thái: chốt thiết kế D6, chưa triển khai và chưa API Freeze D7.** Nguồn yêu cầu là [hướng dẫn D6 được chia sẻ](https://chatgpt.com/share/6b13a773-43ac-83ec-ab95-e93cda025f71); nguồn hành vi hiện tại là backend trong repo. Tài liệu này chọn backend kiểm tra ảnh rồi upload Cloudinary, giữ schema 16 model. Không xác nhận Cloudinary đã được cấu hình, API mới đã tồn tại, DB đã migrate, kiểm thử đã Pass hoặc nhóm đã ký duyệt.
+**Rà soát/cập nhật: 09/12/2026. Trạng thái: đã chốt thiết kế D6; provider Cloudinary public đã có trong source, chính sách D6/private delivery còn phải triển khai.** Nguồn yêu cầu là [quyết định D6](../database/D6_DECISIONS.md) ngày 05/12 và [hướng dẫn được ghi trong hồ sơ](https://chatgpt.com/share/6b13a773-43ac-83ec-ab95-e93cda025f71); nguồn hành vi hiện tại là backend trong repo. [Snapshot D7](../database/FREEZE_D7.md) giữ bối cảnh lịch sử 05/12. Tài liệu này chọn backend kiểm tra ảnh rồi upload Cloudinary, giữ schema 16 model. Việc có provider trong source không xác nhận cấu hình production, API mới, DB đã migrate, kiểm thử runtime đạt hoặc nhóm đã ký duyệt.
 
 ## 1. Phân biệt baseline với đích triển khai
 
-| Chủ đề | Baseline hiện hành | Thiết kế D6 phải triển khai |
+| Chủ đề | Source hiện tại (rà soát 09/12/2026) | Thiết kế D6 phải triển khai |
 |---|---|---|
 | Nhận file | Multipart field `images`, `multer.memoryStorage()`, tối đa 10 file/request, mặc định 10 MiB/file qua `MAX_UPLOAD_MB` | Vẫn `images`; tối đa 5 file/request, 5 MiB/file; RFQ đúng 1 file |
 | Loại ảnh | Lọc `file.mimetype` khai báo JPEG/PNG/WebP; Sharp decode khi chuyển ảnh | Đối chiếu MIME khai báo, signature thực và decode đầy đủ trước Cloudinary; không tin extension |
 | Quota/kích thước | Chưa có quota tổng ảnh theo parent hoặc kiểm tra dimension/pixel riêng | Workshop 10, artwork 10, step 6, RFQ 1; kích thước đã xoay 400–6000 px mỗi chiều, tối đa 20 MP |
 | Biến thể | WebP quality 80, width 320/800/1600, không phóng lớn | Giữ ba biến thể này, strip metadata nhạy cảm |
-| Storage | [StorageModule](../../backend/src/storage/storage.module.ts) bind `LocalStorageProvider`; tên cột `cloudinaryPublicId` chưa chứng minh đã dùng Cloudinary | Cloudinary qua backend; gallery public, proof và RFQ dùng delivery không public |
+| Storage | [StorageModule](../../backend/src/storage/storage.module.ts) chọn `LocalStorageProvider` hoặc `CloudinaryStorageProvider` theo `storage.driver`; Cloudinary hiện chỉ upload/public URL | Cloudinary qua backend; gallery public, proof và RFQ dùng delivery không public |
 | Đọc ảnh | [main.ts](../../backend/src/main.ts) phục vụ `/uploads/*` public, cache 30 ngày, immutable | Proof/RFQ qua proxy kiểm quyền; `Cache-Control: private, no-store`; không trả URL Cloudinary private |
 | RFQ reference | Chỉ có `referenceImageUrl` do DTO nhận URL, chưa có upload/read route riêng | Thêm POST/GET `/api/rfqs/:id/reference-image`; POST owner DRAFT và CAS version |
-| Nhất quán | Ghi file trước `createMany`; cleanup cha còn TODO, chưa compensation/reconciliation | Hai transaction DB ngắn, Cloudinary ở ngoài transaction, cleanup bền vững và đối soát |
+| Nhất quán | Ghi file trước `createMany`; chưa compensation/reconciliation. Xóa artwork đã xóa DB trước dọn ảnh gallery, FK OrderItem chặn→409 và giữ ảnh; cleanup proof khi cascade/xóa step còn thiếu | Hai transaction DB ngắn, Cloudinary ở ngoài transaction, cleanup bền vững và đối soát |
 
-Nguồn baseline: [upload config](../../backend/src/storage/upload.config.ts), [image processing](../../backend/src/storage/image-processing.service.ts), [storage provider](../../backend/src/storage/storage.provider.ts), [artworks service](../../backend/src/modules/artworks/artworks.service.ts), [production batches service](../../backend/src/modules/production-batches/production-batches.service.ts). Mọi chính sách trong các mục còn lại là **đích D6**, trừ đoạn được ghi rõ là baseline.
+Nguồn source hiện tại: [upload config](../../backend/src/storage/upload.config.ts), [image processing](../../backend/src/storage/image-processing.service.ts), [storage provider](../../backend/src/storage/storage.provider.ts), [artworks service](../../backend/src/modules/artworks/artworks.service.ts), [production batches service](../../backend/src/modules/production-batches/production-batches.service.ts). Baseline D1/snapshot D7 dùng local; không dùng nhận định lịch sử đó để kết luận repo hiện chưa có Cloudinary. Mọi chính sách trong các mục còn lại là **đích D6**, trừ đoạn được ghi rõ là hiện hành/baseline.
+
+[Configuration](../../backend/src/config/configuration.ts) nhận `STORAGE_DRIVER=local|cloudinary`; khi không chỉ định, tự chọn cloudinary nếu đủ `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`, nếu thiếu thì local. Folder mặc định `vcraft`, có thể cấu hình `CLOUDINARY_FOLDER`. Provider yêu cầu đủ credential khi được chọn; không đưa secret vào API hoặc tài liệu cấu hình thực tế. Provider public hiện chưa gửi delivery type private/authenticated, chưa fetch/stream private; cả local và Cloudinary delete đều log lỗi rồi trả về, chưa đáp ứng durable cleanup D6. `/uploads/*` vẫn được phục vụ public ngay cả khi driver đã đổi; đổi driver không di chuyển hay thu hồi ảnh cũ.
 
 ## 2. Giới hạn đầu vào và biến thể
 
@@ -78,7 +80,7 @@ POST thành công dùng 201, không thêm wrapper `data`: workshop giữ entity 
 
 Chỉ đánh dấu `private` trong tên folder hoặc giấu URL không làm object trở thành private. Provider phải được cấu hình chế độ delivery thực sự không public; chứng minh GET trực tiếp không chữ ký không tải được cả original/variant/derived asset. Không để CDN hoặc transformation public mở đường vòng. Backend fetch có xác thực ở phía server rồi stream byte; không redirect 302 tới URL ký và không trả URL delivery ký/public lâu dài cho proof/RFQ.
 
-Interface `StorageProvider` hiện chỉ có `put`, `delete`, `publicUrl`; chưa có access mode, authenticated fetch/stream hoặc Cloudinary implementation. Các khả năng private/proxy nêu trên là phần phải mở rộng trong nhánh tính năng, không thể đạt bằng cách chỉ thay `useClass` mà giữ mọi ngữ nghĩa public hiện tại.
+Interface `StorageProvider` hiện chỉ có `put`, `delete`, `publicUrl`; chưa có access mode hoặc authenticated fetch/stream. [Cloudinary implementation hiện có](../../backend/src/storage/cloudinary-storage.provider.ts) dùng upload_stream và public URL, chưa thực thi private delivery. Các khả năng private/proxy nêu trên phải mở rộng cả interface/provider và các caller; chỉ chọn `STORAGE_DRIVER=cloudinary` vẫn giữ ngữ nghĩa public hiện tại.
 
 Schema vẫn 16 model. WorkshopImage/ArtworkImage/ProductionStepImage giữ `cloudinaryPublicId` làm base key **nội bộ**. Với proof, sinh image UUID trước khi upload; trường `url` lưu gate URL theo UUID đó. JSON cho proof không được lộ `cloudinaryPublicId`, provider key, URL gốc, URL ký, thư mục private hoặc biến thể đường Cloudinary; các nơi include image trong trace/batch cũng phải qua cùng serializer. Có thể trả `id`, gate `url`, `alt`, `sortOrder` và gate `variants`.
 
@@ -183,7 +185,7 @@ Tất cả case dưới đây **chưa chạy**. Mỗi case từ chối phải ki
 
 ## 8. Phối hợp và giới hạn bàn giao
 
-TV3 triển khai provider Cloudinary, parser/validator, lock, serializers, GET proxy và queue/reconciler trên **nhánh tính năng**; chạy kiểm thử rồi review trước merge. Việc chốt tài liệu không tự merge nhánh Cloudinary hoặc thay runtime local storage. TV1 dùng multipart `images`, điều chỉnh giới hạn UI, chỉ render gate URL cho private image và xử lý 409 bằng tải lại dữ liệu. Kiểm tra ở UI chỉ hỗ trợ trải nghiệm; backend vẫn là nơi enforce.
+TV3 mở rộng provider Cloudinary hiện có cho private delivery, triển khai parser/validator, lock, serializers, GET proxy và queue/reconciler trên **nhánh tính năng**; chạy kiểm thử rồi review trước merge. Việc chốt tài liệu không xác nhận cấu hình driver hoặc hoàn tất rollout privacy. TV1 dùng multipart `images`, điều chỉnh giới hạn UI, chỉ render gate URL cho private image và xử lý 409 bằng tải lại dữ liệu. Kiểm tra ở UI chỉ hỗ trợ trải nghiệm; backend vẫn là nơi enforce.
 
 Phải đồng bộ [API contract](API_CONTRACT.md), [RBAC](../security/RBAC.md), [checklist bảo mật](../security/SECURITY_CHECKLIST.md) và đặc tả transaction khi triển khai. Số operation baseline không tự tăng vì tài liệu thêm route planned. Guide và hồ sơ cũ có thể dùng nhãn `G5` cho phạm vi khác nhau: **giữ nguyên ID và ý nghĩa gap D1**, tham chiếu theo tên/mục cụ thể, không ghi đè nhãn cũ để tạo kết luận đã khắc phục.
 
