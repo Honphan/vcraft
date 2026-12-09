@@ -1,6 +1,6 @@
 # Transaction, locking và chống overselling — D6
 
-**Cập nhật 05/12/2026.** Đây là đặc tả thiết kế để TV1/TV3 review và triển khai; không phải bằng chứng transaction hoặc kiểm thử DB đã chạy. Baseline D1 là commit `983dfa9`. Giữ 16 model, generator Prisma 7, PostgreSQL và quy ước của 14 model cũ; `OrderAllocation` thuộc RFQ, tách biệt `Order`/`OrderItem` mua trực tiếp.
+**Quyết định D6 chốt ngày 05/12/2026; rà soát source ngày 09/12/2026 tại commit `02e202d`.** Đây là đặc tả thiết kế để TV1/TV3 review và triển khai; các thuật toán transaction bên dưới chưa tích hợp vào Orders runtime. Baseline D1 là commit `983dfa9`. Giữ 16 model, generator Prisma 7, PostgreSQL và quy ước của 14 model cũ; `OrderAllocation` thuộc RFQ, tách biệt `Order`/`OrderItem` mua trực tiếp. Kiểm thử SQL đã có được ghi riêng, không thay bằng chứng transaction/concurrency của service.
 
 Đọc cùng [schema chuẩn](../../backend/prisma/schema.prisma), [API contract](../api/API_CONTRACT.md), [workflow](WORKFLOW.md), [RBAC](../security/RBAC.md), [upload](../api/UPLOAD_SPEC.md), [quyết định D6](D6_DECISIONS.md), [checklist bảo mật](../security/SECURITY_CHECKLIST.md) và [hướng dẫn Prisma](PRISMA_SETUP.md). [Hướng dẫn D6 được cung cấp](https://chatgpt.com/share/6b13a773-43ac-83ec-ab95-e93cda025f71) được đối chiếu với baseline: giữ **BUYER chủ RFQ accept kèm phân bổ**, không chuyển quyền này sang ADMIN; không thay enum/generator/FK phần cũ. Chính sách mới bên dưới là đích D6, chưa xác nhận nhóm hoặc API Freeze D7.
 
@@ -13,7 +13,7 @@
 | Send, submit bid, accept | Ba handler còn ném **501**, chưa kiểm nghiệp vụ/atomicity. | Các transaction ở mục 3; không nhận success response dự kiến thành runtime. |
 | Withdraw và allocation progress | Có owner lookup; ghi theo ID sau khi đọc. Allocation chưa kiểm source state; chưa đồng bộ RFQ. | Khóa RFQ trước, kiểm source trong transaction, CAS version RFQ, rồi cập nhật con. |
 | Orders | Có thiết kế schema; **chưa có controller/module/service Orders**. Route chưa đăng ký trả **404**, khác ba handler 501 trên. | Checkout/stock, idempotency, status, expiry, payment guard và cancel trong tài liệu này. |
-| DB và test | Có schema/migration source; ba SQL đã được replay trên PGlite tạm, gồm smoke rollback SQL. | Chưa áp lên PostgreSQL 16 của dự án, chưa kiểm service/API hoặc race/concurrency. Xem [bằng chứng kiểm tra](VALIDATION_D6_D7.md). |
+| DB và test | Snapshot D7 gồm ba SQL đã replay trên PGlite tạm, có smoke rollback. Source hiện có migration thứ tư ngày 07/12 thêm CHECK tồn/số lượng/tiền; [báo cáo regression](NUMERIC_CONSTRAINTS.md) ghi 39/39 ca đạt. | Chưa xác nhận áp lên PostgreSQL 16 của dự án, chưa kiểm service/API hoặc race/concurrency. Xem [bằng chứng D7](VALIDATION_D6_D7.md) và [phạm vi kiểm thử CHECK](NUMERIC_CONSTRAINTS.md#regression-test). |
 
 Nguồn hiện hành: [RFQ service](../../backend/src/modules/rfqs/rfqs.service.ts), [state machine](../../backend/src/modules/rfqs/rfq-state-machine.ts), [bid service](../../backend/src/modules/bids/bids.service.ts), [allocation service](../../backend/src/modules/allocations/allocations.service.ts), [PrismaService](../../backend/src/prisma/prisma.service.ts). Những transaction ở các mục tiếp theo là **pseudocode planned**, không phải mã đã tích hợp.
 
@@ -104,7 +104,7 @@ Không dùng cache trong tiến trình thay unique DB. Không xóa key hoặc t�
 
 ## 6. Pseudocode checkout nguyên tử
 
-Đặt chỗ unique trước khi ghi kho giúp request trùng key gặp tranh chấp trước khi tranh chấp artwork. Order giữ totalAmount=0 tạm thời **chỉ bên trong transaction chưa commit**; chưa tạo item không phải đơn hợp lệ để commit. Không đặt CHECK `total_amount > 0` đánh giá ngay mỗi statement nếu chọn thuật toán này; CHECK không âm tương thích với bước đặt chỗ. Service bắt buộc tính tổng dương, có đủ items trước commit.
+Đặt chỗ unique trước khi ghi kho giúp request trùng key gặp tranh chấp trước khi tranh chấp artwork. Order giữ totalAmount=0 tạm thời **chỉ bên trong transaction chưa commit**; chưa tạo item không phải đơn hợp lệ để commit. CHECK `orders_total_amount_nonnegative` trong [migration ngày 07/12](../../backend/prisma/migrations/20261207000100_numeric_constraints/migration.sql) cho phép 0 và tương thích với bước đặt chỗ này. Không đổi thành CHECK `total_amount > 0` đánh giá ngay mỗi statement khi còn dùng thuật toán trên. Service bắt buộc tính tổng dương, có đủ items trước commit.
 
 ```text
 validate JWT role, body, header; normalize; fingerprint = sha256(canonical)
@@ -159,6 +159,8 @@ Luồng chính: `PENDING → CONFIRMED → PROCESSING → SHIPPING → DELIVERED
 | Expiry worker | Tác vụ server; chỉ PENDING + UNPAID + expiresAt khác null và đã tới hạn. | CANCELLED + hoàn kho, cancelledAt/reason; không có actor HTTP giả. |
 
 Cancel body bắt buộc `expectedStatus`. BUYER/ARTISAN gửi `{expectedStatus,reason?}`: reason optional, tối đa 500 ký tự sau trim, thiếu/rỗng chuẩn hóa null. ADMIN gửi `{expectedStatus,reason}`: reason **bắt buộc**, không trắng và dài **1–500** sau trim; thiếu/trắng/quá dài →400. Source expectedStatus phải nằm trong tập được phép của actor. Một đơn chưa CANCELLED mà source DB khác expectedStatus →409; không tự thay token bằng status mới. Nếu cần hủy sau khi người khác đã confirm, actor phải tải lại, xem CONFIRMED và gửi một yêu cầu mới hợp lệ.
+
+Trước action hủy, ADMIN phải kiểm tra thực tế; với `SHIPPING`, phải xác minh hàng có thể thu hồi và hoàn tồn. Chưa xác minh thì chưa gọi action và chưa tăng kho. Đây là bước vận hành thủ công đã chốt D6; khóa/CAS chỉ bảo vệ ghi DB, không tự chứng minh hàng đã quay về hoặc thay kiểm tra carrier. Không thêm field xác nhận mới vào DTO.
 
 PAID hoặc REFUNDED không được cancel/expiry tự động, kể cả ADMIN trong các action MVP trên. Hoàn tiền và xử lý đơn đã trả tiền là quy trình ADMIN thủ công ngoài luồng hủy thường; không có endpoint tự động ghi REFUNDED, buyer tự khai PAID hoặc cổng thanh toán trong MVP. **Có endpoint ARTISAN ghi nhận thực thu được cấp quyền rõ ràng ở mục 7.1**, chưa triển khai. Mọi writer payment phải khóa Order, ghi paidAt khi chuyển PAID và kiểm terminal state; payment-vs-cancel phải tuần tự hóa trên cùng hàng. CANCELLED không được ghi PAID tiếp; tiền đến muộn cần ADMIN đối soát thủ công. Không xóa paidAt để giả thành chưa thanh toán.
 
@@ -230,7 +232,9 @@ Không thêm bảng hoặc thay generator/14 model nền. Phần mở rộng Ord
 | unique `(buyerId,idempotencyKey)` | PostgreSQL cho phép nhiều null legacy; đơn mới có key nên được bảo vệ unique theo buyer. |
 | index `(status,expiresAt)` | Tìm PENDING tới hạn; không tự thực thi expiry. |
 
-Schema không tự đảm bảo giá dương, tổng đúng, cùng workshop, quyền, ít nhất một item, hạn 24 giờ hoặc mọi writer theo lock order. Khi bổ sung CHECK/trigger ở lần triển khai sau phải đối chiếu migration/schema và cả trạng thái Order tạm trong transaction. Không chỉnh SQL đã áp DB; tạo migration mới theo quy trình Prisma. Kiểm source/SQL không thay thế áp migration trên DB kiểm thử.
+Source hiện có [migration CHECK ngày 07/12](../../backend/prisma/migrations/20261207000100_numeric_constraints/migration.sql): stockQuantity ≥0; quantity của batch/RFQ/bid/allocation/item >0; displayPrice nếu có và mọi cột giá/tiền ≥0, không NaN. CHECK áp cho mọi INSERT/UPDATE sau khi migration được áp thành công, kể cả SQL trực tiếp. Migration bao trong một transaction; dữ liệu cũ vi phạm làm rollback toàn bộ, không tự sửa giá/lượng lịch sử. Quy trình kiểm dữ liệu cũ và regression nằm tại [NUMERIC_CONSTRAINTS](NUMERIC_CONSTRAINTS.md).
+
+Prisma schema không biểu diễn các CHECK này; phải áp migration, không dùng `db push` thay thế. CHECK không đảm bảo giá bán trực tiếp dương, tổng đúng, cùng workshop, quyền, ít nhất một item, hạn 24 giờ hoặc mọi writer theo lock order. Các điều kiện đó vẫn do service thực hiện trong transaction. Không chỉnh SQL đã áp DB; thay đổi sau phải có migration mới và đối chiếu cả trạng thái Order tạm trong transaction. Kiểm source/SQL không thay thế áp migration trên DB kiểm thử.
 
 Order có 22 scalar DB; response API chỉ trả 20 scalar + items. idempotencyKey/requestFingerprint là metadata nội bộ, không echo ở create/replay/detail/list hoặc lỗi, kể cả khi ADMIN đọc detail.
 

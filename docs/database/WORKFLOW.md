@@ -2,6 +2,8 @@
 
 **Ngày chốt hồ sơ:** 05/12/2026. **Baseline:** commit `983dfa94b6a997739891508fd32f842c762ca921`, nhánh làm việc `Huyen/db-design`. Khi ZIP khác repo, D1 sử dụng nghiệp vụ, enum và quyền trong repo.
 
+**Rà soát source ngày 09/12/2026:** đối chiếu commit `02e202d` và [ràng buộc số sau review](NUMERIC_CONSTRAINTS.md). Các quyết định D6 bên dưới giữ nguyên; kết quả D7 ngày 05/12 là bằng chứng lịch sử, tách khỏi thay đổi source sau đó và kiểm thử runtime còn thiếu.
+
 Đọc cùng [chỉ mục tài liệu](../README.md), [ma trận RBAC và IDOR](../security/RBAC.md), [kịch bản kiểm tra](../security/SECURITY_CHECKLIST.md), [thiết kế DB](DB_DESIGN.md), [quyết định D6](D6_DECISIONS.md) và [tiến độ tuần 1](WEEK1_TASKS.md). Tài liệu phân biệt hành vi của commit baseline với thiết kế đích D6. [Bằng chứng kỹ thuật D6–D7](VALIDATION_D6_D7.md) và [hồ sơ D7 chuẩn bị review](FREEZE_D7.md) ghi riêng kiểm tra, giới hạn và xác nhận thực tế; không coi hồ sơ là chữ ký duyệt của nhóm.
 
 ## 1. Phạm vi nghiệp vụ
@@ -12,10 +14,11 @@ vCraft là triển lãm số cho làng tranh dân gian Đông Hồ: hồ sơ xư
 |---|---|
 | **D1 / commit `983dfa9`** | Schema có **14 model**; chưa có `orders`, `order_items`, tồn kho bán hàng hoặc thanh toán trực tiếp. `displayPrice` là giá trưng bày; `order_allocations` là phần việc sản xuất từ bid của RFQ. Quyền và hành vi tại các mục 2–7 giữ nguyên baseline này. |
 | **D2–D5 / thiết kế mở rộng** | [Schema tại `backend/prisma/schema.prisma`](../../backend/prisma/schema.prisma) và [ERD 16 bảng](ERD-v1.drawio) là đích thiết kế: giữ 14 model/enum/nghiệp vụ cũ, thêm `Order`, `OrderItem`, `Artwork.saleEnabled` và `Artwork.stockQuantity`, cùng các quan hệ mới. Không đặt schema thứ hai tại `apps/api`. |
-| **D6 / hợp đồng đích** | Giữ 16 model/21 FK; Order có 22 scalar field, OrderItem có 6. Chốt phí 30000, giữ kho khi tạo PENDING, idempotency, timeout 24 giờ/đối soát 48 giờ, quyền hủy/thanh toán, upload private và RFQ aggregate CAS. API v0.4 có 12 operation Orders planned; inventory 57 operation hiện hành không đổi. |
-| **Triển khai API/UI** | Có schema/ERD không đồng nghĩa DB đã migrate hoặc API Orders đã tồn tại. Backend chưa có OrdersModule/controller/service và checkout frontend baseline vẫn là mô phỏng. Ba bước RFQ send/bid/accept vẫn trả 501. |
+| **D6 / hợp đồng đích** | Giữ 16 model/21 FK; Order có 22 scalar field, OrderItem có 6. Chốt phí 30000, giữ kho khi tạo PENDING, idempotency, timeout 24 giờ/đối soát 48 giờ, quyền hủy/thanh toán, upload private và RFQ aggregate CAS. API v0.4 có 12 operation Orders planned; inventory D1 có 57 operation. |
+| **Sau D7 / source đến 09/12** | Migration thứ tư ngày 07/12 bổ sung CHECK số lượng, tồn và tiền; không thêm bảng hoặc module Orders. Storage hỗ trợ local hoặc Cloudinary theo cấu hình; Cloudinary hiện vẫn cấp URL public, chưa có private gate D6. Các mục D1 bên dưới giữ phạm vi baseline; chi tiết thay đổi mới nằm ở mục 8–10. |
+| **Triển khai API/UI** | Có schema/ERD không đồng nghĩa DB đã migrate hoặc API Orders đã tồn tại. Backend chưa có OrdersModule/controller/service và checkout frontend hiện tại vẫn là mô phỏng. Ba bước RFQ send/bid/accept vẫn trả 501. |
 
-Thiết kế 16 bảng gồm 21 khóa ngoại. Khóa ngoại và enum hiện có được giữ; quan hệ mới của đơn trực tiếp dùng `Restrict` để giữ lịch sử mua hàng. Các trường ID UUID, generator, kiểu timestamp và nullability của phần cũ theo repo; không thay bằng cấu hình ZIP gây thay đổi hành vi D1. `ProductionBatch.publicVisible` vẫn mặc định **true**. Prisma CLI **7.10.1 format/validate Pass**; cả **3 migration SQL** đã chạy thành công trên **PGlite 0.3.14 in-memory**, thu được 16 bảng/21 FK/22 field Order. Đây là kiểm tra SQL cô lập, **chưa áp DB dự án**, chưa chạy API hoặc chứng minh transaction nghiệp vụ; xem [bằng chứng](PRISMA_SETUP.md#6-kết-quả-kiểm-tra-source-ngày-05122026).
+Thiết kế 16 bảng gồm 21 khóa ngoại. Khóa ngoại và enum hiện có được giữ; quan hệ mới của đơn trực tiếp dùng `Restrict` để giữ lịch sử mua hàng. Các trường ID UUID, generator, kiểu timestamp và nullability của phần cũ theo repo; không thay bằng cấu hình ZIP gây thay đổi hành vi D1. `ProductionBatch.publicVisible` vẫn mặc định **true**. Tại D7 ngày 05/12, Prisma CLI **7.10.1 format/validate Pass**; **3 migration SQL của snapshot D7** đã chạy thành công trên **PGlite 0.3.14 in-memory**, thu được 16 bảng/21 FK/22 field Order. Đây là kiểm tra SQL cô lập, **chưa áp DB dự án**, chưa chạy API hoặc chứng minh transaction nghiệp vụ; xem [bằng chứng](PRISMA_SETUP.md#6-kết-quả-kiểm-tra-source-ngày-05122026). Migration CHECK sau D7 và bằng chứng regression được ghi riêng trong [NUMERIC_CONSTRAINTS](NUMERIC_CONSTRAINTS.md).
 
 ## 2. Ba vai trò
 
@@ -130,7 +133,7 @@ Nguồn: [RfqsController](../../backend/src/modules/rfqs/rfqs.controller.ts), [R
 | Cookie HttpOnly trong checklist ZIP | Theo cơ chế token JSON/Bearer hiện có; không mô tả cookie là tính năng đã triển khai. |
 | apps/api và /api/v1 | Dùng backend và prefix /api; route giao diện không thay thế API route. |
 
-Thiết kế đến D6 giữ generator, UUID, timestamp, nullability, enum và FK phần cũ; thêm mua trực tiếp và các field policy Order. Đặc tả [upload](../api/UPLOAD_SPEC.md), [locking](TRANSACTION_LOCKING.md) và [quyết định D6](D6_DECISIONS.md) đã có. Ba migration đã được thử trên PGlite in-memory, **chưa áp DB dự án**. Hồ sơ D7 là bản chuẩn bị review, không xác nhận runtime hoặc phê duyệt thay nhóm.
+Thiết kế đến D6 giữ generator, UUID, timestamp, nullability, enum và FK phần cũ; thêm mua trực tiếp và các field policy Order. Đặc tả [upload](../api/UPLOAD_SPEC.md), [locking](TRANSACTION_LOCKING.md) và [quyết định D6](D6_DECISIONS.md) đã có. Ba migration của snapshot D7 đã được thử trên PGlite in-memory, **chưa áp DB dự án**. Hồ sơ D7 là bản chuẩn bị review, không xác nhận runtime hoặc phê duyệt thay nhóm.
 
 ## 8. Luồng mua trực tiếp D6: đã chốt thiết kế, API còn planned
 
@@ -156,6 +159,8 @@ PROCESSING/SHIPPING → CANCELLED (ADMIN, UNPAID)
 
 Đây là **đồ thị đích OrderStatus D6**, tách biệt state machine RFQ. Actor cancel phải gửi `{expectedStatus,reason?}`; reason tối đa 500 ký tự sau trim, ADMIN bắt buộc reason không trắng. ExpectedStatus ngoài tập actor/body sai →400; DB khác token còn hợp lệ →409. Không tự nâng request PENDING thành hủy CONFIRMED.
 
+ADMIN phải kiểm tra thực tế trước khi hủy; riêng `SHIPPING` phải xác minh khả năng thu hồi hàng và hoàn tồn trước khi gọi action. Khi chưa xác minh thì chưa thực hiện hủy/hoàn kho. MVP không tự kiểm carrier và không bổ sung field xác nhận vào cancel DTO.
+
 | Transition/action đích | Actor và điều kiện thiết kế | Side effect/đầu ra cần có | Mức thực thi |
 |---|---|---|---|
 | Tạo `PENDING` | BUYER; item hợp lệ, cùng xưởng, giá/tồn kiểm tại server, key bắt buộc | Order + Items + giữ kho atomically; server cấp mã, phí/tổng/deadline/fingerprint; 201 mới hoặc 200 replay | **Planned**; chưa có route/service Orders |
@@ -169,7 +174,9 @@ PROCESSING/SHIPPING → CANCELLED (ADMIN, UNPAID)
 
 `PaymentStatus` giữ UNPAID/PAID/REFUNDED; `OrderStatus` giữ PENDING/CONFIRMED/PROCESSING/SHIPPING/DELIVERED/CANCELLED. PAID/REFUNDED không được hủy hoặc job tự hoàn kho; DELIVERED không có nhánh hủy. Tiền đến sau CANCELLED cần đối soát thủ công; không ghi PAID tiếp. Receipt log bền vững ngoài 16 bảng, không coi reference là xác minh ngân hàng tự động. Thuế/khuyến mãi, tracking/carrier, đổi trả và hoàn tiền tự động ngoài MVP. Policy đã chốt nhưng backend chưa triển khai state/payment guard này.
 
-Frontend baseline tại [CartDrawer](../../frontend/src/components/common/CartDrawer.tsx) vẫn tự sinh mã ngẫu nhiên và hiện thành công tại client, chưa gọi POST tạo Order, chưa tách giỏ theo xưởng hoặc lấy tổng tiền từ server. Luồng đó không được dùng làm bằng chứng đơn đã ghi vào DB.
+Source hiện tại đã có [migration CHECK ngày 07/12](../../backend/prisma/migrations/20261207000100_numeric_constraints/migration.sql): tồn không âm, số lượng dương và tiền không âm/không NaN. Giá 0 vẫn được DB chấp nhận để tương thích dữ liệu cũ; checkout mới phải kiểm displayPrice >0, tổng đúng và giữ kho nguyên tử tại service. FK OrderItem→Artwork dùng Restrict; [xóa tranh](../../backend/src/modules/artworks/artworks.service.ts) hiện chuyển lỗi FK P2003 thành 409 và chỉ dọn ảnh sau khi xóa DB thành công. Tranh đã có lịch sử mua nên chuyển ARCHIVED thay vì xóa.
+
+Frontend hiện tại tại [CartDrawer](../../frontend/src/components/common/CartDrawer.tsx) vẫn tự sinh mã ngẫu nhiên và hiện thành công tại client, chưa gọi POST tạo Order, chưa tách giỏ theo xưởng hoặc lấy tổng tiền từ server. UI còn tính phí 35.000 VND và miễn phí từ 1.000.000 VND; đây là khoảng cách triển khai cần TV1 đồng bộ về phí snapshot **30.000 VND** đã chốt. Luồng đó không được dùng làm bằng chứng đơn đã ghi vào DB. Tạo RFQ từ giỏ là nhánh riêng, chỉ tạo nháp RFQ và không giữ kho mua trực tiếp.
 
 ## 9. API v0.4 và bảo mật D6: sẵn sàng review thiết kế
 
@@ -177,12 +184,12 @@ Frontend baseline tại [CartDrawer](../../frontend/src/components/common/CartDr
 
 | Nội dung đã cập nhật | Trạng thái và phần review còn lại |
 |---|---|
-| Prefix và inventory | `/api`; 57 operation hiện hành, slug detail, `/artworks/mine`, `/rfqs/invited`, `/public/trace/:batchCode`; route UI được phân biệt. Không hứa bbox/filter chưa có. |
+| Prefix và inventory | `/api`; inventory D1 có 57 operation, slug detail, `/artworks/mine`, `/rfqs/invited`, `/public/trace/:batchCode`; route UI được phân biệt. Không hứa bbox/filter chưa có. |
 | RFQ actor/payload | BUYER accept kèm version/items và phân bổ trong cùng thao tác; ba handler hiện vẫn 501. Đích D6 bổ sung version cho PATCH DRAFT và CAS trên toàn aggregate; submit/withdraw/progress không thêm version client. |
 | Response/error | Entity trực tiếp, list phân trang `{items,meta}`, array ở list không phân trang; không wrapper data. Phân biệt Nest error với Prisma code/meta; OpenAPI đề xuất mapping lỗi Orders riêng, không đổi runtime hiện hành. |
 | Direct Orders | **12 operation planned**: create, buyer list, detail, buyer cancel, artisan list, bốn action confirm/process/ship/deliver, artisan cancel, admin cancel và payment. ADMIN có detail rõ ràng để xem trước hủy, không có quyền list/create/payment hoặc override API khác. Chưa có controller nên route hiện 404, không 501. |
 | Payload/giá/tồn | Strict whitelist; giá/total/owner do server; một xưởng; shippingFee=30000, snapshot Decimal; giữ kho khi PENDING; idempotency/replay, cancellation CAS/restock một lần và mốc 24/48 giờ theo mục 8. |
-| Upload/private read | [UPLOAD_SPEC](../api/UPLOAD_SPEC.md): images 5 MiB/file, 5 file/request; tổng workshop10/artwork10/step6/RFQ1; mỗi chiều 400–6000, ≤20 MP; MIME thực+decode, WebP. Proof/RFQ Cloudinary private và backend proxy kiểm quyền, không lộ URL provider; runtime hiện vẫn local/static 10 MiB ×10. |
+| Upload/private read | [UPLOAD_SPEC](../api/UPLOAD_SPEC.md): images 5 MiB/file, 5 file/request; tổng workshop10/artwork10/step6/RFQ1; mỗi chiều 400–6000, ≤20 MP; MIME thực+decode, WebP. Proof/RFQ Cloudinary private và backend proxy kiểm quyền, không lộ URL provider. Source hiện chọn local/static hoặc Cloudinary URL public qua cấu hình; vẫn tối đa 10 file/request, mặc định 10 MiB/file, chưa có private gate D6. |
 | G1–G5 / quyền | Tuần 2 sửa user role/status hiện tại, mustChangePassword ở FE/BE, publish APPROVED+ACTIVE, public list/detail/trace thống nhất; allocation artisan scope đúng xưởng; private proof có gate. Giữ mã G1–G6 và acceptance trong RBAC/checklist, không nhận đã sửa runtime. |
 
 Proof private chỉ artisan owner hoặc ADMIN; người khác/anonymous đọc khi batch.publicVisible && artwork PUBLISHED && workshop APPROVED. BUYER có allocation không tự được quyền vì chưa có quan hệ allocation↔batch. RFQ reference luôn cần JWT owner buyer/admin/invited artisan, không public; POST owner DRAFT có version. Cả hai proxy dùng private,no-store và xét quyền trước 200/304. G2 thêm planned `/api/auth/change-password`; me/logout/refresh/change-password là allowlist khi phải đổi mật khẩu. Các route mới này tách khỏi 57 operation hiện hành.
@@ -191,6 +198,6 @@ TV1/TV3 review hợp đồng và bằng chứng trong [hồ sơ D7](FREEZE_D7.md
 
 ## 10. Bàn giao và giới hạn nghiệm thu
 
-Đầu ra D1 giữ ma trận 57 operation và 64 case baseline. D6 bổ sung 45 case đích **Chưa chạy**, schema 16 bảng/21 FK/22 scalar Order, policy hai luồng mua, API v0.4/12 Orders planned và đặc tả upload/locking. ERD đã được export 7 trang bằng draw.io 32.7.4; bằng chứng kiểm nguồn/render cuối cùng xem [VALIDATION_D6_D7](VALIDATION_D6_D7.md), không suy việc export thành phê duyệt bố cục hoặc chữ ký nhóm.
+Đầu ra D1 giữ ma trận 57 operation và 64 case baseline. Snapshot D6/D7 có 45 case đích; [checklist hiện tại](../security/SECURITY_CHECKLIST.md) bổ sung thành **47 case D6 và 5 case hậu review**, tất cả **Chưa chạy**. Thiết kế giữ schema 16 bảng/21 FK/22 scalar Order, policy hai luồng mua, API v0.4/12 Orders planned và đặc tả upload/locking. ERD đã được export 7 trang bằng draw.io 32.7.4; bằng chứng kiểm nguồn/render cuối cùng xem [VALIDATION_D6_D7](VALIDATION_D6_D7.md), không suy việc export thành phê duyệt bố cục hoặc chữ ký nhóm.
 
-Prisma CLI 7.10.1 format/validate **Pass**; **3 migration SQL đã chạy trên PGlite 0.3.14 in-memory**, cho 16 bảng/21 FK/22 field Order. **Chưa áp DB dự án, chưa seed/build hoặc chạy API/IDOR/checkout/concurrency**. Hồ sơ kỹ thuật sẵn sàng review; [FREEZE_D7](FREEZE_D7.md) ghi phần xác nhận còn cần từ TV1/TV3 và giới hạn bàn giao, không tự ký duyệt thay nhóm.
+Tại snapshot D7 ngày 05/12, Prisma CLI 7.10.1 format/validate **Pass**; **3 migration SQL đã chạy trên PGlite 0.3.14 in-memory**, cho 16 bảng/21 FK/22 field Order. Sau đó repo thêm migration thứ tư và regression ràng buộc số; [NUMERIC_CONSTRAINTS](NUMERIC_CONSTRAINTS.md) ghi 39/39 ca đạt ngày 07/12. Các kết quả này **chưa xác nhận áp DB dự án hoặc API/IDOR/checkout/concurrency**. [FREEZE_D7](FREEZE_D7.md) giữ bản ghi bàn giao ngày 05/12 và phần xác nhận nhóm tại thời điểm đó; rà soát source này không tự ký duyệt thay nhóm.
