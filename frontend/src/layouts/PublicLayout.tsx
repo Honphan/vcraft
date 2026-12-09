@@ -45,6 +45,7 @@ export function Logo() {
 export function PublicLayout() {
   const location = useLocation()
   const routeKey = `${location.pathname}${location.search}`
+  const hideFooter = location.pathname === '/login' || location.pathname === '/register'
   const drawerRef = React.useRef<HTMLDialogElement>(null)
   const user = useAuthStore((s) => s.user)
   const logout = useLogout()
@@ -283,73 +284,75 @@ export function PublicLayout() {
       </main>
 
       {/* Poetic Dark Woodblock Ink Footer */}
-      <footer className="bg-foreground text-background pt-20 pb-10">
-        <div className="mx-auto max-w-[1400px] px-5 sm:px-10">
-          <div className="grid gap-12 lg:grid-cols-12 lg:items-end">
-            <div className="lg:col-span-8">
-              <p className="editorial-eyebrow text-hoe">Hoàng Cầm viết về Làng Hồ</p>
-              <blockquote className="mt-5 font-serif text-3xl italic font-medium leading-[1.24] tracking-tight text-background sm:text-5xl lg:text-[3.25rem]">
-                <span className="block">&ldquo;Tranh Đông Hồ gà lợn nét tươi trong</span>
-                <span className="mt-1 block">Màu dân tộc sáng bừng trên giấy điệp&rdquo;</span>
-              </blockquote>
-            </div>
+      {!hideFooter && (
+        <footer className="bg-foreground text-background pt-20 pb-10">
+          <div className="mx-auto max-w-[1400px] px-5 sm:px-10">
+            <div className="grid gap-12 lg:grid-cols-12 lg:items-end">
+              <div className="lg:col-span-8">
+                <p className="editorial-eyebrow text-hoe">Hoàng Cầm viết về Làng Hồ</p>
+                <blockquote className="mt-5 font-serif text-3xl italic font-medium leading-[1.24] tracking-tight text-background sm:text-5xl lg:text-[3.25rem]">
+                  <span className="block">&ldquo;Tranh Đông Hồ gà lợn nét tươi trong</span>
+                  <span className="mt-1 block">Màu dân tộc sáng bừng trên giấy điệp&rdquo;</span>
+                </blockquote>
+              </div>
 
-            <div className="flex flex-col gap-6 lg:col-span-4 lg:items-end">
-              <BrandLogo
-                tone="reversed"
-                size="md"
-                subtitle="Song Hồ · Thuận Thành · Bắc Ninh"
-              />
-              <div className="w-full lg:max-w-xs">
-                <p className="editorial-eyebrow text-background/65 lg:text-right">
-                  Mã lô QR đang công bố
-                </p>
-                <ul className="mt-3 grid grid-cols-2 gap-2 text-xs">
-                  {[
-                    { code: 'DH-2026-001', title: 'Đám cưới chuột' },
-                    { code: 'DH-2026-002', title: 'Lợn đàn' },
-                    { code: 'DH-2026-003', title: 'Gà Đại Cát' },
-                    { code: 'DH-2026-004', title: 'Lý ngư vọng nguyệt' },
-                  ].map((item) => (
-                    <li key={item.code}>
-                      <Link
-                        to={`/trace/${item.code}`}
-                        className="flex items-center gap-2 rounded-lg border border-white/12 bg-white/[0.03] px-3 py-2 text-background/90 hover:border-hoe hover:text-hoe-light transition-colors"
-                      >
-                        <QrCode className="size-3.5 shrink-0 text-hoe" aria-hidden="true" />
-                        <span className="min-w-0 truncate">
-                          <strong translate="no" className="block font-mono text-[11px]">
-                            {item.code}
-                          </strong>
-                          <span className="block truncate font-[family-name:var(--font-artwork)] text-[11.5px] font-semibold text-background/70">
-                            {item.title}
+              <div className="flex flex-col gap-6 lg:col-span-4 lg:items-end">
+                <BrandLogo
+                  tone="reversed"
+                  size="md"
+                  subtitle="Song Hồ · Thuận Thành · Bắc Ninh"
+                />
+                <div className="w-full lg:max-w-xs">
+                  <p className="editorial-eyebrow text-background/65 lg:text-right">
+                    Mã lô QR đang công bố
+                  </p>
+                  <ul className="mt-3 grid grid-cols-2 gap-2 text-xs">
+                    {[
+                      { code: 'DH-2026-001', title: 'Đám cưới chuột' },
+                      { code: 'DH-2026-002', title: 'Lợn đàn' },
+                      { code: 'DH-2026-003', title: 'Gà Đại Cát' },
+                      { code: 'DH-2026-004', title: 'Lý ngư vọng nguyệt' },
+                    ].map((item) => (
+                      <li key={item.code}>
+                        <Link
+                          to={`/trace/${item.code}`}
+                          className="flex items-center gap-2 rounded-lg border border-white/12 bg-white/[0.03] px-3 py-2 text-background/90 hover:border-hoe hover:text-hoe-light transition-colors"
+                        >
+                          <QrCode className="size-3.5 shrink-0 text-hoe" aria-hidden="true" />
+                          <span className="min-w-0 truncate">
+                            <strong translate="no" className="block font-mono text-[11px]">
+                              {item.code}
+                            </strong>
+                            <span className="block truncate font-[family-name:var(--font-artwork)] text-[11.5px] font-semibold text-background/70">
+                              {item.title}
+                            </span>
                           </span>
-                        </span>
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
               </div>
             </div>
-          </div>
 
-          <div className="mt-14 flex flex-col justify-between gap-4 border-t border-white/10 pt-8 sm:flex-row sm:items-center">
-            <nav
-              aria-label="Điều hướng chân trang"
-              className="flex flex-wrap gap-x-6 gap-y-2 text-sm text-background/70"
-            >
-              {SECONDARY_LINKS.map((item) => (
-                <Link key={item.to} to={item.to} className="hover:text-hoe-light transition-colors">
-                  {item.label}
-                </Link>
-              ))}
-            </nav>
-            <p className="text-xs text-background/55">
-              © 2026 vCraft Đông Hồ · Tinh hoa làng nghề, muôn phương lan toả
-            </p>
+            <div className="mt-14 flex flex-col justify-between gap-4 border-t border-white/10 pt-8 sm:flex-row sm:items-center">
+              <nav
+                aria-label="Điều hướng chân trang"
+                className="flex flex-wrap gap-x-6 gap-y-2 text-sm text-background/70"
+              >
+                {SECONDARY_LINKS.map((item) => (
+                  <Link key={item.to} to={item.to} className="hover:text-hoe-light transition-colors">
+                    {item.label}
+                  </Link>
+                ))}
+              </nav>
+              <p className="text-xs text-background/55">
+                © 2026 vCraft Đông Hồ · Tinh hoa làng nghề, muôn phương lan toả
+              </p>
+            </div>
           </div>
-        </div>
-      </footer>
+        </footer>
+      )}
 
       {isCartOpen && (
         <React.Suspense fallback={null}>
