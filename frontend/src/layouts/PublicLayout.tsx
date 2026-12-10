@@ -45,6 +45,8 @@ export function Logo() {
 export function PublicLayout() {
   const location = useLocation()
   const routeKey = `${location.pathname}${location.search}`
+  const isHomePage = location.pathname === '/'
+  const hideFooter = location.pathname === '/login' || location.pathname === '/register'
   const drawerRef = React.useRef<HTMLDialogElement>(null)
   const user = useAuthStore((s) => s.user)
   const logout = useLogout()
@@ -103,29 +105,48 @@ export function PublicLayout() {
             </nav>
           </div>
 
-          {/* Right zone: Flexible product search + hairline divider + Account & Cart pair */}
+          {/* Right zone: Flexible product search (home only) + hairline divider + Cart & Account pair */}
           <div className="flex flex-1 items-center justify-end gap-1.5 sm:gap-2.5 lg:gap-3.5">
-            <div className="hidden md:block md:w-64 lg:flex-1 lg:max-w-[340px] xl:max-w-[400px]">
-              <HeaderSearch variant="desktop" />
-            </div>
+            {isHomePage && (
+              <>
+                <div className="hidden md:block md:w-64 lg:flex-1 lg:max-w-[340px] xl:max-w-[400px]">
+                  <HeaderSearch variant="desktop" />
+                </div>
 
-            <button
-              type="button"
-              onClick={() => setOpenSearchAt((prev) => (prev === routeKey ? null : routeKey))}
-              aria-label={mobileSearchOpen ? 'Đóng tìm kiếm sản phẩm' : 'Mở tìm kiếm sản phẩm'}
-              aria-expanded={mobileSearchOpen}
-              className="flex size-10 items-center justify-center rounded-full border border-border bg-card text-foreground transition-colors hover:border-primary hover:text-primary md:hidden cursor-pointer"
-            >
-              {mobileSearchOpen ? (
-                <X className="size-4" aria-hidden="true" />
-              ) : (
-                <Search className="size-4" aria-hidden="true" />
-              )}
-            </button>
+                <button
+                  type="button"
+                  onClick={() => setOpenSearchAt((prev) => (prev === routeKey ? null : routeKey))}
+                  aria-label={mobileSearchOpen ? 'Đóng tìm kiếm sản phẩm' : 'Mở tìm kiếm sản phẩm'}
+                  aria-expanded={mobileSearchOpen}
+                  className="flex size-10 items-center justify-center rounded-full border border-border bg-card text-foreground transition-colors hover:border-primary hover:text-primary md:hidden cursor-pointer"
+                >
+                  {mobileSearchOpen ? (
+                    <X className="size-4" aria-hidden="true" />
+                  ) : (
+                    <Search className="size-4" aria-hidden="true" />
+                  )}
+                </button>
 
-            <span aria-hidden="true" className="hidden h-5 w-px bg-border/80 lg:block" />
+                <span aria-hidden="true" className="hidden h-5 w-px bg-border/80 lg:block" />
+              </>
+            )}
 
             <div className="flex items-center gap-1.5 sm:gap-2">
+              <button
+                type="button"
+                onClick={openCart}
+                aria-label={`Mở giỏ hàng (${totalItems} sản phẩm)`}
+                title="Giỏ hàng"
+                className="relative flex size-10 items-center justify-center rounded-full border border-border bg-card text-foreground transition-colors hover:border-primary hover:text-primary cursor-pointer"
+              >
+                <ShoppingBag className="size-4" aria-hidden="true" />
+                {totalItems > 0 && (
+                  <span className="absolute -top-1 -right-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 font-mono text-[10px] font-bold leading-none text-primary-foreground shadow-sm tabular-nums">
+                    {totalItems > 99 ? '99+' : totalItems}
+                  </span>
+                )}
+              </button>
+
               {user ? (
                 <Link
                   to={homePathFor(user.role)}
@@ -154,21 +175,6 @@ export function PublicLayout() {
 
               <button
                 type="button"
-                onClick={openCart}
-                aria-label={`Mở giỏ hàng (${totalItems} sản phẩm)`}
-                title="Giỏ hàng"
-                className="relative flex size-10 items-center justify-center rounded-full border border-border bg-card text-foreground transition-colors hover:border-primary hover:text-primary cursor-pointer"
-              >
-                <ShoppingBag className="size-4" aria-hidden="true" />
-                {totalItems > 0 && (
-                  <span className="absolute -top-1 -right-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 font-mono text-[10px] font-bold leading-none text-primary-foreground shadow-sm tabular-nums">
-                    {totalItems > 99 ? '99+' : totalItems}
-                  </span>
-                )}
-              </button>
-
-              <button
-                type="button"
                 onClick={() => setOpenDrawerAt(routeKey)}
                 aria-label="Mở trình đơn điều hướng"
                 aria-haspopup="dialog"
@@ -181,8 +187,8 @@ export function PublicLayout() {
           </div>
         </div>
 
-        {/* Expandable mobile product search bar */}
-        {mobileSearchOpen && (
+        {/* Expandable mobile product search bar (home only) */}
+        {isHomePage && mobileSearchOpen && (
           <div className="border-t border-border/70 bg-background px-4 py-3 md:hidden">
             <HeaderSearch variant="mobile" onSelect={() => setOpenSearchAt(null)} />
           </div>
@@ -235,6 +241,18 @@ export function PublicLayout() {
 
           <div className="space-y-2.5 border-t border-border p-5">
             <div className="grid grid-cols-2 gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setOpenDrawerAt(null)
+                  openCart()
+                }}
+              >
+                <ShoppingBag className="size-3.5" aria-hidden="true" />
+                Giỏ ({totalItems})
+              </Button>
               {user ? (
                 <Button
                   type="button"
@@ -256,18 +274,6 @@ export function PublicLayout() {
                   </Link>
                 </Button>
               )}
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  setOpenDrawerAt(null)
-                  openCart()
-                }}
-              >
-                <ShoppingBag className="size-3.5" aria-hidden="true" />
-                Giỏ ({totalItems})
-              </Button>
             </div>
             <Button asChild className="antique-btn antique-btn-primary h-10 w-full rounded-[3px]">
               <Link to="/buyer/rfqs/new" onClick={() => setOpenDrawerAt(null)}>
@@ -283,73 +289,75 @@ export function PublicLayout() {
       </main>
 
       {/* Poetic Dark Woodblock Ink Footer */}
-      <footer className="bg-foreground text-background pt-20 pb-10">
-        <div className="mx-auto max-w-[1400px] px-5 sm:px-10">
-          <div className="grid gap-12 lg:grid-cols-12 lg:items-end">
-            <div className="lg:col-span-8">
-              <p className="editorial-eyebrow text-hoe">Hoàng Cầm viết về Làng Hồ</p>
-              <blockquote className="mt-5 font-serif text-3xl italic font-medium leading-[1.24] tracking-tight text-background sm:text-5xl lg:text-[3.25rem]">
-                <span className="block">&ldquo;Tranh Đông Hồ gà lợn nét tươi trong</span>
-                <span className="mt-1 block">Màu dân tộc sáng bừng trên giấy điệp&rdquo;</span>
-              </blockquote>
-            </div>
+      {!hideFooter && (
+        <footer className="bg-foreground text-background pt-20 pb-10">
+          <div className="mx-auto max-w-[1400px] px-5 sm:px-10">
+            <div className="grid gap-12 lg:grid-cols-12 lg:items-end">
+              <div className="lg:col-span-8">
+                <p className="editorial-eyebrow text-hoe">Hoàng Cầm viết về Làng Hồ</p>
+                <blockquote className="mt-5 font-serif text-3xl italic font-medium leading-[1.24] tracking-tight text-background sm:text-5xl lg:text-[3.25rem]">
+                  <span className="block">&ldquo;Tranh Đông Hồ gà lợn nét tươi trong</span>
+                  <span className="mt-1 block">Màu dân tộc sáng bừng trên giấy điệp&rdquo;</span>
+                </blockquote>
+              </div>
 
-            <div className="flex flex-col gap-6 lg:col-span-4 lg:items-end">
-              <BrandLogo
-                tone="reversed"
-                size="md"
-                subtitle="Song Hồ · Thuận Thành · Bắc Ninh"
-              />
-              <div className="w-full lg:max-w-xs">
-                <p className="editorial-eyebrow text-background/65 lg:text-right">
-                  Mã lô QR đang công bố
-                </p>
-                <ul className="mt-3 grid grid-cols-2 gap-2 text-xs">
-                  {[
-                    { code: 'DH-2026-001', title: 'Đám cưới chuột' },
-                    { code: 'DH-2026-002', title: 'Lợn đàn' },
-                    { code: 'DH-2026-003', title: 'Gà Đại Cát' },
-                    { code: 'DH-2026-004', title: 'Lý ngư vọng nguyệt' },
-                  ].map((item) => (
-                    <li key={item.code}>
-                      <Link
-                        to={`/trace/${item.code}`}
-                        className="flex items-center gap-2 rounded-lg border border-white/12 bg-white/[0.03] px-3 py-2 text-background/90 hover:border-hoe hover:text-hoe-light transition-colors"
-                      >
-                        <QrCode className="size-3.5 shrink-0 text-hoe" aria-hidden="true" />
-                        <span className="min-w-0 truncate">
-                          <strong translate="no" className="block font-mono text-[11px]">
-                            {item.code}
-                          </strong>
-                          <span className="block truncate font-[family-name:var(--font-artwork)] text-[11.5px] font-semibold text-background/70">
-                            {item.title}
+              <div className="flex flex-col gap-6 lg:col-span-4 lg:items-end">
+                <BrandLogo
+                  tone="reversed"
+                  size="md"
+                  subtitle="Song Hồ · Thuận Thành · Bắc Ninh"
+                />
+                <div className="w-full lg:max-w-xs">
+                  <p className="editorial-eyebrow text-background/65 lg:text-right">
+                    Mã lô QR đang công bố
+                  </p>
+                  <ul className="mt-3 grid grid-cols-2 gap-2 text-xs">
+                    {[
+                      { code: 'DH-2026-001', title: 'Đám cưới chuột' },
+                      { code: 'DH-2026-002', title: 'Lợn đàn' },
+                      { code: 'DH-2026-003', title: 'Gà Đại Cát' },
+                      { code: 'DH-2026-004', title: 'Lý ngư vọng nguyệt' },
+                    ].map((item) => (
+                      <li key={item.code}>
+                        <Link
+                          to={`/trace/${item.code}`}
+                          className="flex items-center gap-2 rounded-lg border border-white/12 bg-white/[0.03] px-3 py-2 text-background/90 hover:border-hoe hover:text-hoe-light transition-colors"
+                        >
+                          <QrCode className="size-3.5 shrink-0 text-hoe" aria-hidden="true" />
+                          <span className="min-w-0 truncate">
+                            <strong translate="no" className="block font-mono text-[11px]">
+                              {item.code}
+                            </strong>
+                            <span className="block truncate font-[family-name:var(--font-artwork)] text-[11.5px] font-semibold text-background/70">
+                              {item.title}
+                            </span>
                           </span>
-                        </span>
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
               </div>
             </div>
-          </div>
 
-          <div className="mt-14 flex flex-col justify-between gap-4 border-t border-white/10 pt-8 sm:flex-row sm:items-center">
-            <nav
-              aria-label="Điều hướng chân trang"
-              className="flex flex-wrap gap-x-6 gap-y-2 text-sm text-background/70"
-            >
-              {SECONDARY_LINKS.map((item) => (
-                <Link key={item.to} to={item.to} className="hover:text-hoe-light transition-colors">
-                  {item.label}
-                </Link>
-              ))}
-            </nav>
-            <p className="text-xs text-background/55">
-              © 2026 vCraft Đông Hồ · Tinh hoa làng nghề, muôn phương lan toả
-            </p>
+            <div className="mt-14 flex flex-col justify-between gap-4 border-t border-white/10 pt-8 sm:flex-row sm:items-center">
+              <nav
+                aria-label="Điều hướng chân trang"
+                className="flex flex-wrap gap-x-6 gap-y-2 text-sm text-background/70"
+              >
+                {SECONDARY_LINKS.map((item) => (
+                  <Link key={item.to} to={item.to} className="hover:text-hoe-light transition-colors">
+                    {item.label}
+                  </Link>
+                ))}
+              </nav>
+              <p className="text-xs text-background/55">
+                © 2026 vCraft Đông Hồ · Tinh hoa làng nghề, muôn phương lan toả
+              </p>
+            </div>
           </div>
-        </div>
-      </footer>
+        </footer>
+      )}
 
       {isCartOpen && (
         <React.Suspense fallback={null}>
