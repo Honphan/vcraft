@@ -512,6 +512,18 @@ body::before {
   outline: none;
 }
 
+.marquee-mask {
+  -webkit-mask-image: linear-gradient(to right, transparent, black 1.75rem, black calc(100% - 1.75rem), transparent);
+  mask-image: linear-gradient(to right, transparent, black 1.75rem, black calc(100% - 1.75rem), transparent);
+}
+
+@media (min-width: 640px) {
+  .marquee-mask {
+    -webkit-mask-image: linear-gradient(to right, transparent, black 3.5rem, black calc(100% - 3.5rem), transparent);
+    mask-image: linear-gradient(to right, transparent, black 3.5rem, black calc(100% - 3.5rem), transparent);
+  }
+}
+
 .diep-sheen {
   background: linear-gradient(135deg, #FBF8F1 0%, #F1E9DA 46%, #FCF9F2 75%, #EAE0CE 100%);
 }
