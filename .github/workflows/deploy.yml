@@ -1,0 +1,74 @@
+name: Deploy
+
+# Tự deploy lên EC2 sau khi CI chạy xanh trên main.
+# Chạy tay: Actions → Deploy → Run workflow.
+# Cần: secrets EC2_HOST, EC2_USER, EC2_SSH_KEY, EC2_KNOWN_HOSTS; variable APP_URL
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+# Mỗi lúc chỉ một lần deploy; lần sau xếp hàng chờ, không huỷ lần đang chạy
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Deploy lên EC2
+    # Chỉ deploy khi CI xanh cho một lần push lên main (không deploy theo PR)
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment:
+      name: production
+      url: ${{ vars.APP_URL }}
+    env:
+      # Deploy đúng commit mà CI vừa kiểm tra
+      DEPLOY_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+    steps:
+      - name: Cấu hình SSH
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.EC2_SSH_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.EC2_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
+
+      - name: Cập nhật code và build lại container
+        env:
+          EC2_HOST: ${{ secrets.EC2_HOST }}
+          EC2_USER: ${{ secrets.EC2_USER }}
+        run: |
+          ssh -o ConnectTimeout=20 -o ServerAliveInterval=30 \
+            "$EC2_USER@$EC2_HOST" "bash -s" -- "$DEPLOY_SHA" <<'EOF'
+          set -euo pipefail
+          cd ~/vcraft
+          git fetch --prune origin
+          # .env không bị git quản lý nên reset không đụng tới
+          git reset --hard "$1"
+          docker compose -f docker-compose.app.yml up -d --build --remove-orphans
+          docker image prune -f
+          EOF
+
+      - name: Kiểm tra app đã lên
+        env:
+          APP_URL: ${{ vars.APP_URL }}
+        run: |
+          for _ in $(seq 1 12); do
+            if curl -fsS "$APP_URL/api/health"; then exit 0; fi
+            sleep 10
+          done
+          echo "App không trả lời $APP_URL/api/health sau 2 phút" >&2
+          exit 1
