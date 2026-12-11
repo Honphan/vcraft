@@ -114,6 +114,16 @@ Dùng Node.js 24, Prisma 7 và dependencies theo lockfile trong `backend/`. Gene
 
 [prisma.config.ts](../backend/prisma.config.ts) nạp dotenv, lấy `DATABASE_URL`, trỏ schema/migrations và seed `tsx prisma/seed.ts`. Dùng [backend/.env.example](../backend/.env.example) cho local; không commit `.env` hoặc credential thật. CLI cần biến DATABASE_URL để nạp config kể cả validate/generate không truy cập DB.
 
+### Tích hợp trong NestJS
+
+[PrismaModule](../backend/src/prisma/prisma.module.ts) là module global, export một PrismaService dùng chung và được import sau ConfigModule trong [AppModule](../backend/src/app.module.ts). ConfigModule nạp `DATABASE_URL` thành `databaseUrl`; PrismaService lấy giá trị đó để tạo adapter `PrismaPg`, gọi `$connect()` trong `onModuleInit()` và `$disconnect()` trong `onModuleDestroy()`. [main.ts](../backend/src/main.ts) đã bật shutdown hooks để đóng kết nối khi ứng dụng dừng. Các service nghiệp vụ inject PrismaService qua constructor.
+
+Cấu hình dùng generator ESM và driver adapter theo [Prisma ORM 7](https://www.prisma.io/docs/guides/upgrade-prisma-orm/v7#driver-adapters); giữ phiên bản đã cài trong lockfile, không cần khởi tạo lại schema hoặc đổi generator để tích hợp NestJS.
+
+Môi trường dev chạy NestJS trên máy dùng `backend/.env`, kết nối PostgreSQL ở `localhost:5432`, database `vcraft`, khớp docker-compose.yml. Khi tạo môi trường mới, sao chép `.env.example` nếu chưa có `.env` rồi đặt JWT secrets riêng dài ít nhất 32 ký tự; không ghi đè cấu hình đang dùng. File `.env` được Git bỏ qua. Chạy NestJS từ `backend/` bằng `npm run start:dev`; `GET http://localhost:3000/api/health` thực hiện `SELECT 1` qua Prisma trước khi báo database up. Khi chạy toàn bộ bằng Docker Compose, API dùng host nội bộ `postgres:5432` do Compose cấp, không dùng localhost của container.
+
+### Các migration đã có
+
 | Migration, theo thứ tự | Thay đổi |
 |---|---|
 | [20261201145203_init](../backend/prisma/migrations/20261201145203_init/migration.sql) | 14 bảng nền. |
@@ -177,4 +187,27 @@ npx prisma migrate status
 
 [numeric-constraints.spec.ts](../backend/test/numeric-constraints.spec.ts) replay migration trên **PGlite 0.3.14 trong bộ nhớ**, seed dữ liệu hợp lệ trước CHECK rồi kiểm số âm/0/NaN, giá trị biên, giá nullable, INSERT, giữ tiền/lượng lịch sử và rollback khi dữ liệu cũ sai. Chạy lại bằng `npm test -- test/numeric-constraints.spec.ts` từ `backend/`; suite không kết nối DATABASE_URL.
 
-Hồ sơ trước khi gộp ghi lần chạy ngày **09/12/2026: 39/39 đạt**. Đây là bằng chứng lịch sử, chưa chạy lại trong lần biên tập tài liệu này; không chứng minh Prisma deploy/adapter-pg trên PostgreSQL 16 dự án, API Orders/RFQ, quyền truy cập hay khóa nhiều session. Những kiểm tra runtime còn thiếu được tập trung tại security/workflows, không suy kết quả từ việc schema hoặc SQL hợp lệ.
+Hồ sơ trước khi gộp ghi lần chạy ngày **09/12/2026: 39/39 đạt** trên PGlite. Lần thiết lập Prisma/NestJS ngày **11/12/2026**, source `766ef3c`, đã tạo môi trường local, xác nhận database trống rồi áp đủ bốn migration bằng `npm run prisma:deploy` lên container `vcraft-postgres` tại localhost:5432. Đọc catalog PostgreSQL **16.16** xác nhận **16 bảng nghiệp vụ, 21 FK, 12 CHECK**, ngoài bảng quản lý `_prisma_migrations`; `prisma migrate status` báo schema up to date.
+
+Prisma **7.10.1** validate/generate và NestJS build đều đạt; `npm test` đạt **62/62** (gồm suite SQL trên PGlite). `npm run test:e2e` đạt **3/3** với PostgreSQL local: health thực hiện SELECT 1 qua Prisma, route bảo vệ thiếu token trả 401 và dữ liệu đăng ký sai trả 400. E2e khởi tạo rồi đóng ứng dụng trong test, không để API chạy nền; seed được chạy và kiểm riêng ở bước dưới.
+
+### Seed dữ liệu local — 11/12/2026
+
+Chạy `npm run prisma:seed` **hai lần tuần tự** trên database `vcraft` trong container `vcraft-postgres`, source `766ef3c`. Trước lượt đầu, các bảng dữ liệu mẫu đều trống và bốn migration đã áp dụng. Cả hai lượt kết thúc thành công (exit code 0).
+
+| Bảng | Sau lượt 1 | Sau lượt 2 |
+|---|---:|---:|
+| users | 4 | 4 |
+| workshops | 2 | 2 |
+| artworks | 2 | 2 |
+| production_batches | 2 | 2 |
+| production_steps | 10 | 10 |
+| news_posts | 1 | 1 |
+
+Tổng **21 bản ghi**; mười bảng nghiệp vụ còn lại giữ 0. Snapshot của cả 16 bảng gồm số lượng, danh sách ID có sắp xếp và MD5 nội dung đầy đủ từng bảng (JSON theo thứ tự ID) giống nhau giữa hai lượt: không tạo trùng hoặc thay đổi dữ liệu đã seed, kể cả timestamps và password hash. Không xuất nội dung hash mật khẩu/token ra báo cáo.
+
+**8 nhóm kiểm dữ liệu đạt:** user đúng role/ACTIVE; owner và approver xưởng đúng, xưởng APPROVED; artwork đúng xưởng/PUBLISHED/giá 150000/tắt bán/tồn 0; batch đúng artwork/COMPLETED/lượng 100/ngày; mỗi batch đủ năm step; kind/thứ tự/ngày công đoạn đúng; tin đã công bố do ADMIN đăng; không trùng email/slug/owner xưởng/batchCode hoặc cặp batch–sortOrder.
+
+Kết quả chứng minh chạy lại seed **tuần tự trên database local này**. Seed dùng upsert với update rỗng và chỉ tạo steps khi batch chưa tồn tại; không tự sửa dữ liệu cũ bị chỉnh hoặc bổ sung step thiếu, chưa kiểm chạy nhiều tiến trình seed đồng thời. Không cần dữ liệu ở đủ 16 bảng để xác nhận seed mẫu hiện có; RFQ/bid/allocation/Orders và ảnh cần fixture riêng khi nghiệm thu nghiệp vụ.
+
+Các kết quả local này chưa chứng minh triển khai production, nghiệp vụ Orders/RFQ, toàn bộ RBAC/IDOR, private media hoặc tranh khóa nhiều session. Những nhóm nghiệm thu còn thiếu được tập trung tại security/workflows; không đổi trạng thái cả nhóm chỉ từ smoke test hoặc migration thành công.
