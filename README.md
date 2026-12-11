@@ -2,9 +2,9 @@
 
 Bài tập lớn INT3306, Phát triển ứng dụng web. Đây là triển lãm số cho **làng tranh dân gian Đông Hồ**: hồ sơ xưởng, trưng bày tác phẩm, nhật ký sản xuất và truy xuất bằng QR, bản đồ làng, yêu cầu báo giá và điều phối đơn sỉ.
 
-Đề bài nằm trong `docs/`. Thiết kế dữ liệu hiện tại có **16 bảng**: [schema Prisma](backend/prisma/schema.prisma), [ERD nguồn](docs/database/ERD-v1.drawio) và [thiết kế database](docs/database/DB_DESIGN.md). Hai bảng `orders`, `order_items` chuẩn bị cho mua trực tiếp; API Orders chưa được triển khai.
+Đề bài nằm trong `docs/`. Thiết kế dữ liệu hiện tại có **16 bảng**: [schema Prisma](backend/prisma/schema.prisma), [ERD nguồn](docs/erd.drawio) và [thiết kế database](docs/database.md). Hai bảng `orders`, `order_items` chuẩn bị cho mua trực tiếp; API Orders chưa được triển khai.
 
-Hồ sơ D1–D7 nằm tại [docs/README.md](docs/README.md), gồm nghiệp vụ, RBAC/IDOR, ERD, API contract, chính sách upload/locking D6 và [biên bản ERD/API D7](docs/database/FREEZE_D7.md). [Mô tả PR](docs/PR_DESCRIPTION.md) đã được chuẩn bị; xác nhận review nhóm và triển khai runtime được theo dõi riêng.
+Bảng yêu cầu đề bài → tính năng → API/màn hình và trạng thái thực hiện nằm tại [docs/README.md](docs/README.md). Bộ tài liệu gọn gồm [database](docs/database.md), [workflow và quyết định thiết kế](docs/workflows.md), [bảo mật](docs/security.md) cùng [ERD PDF](docs/erd.pdf); phần đã có trong source và phần còn phải triển khai được ghi riêng.
 
 | Phần | Công nghệ |
 |---|---|
@@ -115,12 +115,7 @@ vcraft/
 
 ## Việc còn lại (đánh dấu `TODO` trong code)
 
-Khung đã chạy được end-to-end. Phần đã làm: đăng nhập/đăng ký, xem triển lãm, xưởng, bản đồ, trang QR, duyệt xưởng, khoá tài khoản, upload ảnh xưởng. Các luồng nghiệp vụ chính còn để trống:
-
-- `RfqsService.send` (gửi lời mời tới xưởng): DRAFT → SENT
-- `BidsService.submit` (xưởng chào giá): SENT → BIDDING
-- `AllocationsService.accept` (chọn bid, chia số lượng): BIDDING → ACCEPTED
-- Form tạo lô / thêm công đoạn / upload ảnh minh chứng, sửa tác phẩm, soạn tin, cấp tài khoản, chọn toạ độ trên bản đồ
+Theo dõi từng yêu cầu, API, màn hình và phần còn thiếu tại [bảng trạng thái tính năng](docs/README.md). Ba handler RFQ send/submit/accept vẫn trả 501; Orders mới có thiết kế dữ liệu. Các form còn thiếu, khác biệt với đề bài và gap bảo mật được ghi tại bộ tài liệu này; có source/schema không đồng nghĩa đã nghiệm thu end-to-end.
 
 ## Lệnh hay dùng
 

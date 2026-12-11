@@ -29,13 +29,13 @@
         <mxCell id="c8" value="" style="rounded=0;arcSize=0;whiteSpace=wrap;html=1;fillColor=#C6C2BD;strokeColor=#C6C2BD;strokeWidth=1.15;shadow=0;" vertex="1" parent="1">
           <mxGeometry x="70" y="1232" width="2598" height="1" as="geometry" />
         </mxCell>
-        <mxCell id="c9" value="PK / FK / UQ; ? = NULL. Mặc định, enum, onDelete: ERD_NOTES.md" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontFamily=Times New Roman;fontSize=17;fontColor=#626262;fontStyle=0;spacing=0;overflow=visible;" vertex="1" parent="1">
+        <mxCell id="c9" value="PK / FK / UQ; ? = NULL. Mặc định, enum, onDelete: database.md" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontFamily=Times New Roman;fontSize=17;fontColor=#626262;fontStyle=0;spacing=0;overflow=visible;" vertex="1" parent="1">
           <mxGeometry x="72" y="1248" width="940" height="30" as="geometry" />
         </mxCell>
         <mxCell id="c10" value="1: một       0..1: không hoặc một       0..N: không hoặc nhiều" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=right;verticalAlign=middle;fontFamily=Times New Roman;fontSize=29;fontColor=#242424;fontStyle=0;spacing=0;overflow=visible;" vertex="1" parent="1">
           <mxGeometry x="1050" y="1248" width="1070" height="30" as="geometry" />
         </mxCell>
-        <mxCell id="c11" value="ERD v1 · Nguồn chuẩn: backend/prisma/schema.prisma · Đối chiếu ERD_NOTES.md" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontFamily=Times New Roman;fontSize=25;fontColor=#626262;fontStyle=0;spacing=0;overflow=visible;" vertex="1" parent="1">
+        <mxCell id="c11" value="ERD v1 · Nguồn chuẩn: backend/prisma/schema.prisma · Đối chiếu database.md" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontFamily=Times New Roman;fontSize=25;fontColor=#626262;fontStyle=0;spacing=0;overflow=visible;" vertex="1" parent="1">
           <mxGeometry x="72" y="1290" width="2588" height="24" as="geometry" />
         </mxCell>
         <mxCell id="c12" value="01 / 07" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=right;verticalAlign=middle;fontFamily=Times New Roman;fontSize=30;fontColor=#7A594A;fontStyle=1;spacing=0;overflow=visible;" vertex="1" parent="1">
@@ -353,7 +353,7 @@
         <mxCell id="c116" value="  1 : 0..1  →  order_allocations" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontFamily=Times New Roman;fontSize=25;fontColor=#626262;fontStyle=0;spacing=0;overflow=visible;" vertex="1" parent="1">
           <mxGeometry x="1712" y="1063" width="390" height="24" as="geometry" />
         </mxCell>
-        <mxCell id="c117" value="Trang 02–06: 14 bảng hiện có; trang 07: orders/order_items bổ sung. Chi tiết enum, mặc định, NULL và onDelete: ERD_NOTES.md." style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontFamily=Times New Roman;fontSize=32;fontColor=#242424;fontStyle=1;spacing=0;overflow=visible;" vertex="1" parent="1">
+        <mxCell id="c117" value="Trang 02–06: 14 bảng hiện có; trang 07: orders/order_items bổ sung. Chi tiết enum, mặc định, NULL và onDelete: database.md." style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontFamily=Times New Roman;fontSize=32;fontColor=#242424;fontStyle=1;spacing=0;overflow=visible;" vertex="1" parent="1">
           <mxGeometry x="83" y="1195" width="2580" height="27" as="geometry" />
         </mxCell>
         <mxCell id="overview_direct_89" value="" style="rounded=0;arcSize=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#C6C2BD;strokeWidth=1.15;shadow=0;" vertex="1" parent="1">
@@ -448,13 +448,13 @@
         <mxCell id="c125" value="" style="rounded=0;arcSize=0;whiteSpace=wrap;html=1;fillColor=#C6C2BD;strokeColor=#C6C2BD;strokeWidth=1.15;shadow=0;" vertex="1" parent="1">
           <mxGeometry x="70" y="1442" width="2060" height="1" as="geometry" />
         </mxCell>
-        <mxCell id="c126" value="PK / FK / UQ; ? = NULL. Mặc định, enum, onDelete: ERD_NOTES.md" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontFamily=Times New Roman;fontSize=17;fontColor=#626262;fontStyle=0;spacing=0;overflow=visible;" vertex="1" parent="1">
+        <mxCell id="c126" value="PK / FK / UQ; ? = NULL. Mặc định, enum, onDelete: database.md" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontFamily=Times New Roman;fontSize=17;fontColor=#626262;fontStyle=0;spacing=0;overflow=visible;" vertex="1" parent="1">
           <mxGeometry x="72" y="1458" width="940" height="30" as="geometry" />
         </mxCell>
         <mxCell id="c127" value="1: một       0..1: không hoặc một       0..N: không hoặc nhiều" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=right;verticalAlign=middle;fontFamily=Times New Roman;fontSize=29;fontColor=#242424;fontStyle=0;spacing=0;overflow=visible;" vertex="1" parent="1">
           <mxGeometry x="1050" y="1458" width="1070" height="30" as="geometry" />
         </mxCell>
-        <mxCell id="c128" value="ERD v1 · Nguồn chuẩn: backend/prisma/schema.prisma · Đối chiếu ERD_NOTES.md" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontFamily=Times New Roman;fontSize=25;fontColor=#626262;fontStyle=0;spacing=0;overflow=visible;" vertex="1" parent="1">
+        <mxCell id="c128" value="ERD v1 · Nguồn chuẩn: backend/prisma/schema.prisma · Đối chiếu database.md" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontFamily=Times New Roman;fontSize=25;fontColor=#626262;fontStyle=0;spacing=0;overflow=visible;" vertex="1" parent="1">
           <mxGeometry x="72" y="1500" width="2050" height="24" as="geometry" />
         </mxCell>
         <mxCell id="c129" value="02 / 07" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=right;verticalAlign=middle;fontFamily=Times New Roman;fontSize=30;fontColor=#7A594A;fontStyle=1;spacing=0;overflow=visible;" vertex="1" parent="1">
@@ -995,13 +995,13 @@
         <mxCell id="c283" value="" style="rounded=0;arcSize=0;whiteSpace=wrap;html=1;fillColor=#C6C2BD;strokeColor=#C6C2BD;strokeWidth=1.15;shadow=0;" vertex="1" parent="1">
           <mxGeometry x="70" y="1502.0" width="2060" height="1" as="geometry" />
         </mxCell>
-        <mxCell id="c284" value="PK / FK / UQ; ? = NULL. Mặc định, enum, onDelete: ERD_NOTES.md" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontFamily=Times New Roman;fontSize=17;fontColor=#626262;fontStyle=0;spacing=0;overflow=visible;" vertex="1" parent="1">
+        <mxCell id="c284" value="PK / FK / UQ; ? = NULL. Mặc định, enum, onDelete: database.md" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontFamily=Times New Roman;fontSize=17;fontColor=#626262;fontStyle=0;spacing=0;overflow=visible;" vertex="1" parent="1">
           <mxGeometry x="72" y="1518.0" width="940" height="30" as="geometry" />
         </mxCell>
         <mxCell id="c285" value="1: một       0..1: không hoặc một       0..N: không hoặc nhiều" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=right;verticalAlign=middle;fontFamily=Times New Roman;fontSize=29;fontColor=#242424;fontStyle=0;spacing=0;overflow=visible;" vertex="1" parent="1">
           <mxGeometry x="1050" y="1518.0" width="1070" height="30" as="geometry" />
         </mxCell>
-        <mxCell id="c286" value="ERD v1 · Nguồn chuẩn: backend/prisma/schema.prisma · Đối chiếu ERD_NOTES.md" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontFamily=Times New Roman;fontSize=25;fontColor=#626262;fontStyle=0;spacing=0;overflow=visible;" vertex="1" parent="1">
+        <mxCell id="c286" value="ERD v1 · Nguồn chuẩn: backend/prisma/schema.prisma · Đối chiếu database.md" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontFamily=Times New Roman;fontSize=25;fontColor=#626262;fontStyle=0;spacing=0;overflow=visible;" vertex="1" parent="1">
           <mxGeometry x="72" y="1560.0" width="2050" height="24" as="geometry" />
         </mxCell>
         <mxCell id="c287" value="03 / 07" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=right;verticalAlign=middle;fontFamily=Times New Roman;fontSize=30;fontColor=#7A594A;fontStyle=1;spacing=0;overflow=visible;" vertex="1" parent="1">
@@ -1549,13 +1549,13 @@
         <mxCell id="c444" value="" style="rounded=0;arcSize=0;whiteSpace=wrap;html=1;fillColor=#C6C2BD;strokeColor=#C6C2BD;strokeWidth=1.15;shadow=0;" vertex="1" parent="1">
           <mxGeometry x="70" y="1062.0" width="2560" height="1" as="geometry" />
         </mxCell>
-        <mxCell id="c445" value="PK / FK / UQ; ? = NULL. Mặc định, enum, onDelete: ERD_NOTES.md" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontFamily=Times New Roman;fontSize=17;fontColor=#626262;fontStyle=0;spacing=0;overflow=visible;" vertex="1" parent="1">
+        <mxCell id="c445" value="PK / FK / UQ; ? = NULL. Mặc định, enum, onDelete: database.md" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontFamily=Times New Roman;fontSize=17;fontColor=#626262;fontStyle=0;spacing=0;overflow=visible;" vertex="1" parent="1">
           <mxGeometry x="72" y="1078.0" width="940" height="30" as="geometry" />
         </mxCell>
         <mxCell id="c446" value="1: một       0..1: không hoặc một       0..N: không hoặc nhiều" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=right;verticalAlign=middle;fontFamily=Times New Roman;fontSize=29;fontColor=#242424;fontStyle=0;spacing=0;overflow=visible;" vertex="1" parent="1">
           <mxGeometry x="1050" y="1078.0" width="1540" height="30" as="geometry" />
         </mxCell>
-        <mxCell id="c447" value="ERD v1 · Nguồn chuẩn: backend/prisma/schema.prisma · Đối chiếu ERD_NOTES.md" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontFamily=Times New Roman;fontSize=25;fontColor=#626262;fontStyle=0;spacing=0;overflow=visible;" vertex="1" parent="1">
+        <mxCell id="c447" value="ERD v1 · Nguồn chuẩn: backend/prisma/schema.prisma · Đối chiếu database.md" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontFamily=Times New Roman;fontSize=25;fontColor=#626262;fontStyle=0;spacing=0;overflow=visible;" vertex="1" parent="1">
           <mxGeometry x="72" y="1120.0" width="2530" height="24" as="geometry" />
         </mxCell>
         <mxCell id="c448" value="04 / 07" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=right;verticalAlign=middle;fontFamily=Times New Roman;fontSize=30;fontColor=#7A594A;fontStyle=1;spacing=0;overflow=visible;" vertex="1" parent="1">
@@ -2061,13 +2061,13 @@
         <mxCell id="c594" value="" style="rounded=0;arcSize=0;whiteSpace=wrap;html=1;fillColor=#C6C2BD;strokeColor=#C6C2BD;strokeWidth=1.15;shadow=0;" vertex="1" parent="1">
           <mxGeometry x="70" y="1412" width="2140" height="1" as="geometry" />
         </mxCell>
-        <mxCell id="c595" value="PK / FK / UQ; ? = NULL. Mặc định, enum, onDelete: ERD_NOTES.md" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontFamily=Times New Roman;fontSize=17;fontColor=#626262;fontStyle=0;spacing=0;overflow=visible;" vertex="1" parent="1">
+        <mxCell id="c595" value="PK / FK / UQ; ? = NULL. Mặc định, enum, onDelete: database.md" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontFamily=Times New Roman;fontSize=17;fontColor=#626262;fontStyle=0;spacing=0;overflow=visible;" vertex="1" parent="1">
           <mxGeometry x="72" y="1428" width="940" height="30" as="geometry" />
         </mxCell>
         <mxCell id="c596" value="1: một       0..1: không hoặc một       0..N: không hoặc nhiều" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=right;verticalAlign=middle;fontFamily=Times New Roman;fontSize=29;fontColor=#242424;fontStyle=0;spacing=0;overflow=visible;" vertex="1" parent="1">
           <mxGeometry x="1050" y="1428" width="1150" height="30" as="geometry" />
         </mxCell>
-        <mxCell id="c597" value="ERD v1 · Nguồn chuẩn: backend/prisma/schema.prisma · Đối chiếu ERD_NOTES.md" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontFamily=Times New Roman;fontSize=25;fontColor=#626262;fontStyle=0;spacing=0;overflow=visible;" vertex="1" parent="1">
+        <mxCell id="c597" value="ERD v1 · Nguồn chuẩn: backend/prisma/schema.prisma · Đối chiếu database.md" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontFamily=Times New Roman;fontSize=25;fontColor=#626262;fontStyle=0;spacing=0;overflow=visible;" vertex="1" parent="1">
           <mxGeometry x="72" y="1470" width="2130" height="24" as="geometry" />
         </mxCell>
         <mxCell id="c598" value="05 / 07" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=right;verticalAlign=middle;fontFamily=Times New Roman;fontSize=30;fontColor=#7A594A;fontStyle=1;spacing=0;overflow=visible;" vertex="1" parent="1">
@@ -2563,13 +2563,13 @@
         <mxCell id="c735" value="" style="rounded=0;arcSize=0;whiteSpace=wrap;html=1;fillColor=#C6C2BD;strokeColor=#C6C2BD;strokeWidth=1.15;shadow=0;" vertex="1" parent="1">
           <mxGeometry x="70" y="1292" width="2120" height="1" as="geometry" />
         </mxCell>
-        <mxCell id="c736" value="PK / FK / UQ; ? = NULL. Mặc định, enum, onDelete: ERD_NOTES.md" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontFamily=Times New Roman;fontSize=17;fontColor=#626262;fontStyle=0;spacing=0;overflow=visible;" vertex="1" parent="1">
+        <mxCell id="c736" value="PK / FK / UQ; ? = NULL. Mặc định, enum, onDelete: database.md" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontFamily=Times New Roman;fontSize=17;fontColor=#626262;fontStyle=0;spacing=0;overflow=visible;" vertex="1" parent="1">
           <mxGeometry x="72" y="1308" width="940" height="30" as="geometry" />
         </mxCell>
         <mxCell id="c737" value="1: một       0..1: không hoặc một       0..N: không hoặc nhiều" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=right;verticalAlign=middle;fontFamily=Times New Roman;fontSize=29;fontColor=#242424;fontStyle=0;spacing=0;overflow=visible;" vertex="1" parent="1">
           <mxGeometry x="1050" y="1308" width="1130" height="30" as="geometry" />
         </mxCell>
-        <mxCell id="c738" value="ERD v1 · Nguồn chuẩn: backend/prisma/schema.prisma · Đối chiếu ERD_NOTES.md" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontFamily=Times New Roman;fontSize=25;fontColor=#626262;fontStyle=0;spacing=0;overflow=visible;" vertex="1" parent="1">
+        <mxCell id="c738" value="ERD v1 · Nguồn chuẩn: backend/prisma/schema.prisma · Đối chiếu database.md" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontFamily=Times New Roman;fontSize=25;fontColor=#626262;fontStyle=0;spacing=0;overflow=visible;" vertex="1" parent="1">
           <mxGeometry x="72" y="1350" width="2110" height="24" as="geometry" />
         </mxCell>
         <mxCell id="c739" value="06 / 07" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=right;verticalAlign=middle;fontFamily=Times New Roman;fontSize=30;fontColor=#7A594A;fontStyle=1;spacing=0;overflow=visible;" vertex="1" parent="1">
@@ -3221,10 +3221,10 @@
         <mxCell id="p7_order_items_type5" value="decimal(14,2)" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontFamily=Times New Roman;fontColor=#242424;overflow=visible;fontSize=22;fontColor=#626262;align=right;" parent="p7_order_items" vertex="1">
           <mxGeometry x="607.2" y="326" width="285.2" height="43" as="geometry" />
         </mxCell>
-        <mxCell id="p7_note" value="FK cho phép 0..N dòng hàng; transaction phải tạo ≥1. ? = NULL; ID dùng uuid(), timestamp theo repo, mặc định/enum/onDelete: ERD_NOTES.md." style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontFamily=Times New Roman;fontColor=#242424;overflow=visible;fontSize=22;fontColor=#5D5D5D;" parent="1" vertex="1">
+        <mxCell id="p7_note" value="FK cho phép 0..N dòng hàng; transaction phải tạo ≥1. ? = NULL; ID dùng uuid(), timestamp theo repo, mặc định/enum/onDelete: database.md." style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontFamily=Times New Roman;fontColor=#242424;overflow=visible;fontSize=22;fontColor=#5D5D5D;" parent="1" vertex="1">
           <mxGeometry x="110" y="2110.0" width="2750" height="54" as="geometry" />
         </mxCell>
-        <mxCell id="p7_footer" value="ERD v1 · Nguồn chuẩn: backend/prisma/schema.prisma · Đối chiếu ERD_NOTES.md" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontFamily=Times New Roman;fontColor=#242424;overflow=visible;fontSize=21;fontColor=#7A594A;" parent="1" vertex="1">
+        <mxCell id="p7_footer" value="ERD v1 · Nguồn chuẩn: backend/prisma/schema.prisma · Đối chiếu database.md" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontFamily=Times New Roman;fontColor=#242424;overflow=visible;fontSize=21;fontColor=#7A594A;" parent="1" vertex="1">
           <mxGeometry x="110" y="2200.0" width="1650" height="32" as="geometry" />
         </mxCell>
         <mxCell id="p7_page" value="07 / 07" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontFamily=Times New Roman;fontColor=#242424;overflow=visible;fontSize=21;align=right;fontColor=#7A594A;" parent="1" vertex="1">
