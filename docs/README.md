@@ -1,64 +1,69 @@
-# Hồ sơ thiết kế vCraft tuần 1
+# Tài liệu vCraft
 
-Ngày cập nhật: **05/12/2026**. D1 đối chiếu nghiệp vụ và quyền truy cập tại commit `983dfa94b6a997739891508fd32f842c762ca921`; hồ sơ D2–D7 giữ **16 bảng** trên nhánh làm việc `Huyen/db-design`. Nguồn chuẩn là [schema Prisma](../backend/prisma/schema.prisma), [thiết kế database](database/DB_DESIGN.md) và [ERD nguồn](database/ERD-v1.drawio). [Biên bản D7](database/FREEZE_D7.md) ghi snapshot kỹ thuật, kết quả kiểm tra và phần review nhóm còn chờ xác nhận.
+Cập nhật **11/12/2026**, đối chiếu source tại `770dab7` và [góp ý PR #6](https://github.com/Honphan/vcraft/pull/6#issuecomment-7543988213). vCraft chọn làng tranh Đông Hồ; ba vai trò là ARTISAN (nghệ nhân), BUYER (khách mua) và ADMIN (BQL). Khách chưa đăng nhập được xem nội dung công khai.
 
-Thiết kế giữ generator ESM, enum và hành vi của 14 bảng cũ trong repo; bổ sung `orders`, `order_items`, `saleEnabled` và `stockQuantity` từ ZIP. API Orders chưa được triển khai; ba bước RFQ send/submit/accept vẫn trả 501. Thiết kế dữ liệu không xác nhận các API này đã chạy được.
+## Đọc tài liệu nào?
 
-## Tài liệu bàn giao
-
-| Tài liệu | Nội dung và cách sử dụng |
+| File | Nội dung |
 |---|---|
-| [Nghiệp vụ và luồng người dùng](database/WORKFLOW.md) | Phạm vi D1, ba vai trò, trạng thái tài khoản và xưởng, luồng RFQ, các quyết định xử lý khác biệt với ZIP. |
-| [Ma trận RBAC và quyền sở hữu](security/RBAC.md) | Quyền theo endpoint, điều kiện sở hữu tài nguyên, phạm vi dữ liệu công khai và các giới hạn thực thi của baseline. |
-| [Kịch bản kiểm tra RBAC và IDOR](security/SECURITY_CHECKLIST.md) | Dữ liệu chuẩn bị, thao tác của người dùng A/B, kết quả kỳ vọng và các trường hợp cần kiểm chứng khi triển khai. |
-| [Thiết kế database](database/DB_DESIGN.md) | 16 bảng, 21 khóa ngoại, quan hệ, enum, mặc định và ràng buộc DB/service. |
-| [ERD v1 nguồn](database/ERD-v1.drawio), [PDF](database/ERD-v1.pdf) và [ghi chú đối chiếu](database/ERD_NOTES.md) | Sơ đồ 7 trang, 16 bảng/155 scalar, quy ước nullable/default/FK; Order 22 field sau D6. |
-| [Tích hợp Prisma](database/PRISMA_SETUP.md) | Giữ generator/config hiện có, migration tăng dần và các bước kiểm tra trước khi áp dụng DB. |
-| [API contract](api/API_CONTRACT.md) và [OpenAPI Orders](api/openapi-orders.yaml) | Tách API đang có, ba handler RFQ 501 và thiết kế Orders chưa có controller. |
-| [Quyết định D6](database/D6_DECISIONS.md) | Phí 30.000 VND, hạn PENDING 24h, đối soát chuyển khoản 48h, thanh toán thủ công, quyền hủy và metadata legacy. |
-| [Upload](api/UPLOAD_SPEC.md) | Giới hạn ảnh, private gate, Cloudinary, quota và cleanup/reconciliation. |
-| [Transaction/locking](database/TRANSACTION_LOCKING.md) | RFQ aggregate CAS, stock, idempotency, cancel/payment/expiry và thứ tự khóa. |
-| [Kết quả kiểm tra](database/VALIDATION_D6_D7.md) | Prisma, OpenAPI/ERD, SQL trên PGlite tạm; phân biệt bằng chứng tĩnh với kiểm thử runtime chưa chạy. |
-| [Biên bản D7](database/FREEZE_D7.md) và [manifest](database/FREEZE_MANIFEST.json) | Phiên bản schema/ERD/API, checksum và danh sách reviewer cần xác nhận. |
-| [Nội dung PR](PR_DESCRIPTION.md) | Tiêu đề và description chuẩn bị sẵn, không đồng nghĩa PR đã tạo. |
+| [vCraft.pdf](vCraft.pdf) | Đề bài gốc, gồm yêu cầu chức năng và tiêu chí chấm điểm. |
+| [erd.drawio](erd.drawio), [erd.pdf](erd.pdf) | ERD chỉnh sửa được và bản xem/in: 16 bảng, 21 FK; 7 trang, có bảng tham chiếu lặp. |
+| [database.md](database.md) | Vai trò bảng, quan hệ/chính sách xóa, ràng buộc DB và service, cách tạo/áp migration. Kiểu và từng field xem trực tiếp trong [schema Prisma](../backend/prisma/schema.prisma). |
+| [workflows.md](workflows.md) | State machine, actor, điều kiện, API và locking; cuối file ghi quyết định thiết kế cùng lý do. |
+| [security.md](security.md) | Xác thực/phiên, ma trận quyền, ownership/IDOR, upload, các gap còn mở và ca nghiệm thu. |
 
-[Checklist tuần 1](database/WEEK1_TASKS.md) ghi trạng thái từng đầu ra. Schema D6 giữ 16 bảng và generator của repo. [Migration Orders](../backend/prisma/migrations/20261205000100_add_direct_orders/migration.sql) và [migration chính sách D6](../backend/prisma/migrations/20261205000200_d6_order_policy/migration.sql) nối tiếp init; không sửa lịch sử 14 bảng. Ba SQL đã được replay trên DB tạm trong bộ nhớ, chưa áp lên database dự án.
+Hướng dẫn cài/chạy, tài khoản mẫu và lệnh phát triển nằm trong [README gốc](../README.md). API hiện có xem tại Swagger `/api/docs`; nguồn DTO/controller/service trong [backend/src/modules](../backend/src/modules). Không sao chép danh sách field hoặc toàn bộ API sang nhiều tài liệu.
 
-## Các quyết định đã chốt cho D1
+## Yêu cầu đề bài → tính năng → API → màn hình
 
-| Chủ đề | Quyết định theo repo |
-|---|---|
-| Vai trò | Có ba vai trò `BUYER`, `ARTISAN`, `ADMIN`; khách chưa đăng nhập là trạng thái truy cập Public, không phải role thứ tư trong database. |
-| Tự đăng ký | Public được đăng ký `BUYER` hoặc `ARTISAN`; BUYER được tạo ở trạng thái `ACTIVE`, ARTISAN ở trạng thái `PENDING`. Không tự đăng ký `ADMIN`. |
-| Cấp tài khoản | ADMIN được cấp tài khoản qua API quản trị. Chính sách này tồn tại song song với tự đăng ký nghệ nhân chờ duyệt. |
-| Xưởng | Một tài khoản nghệ nhân sở hữu tối đa một xưởng. Duyệt xưởng `APPROVED` kích hoạt chủ xưởng thành `ACTIVE`; từ chối xưởng không tự khóa tài khoản. |
-| Quyền quản trị | ADMIN có các quyền được khai báo trong controller/service; không mặc định được dùng mọi API dành cho nghệ nhân hoặc buyer. |
-| Đơn sỉ | BUYER tạo RFQ, mời xưởng, nhận bid, chọn một hoặc nhiều bid và phân bổ số lượng trong thao tác accept. Không tách thêm bước ADMIN phân bổ như ZIP. |
-| Trạng thái | Giữ nguyên tên enum của repo, gồm `LOCKED`, `PLANNED`, `SENT`, `BIDDING`, `ACCEPTED`, `ASSIGNED`; không đổi sang các tên enum khác trong ZIP. |
-| Phạm vi dữ liệu | Baseline D1 tại commit nền có 14 model. D2–D5 bổ sung hai bảng Orders, đưa schema hiện tại lên 16; các quyền API trong ma trận D1 vẫn phản ánh 57 thao tác đang có. |
-| Quyền sở hữu | ID người thực hiện lấy từ JWT; tài nguyên con phải được kiểm tra cùng tài nguyên cha và chủ sở hữu. Chỉ biết UUID không tạo ra quyền truy cập. |
-| Trạng thái triển khai | Gửi RFQ, nộp bid và accept/phân bổ có route nhưng service đang trả `501`. Quyền nghiệp vụ của ba bước được xác định theo controller, DTO và TODO của repo; chưa phải kết quả kiểm thử runtime. |
+Các path API dưới đây có prefix **`/api`**; path màn hình không có prefix này. **Có** nghĩa phần mô tả đã có logic/API và UI tương ứng trong source, **Một phần** nghĩa còn thiếu phần được nêu, **Chưa** nghĩa mới thiết kế hoặc chưa có handler thực thi. Đây là đối chiếu source, không phải kết quả chạy e2e hay xác nhận nghiệm thu. Các màn hình dùng dữ liệu mẫu/fallback không chứng minh API đã thành công.
 
-Nguồn đối chiếu: [đăng ký](../backend/src/modules/auth/auth.service.ts), [quản lý người dùng](../backend/src/modules/users/users.controller.ts), [duyệt xưởng](../backend/src/modules/workshops/workshops.service.ts), [accept và phân bổ](../backend/src/modules/allocations/allocations.controller.ts), [schema](../backend/prisma/schema.prisma).
+### Chức năng theo vai trò (mục 3, trang 3)
 
-## Nghiệm thu hồ sơ D1
+| Mã | Gạch đầu dòng trong đề | Module và API liên quan | Màn hình | Trạng thái |
+|---|---|---|---|---|
+| A1 | Hồ sơ xưởng: lịch sử gia đình, ảnh, chứng nhận chất lượng | [workshops](../backend/src/modules/workshops/workshops.controller.ts): `GET/POST/PATCH /workshops/me`, `POST /workshops/me/images`, `DELETE /workshops/me/images/:imageId` | `/artisan/profile`, `/workshops/:slug` | **Một phần**: có hồ sơ/ảnh; chưa có dữ liệu hoặc quy trình chứng nhận chất lượng riêng. |
+| A2 | Đăng sản phẩm có giá và nhật ký sản xuất | [artworks](../backend/src/modules/artworks/artworks.controller.ts): `POST /artworks`, `PATCH /artworks/:id`, `POST /artworks/:id/images`; [production-batches](../backend/src/modules/production-batches/production-batches.controller.ts): tạo lô/công đoạn | `/artisan/artworks`, `/artisan/artworks/new`, `/artisan/batches/:id` | **Một phần**: tạo tranh có form; sửa tranh, tạo lô/công đoạn và ảnh minh chứng còn thiếu form. |
+| A3 | Nhận và phản hồi/chào giá RFQ từ khách sỉ | [rfqs](../backend/src/modules/rfqs/rfqs.controller.ts): `GET /rfqs/invited`; [bids](../backend/src/modules/bids/bids.controller.ts): `POST /rfqs/:rfqId/bids`, `GET /bids/mine`, `PATCH /bids/:id/withdraw` | `/artisan/invitations` và dialog chào giá | **Một phần**: có UI/route, submit bid vẫn **501**. |
+| B1 | Xem danh mục theo hộ gia đình hoặc phân loại | [artworks](../backend/src/modules/artworks/artworks.controller.ts): `GET /artworks?workshopId=…&theme=…`, `GET /artworks/:slug`; [workshops](../backend/src/modules/workshops/workshops.controller.ts): `GET /workshops/:slug` | `/artworks`, `/artworks/:slug`, `/workshops/:slug` | **Có**: gallery, bộ lọc chủ đề và tranh từng xưởng; detail còn gap public gate trong security.md. |
+| B2 | Xem bản đồ và xưởng cho tham quan/trải nghiệm | [workshops](../backend/src/modules/workshops/workshops.controller.ts): `GET /workshops/map`; owner cập nhật cờ/giờ đón khách qua `PATCH /workshops/me` | `/map`, `/artisan/profile` | **Có**: lọc theo cờ đón khách; chưa tính mở cửa tự động theo giờ thực tế. |
+| B3 | Tạo RFQ và gửi đến hộ phù hợp để bidding | [rfqs](../backend/src/modules/rfqs/rfqs.controller.ts): `POST /rfqs`, `PATCH /rfqs/:id`, `POST /rfqs/:id/send` | `/buyer`, `/buyer/rfqs/new`, `/buyer/rfqs/:id` | **Một phần**: tạo/sửa nháp có logic; gửi/matching xưởng vẫn **501**. |
+| C1 | BQL kiểm duyệt và cấp tài khoản hộ gia đình | [users](../backend/src/modules/users/users.controller.ts): `GET/POST /admin/users`, `PATCH /admin/users/:id/status`; [workshops](../backend/src/modules/workshops/workshops.controller.ts): `GET /admin/workshops`, `PATCH /admin/workshops/:id/review` | `/admin`, `/admin/users` | **Một phần**: duyệt xưởng/khóa user có UI; cấp tài khoản có API, dialog còn TODO; ép đổi mật khẩu chưa thực thi. |
+| C2 | BQL quản lý tin tức cộng đồng | [news](../backend/src/modules/news/news.controller.ts): `GET/POST /admin/news`, `PATCH/DELETE /admin/news/:id`, `GET /news`, `GET /news/:slug` | `/admin/news`, `/news`, `/news/:slug` | **Một phần**: có API CRUD và UI đăng/gỡ tin; form soạn/sửa còn TODO. |
 
-- [x] Mô tả nhiệm vụ và phạm vi dữ liệu của cả ba vai trò.
-- [x] Chốt đăng ký nghệ nhân chờ duyệt và quan hệ một nghệ nhân với một xưởng.
-- [x] Xác định actor của các bước RFQ theo repo, kể cả những bước chưa cài đặt.
-- [x] Có ma trận RBAC theo endpoint và điều kiện sở hữu tài nguyên.
-- [x] Có kịch bản kiểm tra đọc, tạo, sửa, xóa, upload theo quyền của người dùng A/B.
-- [x] Ghi rõ khác biệt giữa quy tắc nghiệp vụ, hành vi hiện tại và phần còn thiếu.
+### Yêu cầu kỹ thuật (mục 4, trang 3–4)
 
-Các dấu hoàn thành trên xác nhận **nội dung hồ sơ D1 đã được lập**. Kết quả chạy kiểm thử được ghi riêng trong checklist bảo mật; D1 không xác nhận API đã vượt qua các kiểm thử đó hoặc nhóm đã ký duyệt.
+| Mã | Gạch đầu dòng trong đề | Module và API liên quan | Màn hình | Trạng thái |
+|---|---|---|---|---|
+| T1 | Lưu vòng đời lô: các mốc thời gian và ảnh minh chứng | [production-batches](../backend/src/modules/production-batches/production-batches.controller.ts): `GET/POST /batches`, `GET/PATCH /batches/:id`, `POST /batches/:id/steps`, `PATCH/DELETE /batches/:id/steps/:stepId`, `POST /batches/:id/steps/:stepId/images` | `/artisan/batches`, `/artisan/batches/:id` | **Một phần**: có schema/API/timeline; thiếu form ghi nhật ký và state guard đầy đủ. |
+| T2 | Một QR/lô; quét QR mở landing kể toàn bộ quá trình | [QR](../backend/src/modules/production-batches/qr.service.ts): `GET /batches/:id/qr`; trace `GET /public/trace/:batchCode` | `/artisan/batches/:id`, `/trace/:batchCode` | **Có** cho lô có sẵn: PNG QR và landing timeline/ảnh; privacy/public gate còn phải sửa. |
+| T3 | RFQ: Draft → Sent → Bidding → Buyer Accepted → In Production → Delivered | [rfqs](../backend/src/modules/rfqs/rfq-state-machine.ts), [bids](../backend/src/modules/bids/bids.controller.ts), [allocations](../backend/src/modules/allocations/allocations.controller.ts): send/bids/accept/status và `PATCH /allocations/:id/status` | `/buyer/rfqs/:id`, `/artisan/invitations`; chưa có màn hình điều phối BQL | **Một phần**: có đồ thị; send/submit/accept **501**, UI chọn/chia bid còn TODO, chưa đồng bộ RFQ–allocation. |
+| T4 | Khóa bản ghi và cập nhật trạng thái RFQ phức tạp | [RfqsService.transition](../backend/src/modules/rfqs/rfqs.service.ts), các API của T3; [thiết kế khóa](workflows.md) | Các thao tác T3; cần tải lại khi 409 | **Một phần**: transition có CAS version/status; sửa nháp, withdraw, allocation chưa khóa toàn aggregate. |
+| T5 | Frontend tích hợp API/thư viện bản đồ | [WorkshopMap](../frontend/src/features/map/components/WorkshopMap.tsx): Leaflet/react-leaflet và tile OpenStreetMap; dữ liệu từ `GET /workshops/map` | `/map` | **Có** trong source; không yêu cầu Google Maps riêng. |
+| T6 | Ghim tọa độ xưởng; bấm ghim xem popup thông tin | [workshops](../backend/src/modules/workshops/workshops.controller.ts): `GET /workshops/map`; DTO nhận tọa độ qua hồ sơ owner | `/map`: Marker/Popup, link chi tiết xưởng | **Có**; nhập tọa độ thủ công, chọn tọa độ bằng click bản đồ chưa có. |
+| T7 | Giao diện đẹp, tập trung hình ảnh | [home](../frontend/src/features/home/pages/HomePage.tsx), [gallery](../frontend/src/features/artworks/pages/ArtworkListPage.tsx), [ImageGallery](../frontend/src/components/common/ImageGallery.tsx); `GET /artworks`, `/workshops`, `/news` | `/`, `/artworks`, các trang detail | **Có source** bố cục responsive/hình ảnh; mức đẹp/dễ dùng cần review trực quan, fallback mẫu không phải bằng chứng DB. |
+| T8 | Upload nhiều ảnh, tối ưu/resize ở backend | [storage](../backend/src/storage/image-processing.service.ts); `POST /workshops/me/images`, `/artworks/:id/images`, `/batches/:id/steps/:stepId/images` | Upload xưởng ở `/artisan/profile`; upload proof chưa có form | **Một phần**: có 3 WebP 320/800/1600, quality 80; quota/MIME thực/private delivery D6 chưa thực thi. |
 
-## Bàn giao sang các ngày tiếp theo
+Mô tả tổng quan ở trang 2 còn nêu **BQL phân bổ đơn lớn cho nhiều hộ**. Repo hiện cho ADMIN xem RFQ/allocations và đổi trạng thái qua quyền đã khai báo; **BUYER chủ RFQ accept kèm chia số lượng**, chưa có API ADMIN phân bổ riêng hoặc màn hình BQL tương ứng. Phần này được ghi nhận là khác biệt phạm vi cần nghiệm thu, không tự đánh dấu hoàn thành yêu cầu BQL. Actor và lý do lựa chọn được ghi trong [quyết định thiết kế](workflows.md).
 
-| Giai đoạn | Phần cần tiếp tục |
-|---|---|
-| D2–D5 | Đã lập thiết kế 16 bảng, ERD và API contract; D6 cập nhật chính sách Orders và RFQ vào cùng bộ tài liệu. |
-| D6 | Đã chốt schema, upload, locking/transaction, chính sách tiền/kho/thời hạn và ca nghiệm thu đích. |
-| D7 | Đã chuẩn bị biên bản, manifest, bằng chứng kiểm tra, PDF và description PR; TV1/TV3 xác nhận review và merge còn chờ. |
-| Triển khai | Hoàn thiện các service còn `501` và xử lý những giới hạn thực thi được ghi trong RBAC/checklist; cập nhật bằng chứng kiểm thử sau khi chạy. |
+## Đối chiếu tiêu chí chấm điểm (trang 2)
 
-D1 hoàn thành hồ sơ theo baseline, D6 hoàn thành quyết định thiết kế. Bộ hồ sơ D7 đã sẵn review; chỉ ghi nhóm đã Freeze sau khi các reviewer xác nhận đúng phiên bản trong biên bản.
+| Tiêu chí | Hệ số | Nguồn đối chiếu / việc còn phải kiểm |
+|---|---:|---|
+| Chức năng/features đã cài đặt | 0.35 | Các hàng A1–T8 ở trên; chưa hoàn thành toàn bộ RFQ và các form quản trị. |
+| Thiết kế logic, dễ sử dụng | 0.10 | [Luồng và state machine](workflows.md); cần demo thao tác, lỗi và trạng thái chờ. |
+| Responsive, đẹp, hiện đại, có bản sắc | 0.20 | [CSS](../frontend/src/index.css), layout và trang Đông Hồ; cần kiểm trực quan desktop/mobile. |
+| AJAX/fetch, JSON API, cập nhật DOM không tải lại | 0.10 | [Axios/refresh](../frontend/src/lib/api-client.ts), [TanStack Query](../frontend/src/app/providers.tsx); các trang gọi API qua hooks. |
+| Mẫu thiết kế, tách giao diện/nghiệp vụ, tổ chức thư viện | 0.05 | Nest controller/service/DTO, React features/hooks/api; [cấu trúc repo](../README.md#cấu-trúc). |
+| Hợp thức đầu vào, tự điền/gợi ý/chuyển đổi | 0.05 | ValidationPipe/class-validator và React Hook Form/Zod đã có; chưa nghiệm thu đầy đủ tự điền/gợi ý và mọi biến thể input. |
+| An ninh: xác thực, phiên, truy cập, mã hóa | 0.05 | [security.md](security.md): JWT, refresh, bcrypt, RBAC/IDOR; các gap còn mở phải kiểm. |
+| Viết lại/định tuyến URL | 0.05 | [React Router](../frontend/src/app/router.tsx), [Nginx SPA fallback](../frontend/nginx.conf); cần thử tải trực tiếp/deep link khi deploy. |
+| CSDL hướng đối tượng, tách truy cập DB | 0.05 | [PrismaService](../backend/src/prisma/prisma.service.ts), schema và migration PostgreSQL; chưa có kiểm chứng đổi sang DB engine khác. |
+
+Ba yêu cầu tổ chức ở mục 1 không có API: nhóm **3 sinh viên**, tự chọn công nghệ và **demo trực tiếp theo lịch thi, không bắt buộc slide/doc**. Stack và cách chạy xem README gốc; việc đủ thành viên, lịch thi và demo thực tế cần nhóm xác nhận, không suy từ source.
+
+## Phần mở rộng và thứ tự hoàn thiện
+
+Mua trực tiếp không phải luồng trọng tâm của đề. Repo giữ `orders/order_items` trong thiết kế 16 bảng, nhưng **chưa có OrdersModule/controller/service**; checkout hiện chỉ mô phỏng ở [CartDrawer](../frontend/src/components/common/CartDrawer.tsx). Endpoint Orders, phí 30.000 VND, thanh toán thủ công, hạn 24/48 giờ và idempotency là thiết kế đích trong [workflows.md](workflows.md), không tính là API đã chạy. UI còn tính phí 35.000 VND/miễn từ 1 triệu, cần đồng bộ khi triển khai.
+
+Ưu tiên triển khai: ba handler RFQ 501 và phân bổ → form tạo lô/công đoạn/ảnh → sửa gap auth/ownership/public gate/upload → hoàn thiện quản trị và nghiệm thu các hàng còn thiếu. Kết quả kiểm SQL cũ được ghi tại [database.md](database.md); trạng thái kiểm bảo mật nằm tại [security.md](security.md). Hồ sơ ngày/tuần và bản đặc tả cũ có thể truy lại trong lịch sử Git, không giữ thêm các bản trùng nội dung ở `docs/`.
