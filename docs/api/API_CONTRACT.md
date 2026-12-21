@@ -2,7 +2,7 @@
 
 **Rà soát/cập nhật 09/12/2026.** API hiện hành dùng prefix **`/api`**, Swagger ở `/api/docs`. Nguồn hành vi hiện tại là controller/DTO/service trong `backend/src`; [RBAC](../security/RBAC.md) và hồ sơ D7 giữ baseline D1 commit `983dfa9`/snapshot 05/12 để đối chiếu lịch sử. [Schema chuẩn](../../backend/prisma/schema.prisma) giữ 16 model/21 FK; Order mở rộng thành 22 scalar ở D6. Có schema/migration source không đồng nghĩa DB đã migrate hoặc API Orders đã được triển khai.
 
-Tài liệu phân biệt **hiện hành**, **TODO 501** và **planned**. Các lựa chọn D6 đã được ghi thành thiết kế theo [hướng dẫn được chia sẻ](https://chatgpt.com/share/6b13a773-43ac-83ec-ab95-e93cda025f71), [UPLOAD_SPEC](UPLOAD_SPEC.md), [TRANSACTION_LOCKING](../database/TRANSACTION_LOCKING.md) và [D6_DECISIONS](../database/D6_DECISIONS.md); chưa thay bằng xác nhận TV1/TV3, API Freeze nhóm hoặc bằng chứng runtime. [OpenAPI Orders 3.0.3 v0.4.0](openapi-orders.yaml) mô tả **12 operation planned**, không phải danh sách route đã chạy. Inventory 57 operation hiện hành bên dưới được giữ riêng.
+Tài liệu phân biệt **hiện hành**, **TODO 501** và **planned**. Các lựa chọn D6 đã được ghi thành thiết kế theo [hướng dẫn được chia sẻ](https://chatgpt.com/share/6b13a773-43ac-83ec-ab95-e93cda025f71), [UPLOAD_SPEC](UPLOAD_SPEC.md), [TRANSACTION_LOCKING](../database/TRANSACTION_LOCKING.md) và [D6_DECISIONS](../database/D6_DECISIONS.md); chưa thay bằng xác nhận TV1/TV3, API Freeze nhóm hoặc bằng chứng runtime. [OpenAPI Orders 3.0.3 v0.4.0](openapi-orders.yaml) mô tả **12 operation planned**, không phải danh sách route đã chạy. Inventory hiện hành bên dưới có 58 operation sau khi bổ sung quản lý kho tranh.
 
 ## 1. Quy ước chung và response hiện hành
 
@@ -33,9 +33,9 @@ Nest HTTP error thường có `{statusCode,message,error}`; message là string h
 
 [Migration ràng buộc số 07/12](../database/NUMERIC_CONSTRAINTS.md) thêm CHECK cho tồn không âm, lượng dương và giá/tiền không âm, không `NaN`; giá bán trực tiếp >0 và tổng tiền đúng vẫn cần service. DTO hiện hành thường chặn số không hợp lệ bằng 400 trước DB, nhưng filter chỉ map P2002/P2003/P2025: lỗi CHECK lọt đến DB chưa có mã HTTP nghiệp vụ riêng. Không áp các optional machine code của Orders planned cho response hiện hành.
 
-## 2. Inventory 57 operation hiện hành
+## 2. Inventory 58 operation hiện hành
 
-Các path dưới đây đều tương đối với **`/api`**. “Owner” là kiểm tra service theo JWT, chi tiết ngoại lệ/visibility trong [ma trận D1](../security/RBAC.md). **Đã có logic không có nghĩa đã chạy test**. Các operation không ghi 501 có handler logic hiện hành.
+Các path dưới đây đều tương đối với **`/api`**. “Owner” là kiểm tra service theo JWT, chi tiết ngoại lệ/visibility trong [ma trận D1](../security/RBAC.md). **Đã có logic không có nghĩa đã chạy test**. Các operation không ghi 501 có handler logic hiện hành. Phần quản lý giá/kho bổ sung một operation inventory so với baseline 57; [ARTWORK_SALES](ARTWORK_SALES.md) mô tả thay đổi này, không thay snapshot Freeze D7.
 
 | Method | Path | Quyền/phạm vi | Response hoặc lưu ý |
 |---|---|---|---|
@@ -60,9 +60,10 @@ Các path dưới đây đều tương đối với **`/api`**. “Owner” là 
 | PATCH | `/admin/workshops/:id/review` | ADMIN | Xưởng; APPROVED hoặc REJECTED |
 | GET | `/artworks` | Public | Phân trang; PUBLISHED + xưởng APPROVED; workshopId/theme/q/ids |
 | GET | `/artworks/mine` | ARTISAN owner | Array tranh mọi status của xưởng mình |
-| GET | `/artworks/:slug` | Public | Tranh PUBLISHED; hiện không kiểm xưởng APPROVED |
+| GET | `/artworks/:idOrSlug` | Public | UUID hoặc slug; tranh PUBLISHED + xưởng APPROVED; gồm giá, cờ bán, tồn và workshop.approvalStatus |
 | POST | `/artworks` | ARTISAN owner | Tranh; workshop từ JWT |
-| PATCH | `/artworks/:id` | ARTISAN owner | Tranh; không đổi workshopId |
+| PATCH | `/artworks/:id` | ARTISAN owner | Tranh; sửa giá/cờ bán dưới khóa, không đổi workshopId hoặc ghi tồn tuyệt đối |
+| PATCH | `/artworks/:id/inventory` | ARTISAN owner | Body delta nguyên khác 0; cộng/trừ kho nguyên tử, chặn âm/tràn Int bằng 409 |
 | DELETE | `/artworks/:id` | ARTISAN owner | 204 khi chưa có đơn hàng, dọn ảnh sau khi xóa bản ghi thành công; 409 khi FK OrderItem chặn xóa, giữ ảnh và hướng dẫn chuyển status sang ARCHIVED |
 | POST | `/artworks/:id/images` | ARTISAN owner | Array ảnh; multipart images |
 | DELETE | `/artworks/:id/images/:imageId` | ARTISAN owner; ảnh thuộc tranh | 204 |
@@ -111,7 +112,8 @@ Các path dưới đây đều tương đối với **`/api`**. “Owner” là 
 | ADMIN create user | `email` email ≤255; `fullName` string 2–160; `role` UserRole; `temporaryPassword` string ≥8 (DTO hiện chưa có max72). |
 | ADMIN user status/review workshop | Tương ứng `{status: UserStatus}` / `{approvalStatus: APPROVED\|REJECTED}`; không nhận actor ID. |
 | Create/PATCH workshop | `name` string 2–200; `story?` string; `address?` string ≤400; `latitude?`/`longitude?` tọa độ hợp lệ; `visitingEnabled?` boolean; `visitingHours?` string ≤200. |
-| Create/PATCH artwork | `title` string 2–240; `theme?`/`paperType?` string ≤120; `story?` string; `technique?` string ≤160; `displayPrice?` number ≥0, tối đa 2 số lẻ; `status?` ArtworkStatus. Chưa nhận saleEnabled/stockQuantity. |
+| Create/PATCH artwork | `title` string 2–240; `theme?`/`paperType?` string ≤120; `story?` string; `technique?` string ≤160; `displayPrice?` number 0–999999999999.99, tối đa 2 số lẻ hoặc null; `saleEnabled?` boolean; `status?` ArtworkStatus. Giá hiệu lực phải >0 khi bật bán; không nhận stockQuantity. |
+| PATCH artwork inventory | Chỉ `{delta}` là number nguyên khác 0 trong khoảng -2147483647 đến 2147483647; không nhận tồn tuyệt đối. |
 | Create batch | `artworkId` UUID; `quantity` integer ≥1; `batchCode?` string ≤50 khớp `^[A-Z0-9-]+$` (server sinh khi thiếu); `publicVisible?` boolean. |
 | PATCH batch | Chỉ `quantity?` integer ≥1, `status?` BatchStatus, `publicVisible?` boolean; không nhận artworkId/batchCode. |
 | Create/PATCH production step | `kind` StepKind; `title` string ≤200 (chưa có min length); `description?` string; `occurredAt` ngày hợp lệ; `sortOrder?` integer. Parent lấy từ route, không nhận batchId. |
@@ -229,7 +231,7 @@ Trong lock Order, CAS UNPAID→PAID và ghi paidAt theo server UTC; không thay 
 
 Đơn mới có `expiresAt = createdAt + 24 giờ` từ server UTC. Worker chỉ hủy **PENDING + UNPAID + expiresAt đã tới hạn**, dùng cùng CAS/hoàn kho; không có endpoint client giả worker. PENDING PAID không auto-expire. CONFIRMED BANK_TRANSFER còn UNPAID quá 48 giờ từ confirmedAt đưa vào đối soát/nhắc thủ công, không tự hủy; giữ expiresAt cũ làm dấu vết. Legacy null deadline/mốc không tự suy thời gian hoặc auto-expire.
 
-Artwork.saleEnabled/stockQuantity đã có trong schema thiết kế nhưng DTO artwork hiện chưa nhận; gửi chúng vào baseline bị 400. D6 yêu cầu cập nhật DTO/service/DB và mọi writer tồn/giá theo lock order khi triển khai. Nút Mua ngay chỉ hỗ trợ UX khi saleEnabled && displayPrice>0 && stockQuantity>0; server checkout vẫn quyết định dưới lock.
+Artwork.saleEnabled đã được bổ sung vào DTO create/update; stockQuantity chỉ được điều chỉnh bằng PATCH inventory với delta, không nhận ở body create/update thông thường. Service quản lý giá/kho dùng transaction và khóa Workshop → Artwork; xem [ARTWORK_SALES](ARTWORK_SALES.md). Nút mua trực tiếp kiểm tra PUBLISHED, saleEnabled, displayPrice>0, stockQuantity>0 và xưởng APPROVED. Checkout Orders vẫn phải triển khai và kiểm tra lại các điều kiện dưới lock.
 
 ## 5. Upload, private read và đổi mật khẩu planned
 

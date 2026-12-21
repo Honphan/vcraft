@@ -25,6 +25,7 @@ import {
 } from '../../storage/upload.config.js';
 import { ArtworksService } from './artworks.service.js';
 import {
+  AdjustArtworkInventoryDto,
   CreateArtworkDto,
   ListArtworksQueryDto,
   UpdateArtworkDto,
@@ -49,9 +50,9 @@ export class ArtworksController {
   }
 
   @Public()
-  @Get(':slug')
-  findBySlug(@Param('slug') slug: string) {
-    return this.artworks.findBySlug(slug);
+  @Get(':idOrSlug')
+  findOne(@Param('idOrSlug') idOrSlug: string) {
+    return this.artworks.findPublic(idOrSlug);
   }
 
   @ApiBearerAuth()
@@ -70,6 +71,17 @@ export class ArtworksController {
     @Body() dto: UpdateArtworkDto,
   ) {
     return this.artworks.update(userId, id, dto);
+  }
+
+  @ApiBearerAuth()
+  @Roles(UserRole.ARTISAN)
+  @Patch(':id/inventory')
+  adjustInventory(
+    @CurrentUser('id') userId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: AdjustArtworkInventoryDto,
+  ) {
+    return this.artworks.adjustInventory(userId, id, dto);
   }
 
   @ApiBearerAuth()

@@ -1,8 +1,10 @@
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { isUUID } from 'class-validator';
 import { paginate } from '../../common/dto/paginated-response.js';
 import { uniqueSlug } from '../../common/utils/slugify.js';
 import { Prisma } from '../../generated/prisma/client.js';
@@ -14,6 +16,7 @@ import { PrismaService } from '../../prisma/prisma.service.js';
 import { ImageProcessingService } from '../../storage/image-processing.service.js';
 import { WorkshopsService } from '../workshops/workshops.service.js';
 import type {
+  AdjustArtworkInventoryDto,
   CreateArtworkDto,
   ListArtworksQueryDto,
   UpdateArtworkDto,
@@ -46,7 +49,11 @@ export class ArtworksService {
     const [items, total] = await this.prisma.$transaction([
       this.prisma.artwork.findMany({
         where,
-        include: { workshop: { select: { id: true, slug: true, name: true } } },
+        include: {
+          workshop: {
+            select: { id: true, slug: true, name: true, approvalStatus: true },
+          },
+        },
         orderBy: { createdAt: 'desc' },
         skip: query.skip,
         take: query.limit,
@@ -56,12 +63,22 @@ export class ArtworksService {
     return paginate(items, total, query.page, query.limit);
   }
 
-  async findBySlug(slug: string) {
+  async findPublic(idOrSlug: string) {
     const artwork = await this.prisma.artwork.findFirst({
-      where: { slug, status: ArtworkStatus.PUBLISHED },
+      where: {
+        ...(isUUID(idOrSlug) ? { id: idOrSlug } : { slug: idOrSlug }),
+        status: ArtworkStatus.PUBLISHED,
+        workshop: { approvalStatus: WorkshopApproval.APPROVED },
+      },
       include: {
         workshop: {
-          select: { id: true, slug: true, name: true, address: true },
+          select: {
+            id: true,
+            slug: true,
+            name: true,
+            address: true,
+            approvalStatus: true,
+          },
         },
         images: { orderBy: { sortOrder: 'asc' } },
         batches: {
@@ -84,15 +101,104 @@ export class ArtworksService {
   }
 
   async create(ownerId: string, dto: CreateArtworkDto) {
-    const workshop = await this.workshops.requireOwnWorkshop(ownerId);
-    return this.prisma.artwork.create({
-      data: { ...dto, workshopId: workshop.id, slug: uniqueSlug(dto.title) },
-    });
+    return this.prisma.$transaction(async (tx) => {
+      const workshop = await this.lockOwnWorkshop(tx, ownerId);
+      this.assertSalePrice(dto.saleEnabled ?? false, dto.displayPrice);
+      return tx.artwork.create({
+        data: { ...dto, workshopId: workshop.id, slug: uniqueSlug(dto.title) },
+      });
+    }, this.writeTransactionOptions);
   }
 
   async update(ownerId: string, id: string, dto: UpdateArtworkDto) {
-    await this.requireOwnArtwork(ownerId, id);
-    return this.prisma.artwork.update({ where: { id }, data: dto });
+    return this.prisma.$transaction(async (tx) => {
+      const artwork = await this.lockOwnArtwork(tx, ownerId, id);
+      const saleEnabled = dto.saleEnabled ?? artwork.saleEnabled;
+      const price =
+        dto.displayPrice !== undefined
+          ? dto.displayPrice
+          : artwork.displayPrice;
+      this.assertSalePrice(saleEnabled, price);
+      return tx.artwork.update({ where: { id }, data: dto });
+    }, this.writeTransactionOptions);
+  }
+
+  async adjustInventory(
+    ownerId: string,
+    id: string,
+    { delta }: AdjustArtworkInventoryDto,
+  ) {
+    return this.prisma.$transaction(async (tx) => {
+      const artwork = await this.lockOwnArtwork(tx, ownerId, id);
+      // Cộng/trừ ngay trong SQL, không ghi đè số tồn lấy từ frontend.
+      // Điều kiện cũng bảo vệ khi checkout đang thay đổi cùng một hàng.
+      const { count } = await tx.artwork.updateMany({
+        where: {
+          id,
+          workshopId: artwork.workshopId,
+          stockQuantity:
+            delta < 0 ? { gte: -delta } : { lte: 2147483647 - delta },
+        },
+        data: { stockQuantity: { increment: delta } },
+      });
+      if (count !== 1) {
+        throw new ConflictException(
+          delta < 0
+            ? 'Không đủ tồn kho để giảm số lượng này'
+            : 'Tồn kho sau điều chỉnh vượt giới hạn cho phép',
+        );
+      }
+      return tx.artwork.findUniqueOrThrow({ where: { id } });
+    }, this.writeTransactionOptions);
+  }
+
+  private readonly writeTransactionOptions = {
+    isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted,
+    maxWait: 5000,
+    timeout: 10000,
+  };
+
+  private assertSalePrice(
+    saleEnabled: boolean,
+    price: Prisma.Decimal | number | null | undefined,
+  ) {
+    if (
+      saleEnabled &&
+      (price == null ||
+        !new Prisma.Decimal(price).isFinite() ||
+        !new Prisma.Decimal(price).greaterThan(0))
+    ) {
+      throw new BadRequestException(
+        'Sản phẩm bán trực tiếp phải có giá hợp lệ',
+      );
+    }
+  }
+
+  private async lockOwnWorkshop(tx: Prisma.TransactionClient, ownerId: string) {
+    const [workshop] = await tx.$queryRaw<{ id: string }[]>`
+      SELECT "id" FROM "workshops"
+      WHERE "owner_id" = ${ownerId}::uuid
+      FOR UPDATE
+    `;
+    if (!workshop) throw new NotFoundException('Bạn chưa tạo hồ sơ xưởng');
+    return workshop;
+  }
+
+  private async lockOwnArtwork(
+    tx: Prisma.TransactionClient,
+    ownerId: string,
+    id: string,
+  ) {
+    // Giữ cùng thứ tự Workshop → Artwork với thiết kế checkout.
+    const workshop = await this.lockOwnWorkshop(tx, ownerId);
+    const [artwork] = await tx.$queryRaw<{ id: string }[]>`
+      SELECT "id" FROM "artworks"
+      WHERE "id" = ${id}::uuid AND "workshop_id" = ${workshop.id}::uuid
+      FOR UPDATE
+    `;
+    if (!artwork)
+      throw new NotFoundException('Không tìm thấy tác phẩm của bạn');
+    return tx.artwork.findUniqueOrThrow({ where: { id } });
   }
 
   async remove(ownerId: string, id: string) {

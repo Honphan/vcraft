@@ -20,6 +20,8 @@ function fakeArtwork(id: string, title: string, price = '400000.00'): Artwork {
     paperType: 'Giấy điệp',
     technique: null,
     displayPrice: price,
+    saleEnabled: false,
+    stockQuantity: 0,
     coverUrl: null,
     status: 'PUBLISHED',
     createdAt: '2026-11-01T00:00:00Z',

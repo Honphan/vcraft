@@ -1,7 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useMemo } from 'react'
 import { artworksApi, type ArtworkListParams } from './api'
-import type { ArtworkInput } from './schemas'
+import type { ArtworkInput, ArtworkSalesInput, InventoryInput } from './schemas'
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
@@ -38,7 +38,8 @@ export function useArtworksByIds(ids: string[], options?: { enabled?: boolean })
 export const useArtwork = (slug: string) =>
   useQuery({ queryKey: artworkKeys.detail(slug), queryFn: () => artworksApi.bySlug(slug) })
 
-export const useMyArtworks = () => useQuery({ queryKey: artworkKeys.mine, queryFn: artworksApi.mine })
+export const useMyArtworks = () =>
+  useQuery({ queryKey: artworkKeys.mine, queryFn: artworksApi.mine })
 
 export function useCreateArtwork() {
   const qc = useQueryClient()
@@ -53,5 +54,21 @@ export function useUploadArtworkImages(id: string) {
   return useMutation({
     mutationFn: (files: File[]) => artworksApi.uploadImages(id, files),
     onSuccess: () => qc.invalidateQueries({ queryKey: artworkKeys.all }),
+  })
+}
+
+export function useUpdateArtworkSales(id: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (body: ArtworkSalesInput) => artworksApi.updateSales(id, body),
+    onSettled: () => qc.invalidateQueries({ queryKey: artworkKeys.all }),
+  })
+}
+
+export function useAdjustArtworkInventory(id: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (body: InventoryInput) => artworksApi.adjustInventory(id, body),
+    onSettled: () => qc.invalidateQueries({ queryKey: artworkKeys.all }),
   })
 }
