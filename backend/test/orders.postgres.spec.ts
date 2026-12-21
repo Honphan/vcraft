@@ -713,9 +713,38 @@ describe.skipIf(!databaseUrl)(
               bidId,
               allocatedQuantity,
             });
-            const accept = (items: unknown, i = 0, version = 3, token = a) =>
+            let adminToken: string;
+            beforeAll(async () => {
+              const id = randomUUID();
+              await clients[0].user.create({
+                data: {
+                  id,
+                  email: id + '@orders-test.invalid',
+                  role: 'ADMIN',
+                  fullName: 'Admin',
+                  passwordHash,
+                },
+              });
+              adminToken = await login(id);
+            });
+            const accept = (
+              items: { bidId: string }[],
+              i = 0,
+              version = 3,
+              token = a,
+            ) =>
               api(i)
                 .post(path + '/accept')
+                .set('Authorization', token)
+                .send({ version, bidIds: items.map((x) => x.bidId) });
+            const allocate = (
+              items: unknown,
+              version = 4,
+              token = adminToken,
+              i = 0,
+            ) =>
+              api(i)
+                .post('/api/admin/rfqs/' + id + '/allocations')
                 .set('Authorization', token)
                 .send({ version, items });
             const assigned = () =>
@@ -773,19 +802,20 @@ describe.skipIf(!databaseUrl)(
               }
               beforeEach(async () => {
                 await accept([item(left, 12), item(right, 18)]).expect(201);
+                await allocate([item(left, 12), item(right, 18)]).expect(201);
                 first = (await list(owner).expect(200)).body[0].id;
                 second = (await list(other).expect(200)).body[0].id;
               });
               it('limits access, starts all work, and requires explicit delivery after all workshops complete', async () => {
-                await change('IN_PRODUCTION', 4, 0, b).expect(403);
-                await change('IN_PRODUCTION', 4, 0, owner).expect(403);
+                await change('IN_PRODUCTION', 5, 0, b).expect(403);
+                await change('IN_PRODUCTION', 5, 0, owner).expect(403);
                 await change('IN_PRODUCTION', 3).expect(409);
-                await change('DELIVERED', 4).expect(409);
+                await change('DELIVERED', 5).expect(409);
                 await progress(first).expect(409);
-                await check('ACCEPTED', 4, 'ASSIGNED');
-                await change('IN_PRODUCTION', 4).expect(200);
-                await check('IN_PRODUCTION', 5, 'IN_PRODUCTION');
-                await change('CANCELLED', 5).expect(409);
+                await check('ACCEPTED', 5, 'ASSIGNED');
+                await change('IN_PRODUCTION', 5).expect(200);
+                await check('IN_PRODUCTION', 6, 'IN_PRODUCTION');
+                await change('CANCELLED', 6).expect(409);
                 await progress(first, a).expect(403);
                 await progress(first, other).expect(404);
                 await progress(first, owner, 0, 'CANCELLED').expect(400);
@@ -797,18 +827,18 @@ describe.skipIf(!databaseUrl)(
                   allocatedQuantity: 12,
                 });
                 await progress(first, owner, 0, 'IN_PRODUCTION').expect(409);
-                await change('DELIVERED', 6).expect(409);
-                await check('IN_PRODUCTION', 6, 'COMPLETED', 'IN_PRODUCTION');
+                await change('DELIVERED', 7).expect(409);
+                await check('IN_PRODUCTION', 7, 'COMPLETED', 'IN_PRODUCTION');
                 await progress(second, other).expect(200);
-                await check('IN_PRODUCTION', 7, 'COMPLETED');
-                await change('DELIVERED', 6).expect(409);
-                await change('DELIVERED', 7).expect(200);
+                await check('IN_PRODUCTION', 8, 'COMPLETED');
+                await change('DELIVERED', 7).expect(409);
+                await change('DELIVERED', 8).expect(200);
                 await progress(first).expect(409);
-                await change('DELIVERED', 8).expect(409);
-                await check('DELIVERED', 8, 'COMPLETED');
+                await change('DELIVERED', 9).expect(409);
+                await check('DELIVERED', 9, 'COMPLETED');
               });
               it('retains both completions and accepts only one concurrent delivery', async () => {
-                await change('IN_PRODUCTION', 4).expect(200);
+                await change('IN_PRODUCTION', 5).expect(200);
                 expect(
                   statuses(
                     await race(progress(first), progress(second, other, 1), {
@@ -816,20 +846,20 @@ describe.skipIf(!databaseUrl)(
                     }),
                   ),
                 ).toEqual([200, 200]);
-                await check('IN_PRODUCTION', 7, 'COMPLETED');
+                await check('IN_PRODUCTION', 8, 'COMPLETED');
                 expect(
                   statuses(
                     await race(
-                      change('DELIVERED', 7),
-                      change('DELIVERED', 7, 1),
+                      change('DELIVERED', 8),
+                      change('DELIVERED', 8, 1),
                       { rfqId: id },
                     ),
                   ),
                 ).toEqual([200, 409]);
-                await check('DELIVERED', 8, 'COMPLETED');
+                await check('DELIVERED', 9, 'COMPLETED');
               }, 15000);
               it('serializes duplicate completion and the final completion against stale delivery', async () => {
-                await change('IN_PRODUCTION', 4).expect(200);
+                await change('IN_PRODUCTION', 5).expect(200);
                 expect(
                   statuses(
                     await race(progress(first), progress(first, owner, 1), {
@@ -837,14 +867,14 @@ describe.skipIf(!databaseUrl)(
                     }),
                   ),
                 ).toEqual([200, 409]);
-                await check('IN_PRODUCTION', 6, 'COMPLETED', 'IN_PRODUCTION');
+                await check('IN_PRODUCTION', 7, 'COMPLETED', 'IN_PRODUCTION');
                 const [last, delivery] = await race(
                   progress(second, other),
-                  change('DELIVERED', 6, 1),
+                  change('DELIVERED', 7, 1),
                   { rfqId: id },
                 );
                 expect([last.status, delivery.status]).toEqual([200, 409]);
-                await check('IN_PRODUCTION', 7, 'COMPLETED');
+                await check('IN_PRODUCTION', 8, 'COMPLETED');
               }, 15000);
               it('serializes buyer production start against admin cancellation', async () => {
                 const admin = randomUUID();
@@ -860,49 +890,49 @@ describe.skipIf(!databaseUrl)(
                 });
                 const token = await login(admin);
                 const results = await race(
-                  change('IN_PRODUCTION', 4),
-                  change('CANCELLED', 4, 1, token),
+                  change('IN_PRODUCTION', 5),
+                  change('CANCELLED', 5, 1, token),
                   { rfqId: id },
                 );
                 expect(statuses(results)).toEqual([200, 409]);
                 const status =
                   results[0].status === 200 ? 'IN_PRODUCTION' : 'CANCELLED';
-                await check(status, 5, status);
+                await check(status, 6, status);
               }, 15000);
               it('cancels assigned work and blocks updates after cancellation', async () => {
-                await change('CANCELLED', 4).expect(200);
+                await change('CANCELLED', 5).expect(200);
                 await progress(first).expect(409);
-                await change('IN_PRODUCTION', 5).expect(409);
-                await check('CANCELLED', 5, 'CANCELLED');
+                await change('IN_PRODUCTION', 6).expect(409);
+                await check('CANCELLED', 6, 'CANCELLED');
               });
               it('prevents delivery if an accepted workshop has lost its allocation', async () => {
-                await change('IN_PRODUCTION', 4).expect(200);
+                await change('IN_PRODUCTION', 5).expect(200);
                 await progress(first).expect(200);
                 await clients[0].orderAllocation.delete({
                   where: { id: second },
                 });
-                await change('DELIVERED', 6).expect(409);
+                await change('DELIVERED', 7).expect(409);
                 expect(await state()).toMatchObject({
                   status: 'IN_PRODUCTION',
-                  version: 6,
+                  version: 7,
                   deliveredAt: null,
                 });
               });
               it('supports legacy assigned work only while the RFQ is in production', async () => {
                 await clients[0].rfq.update({
                   where: { id },
-                  data: { status: 'IN_PRODUCTION', version: 5 },
+                  data: { status: 'IN_PRODUCTION', version: 6 },
                 });
                 await progress(first).expect(409);
                 await progress(first, owner, 0, 'IN_PRODUCTION').expect(200);
                 await progress(first).expect(200);
-                await check('IN_PRODUCTION', 7, 'COMPLETED', 'ASSIGNED');
+                await check('IN_PRODUCTION', 8, 'COMPLETED', 'ASSIGNED');
               });
               it.each(['buyer', 'artisan'])(
                 'rolls back %s updates when the RFQ update fails',
                 async (actor) => {
                   if (actor === 'artisan')
-                    await change('IN_PRODUCTION', 4).expect(200);
+                    await change('IN_PRODUCTION', 5).expect(200);
                   await administrator!.query(`
                   CREATE FUNCTION reject_progress() RETURNS trigger LANGUAGE plpgsql AS $$
                   BEGIN RETURN NULL; END; $$;
@@ -912,11 +942,11 @@ describe.skipIf(!databaseUrl)(
                   try {
                     if (actor === 'artisan') {
                       await progress(first).expect(409);
-                      await check('IN_PRODUCTION', 5, 'IN_PRODUCTION');
+                      await check('IN_PRODUCTION', 6, 'IN_PRODUCTION');
                     } else {
-                      await change('IN_PRODUCTION', 4).expect(409);
-                      await change('CANCELLED', 4).expect(409);
-                      await check('ACCEPTED', 4, 'ASSIGNED');
+                      await change('IN_PRODUCTION', 5).expect(409);
+                      await change('CANCELLED', 5).expect(409);
+                      await check('ACCEPTED', 5, 'ASSIGNED');
                     }
                   } finally {
                     await administrator!.query(
@@ -935,6 +965,8 @@ describe.skipIf(!databaseUrl)(
                 acceptedAt: expect.any(String),
                 version: 4,
               });
+              expect(await assigned()).toEqual([]);
+              await allocate(split).expect(201);
               expect(await assigned()).toEqual(
                 expect.arrayContaining(
                   split.map((line) => ({ ...line, status: 'ASSIGNED' })),
@@ -955,7 +987,7 @@ describe.skipIf(!databaseUrl)(
               await accept(split, 0, 4).expect(409);
               await withdraw(left).expect(409);
               expect(await assigned()).toHaveLength(2);
-              expect((await state()).version).toBe(4);
+              expect((await state()).version).toBe(5);
             });
             it('rejects wrong actors, stale versions and malformed or inaccurate splits without writes', async () => {
               await api(0)
@@ -965,6 +997,18 @@ describe.skipIf(!databaseUrl)(
               await accept([item(left)], 0, 3, owner).expect(403);
               await accept([item(left)], 0, 3, b).expect(404);
               await accept([item(left)], 0, 2).expect(409);
+              await accept([item(left), item(left.toUpperCase())]).expect(400);
+              await accept([item(randomUUID())]).expect(400);
+              await clients[0].bid.update({
+                where: { id: left },
+                data: { offeredQuantity: 10 },
+              });
+              await accept([item(left)]).expect(400);
+              await accept([item(left), item(right)]).expect(201);
+              await allocate([item(left, 10), item(right, 20)], 4, a).expect(
+                403,
+              );
+              await allocate([item(left, 10), item(right, 20)], 3).expect(409);
               for (const bad of [
                 [],
                 [null],
@@ -972,26 +1016,21 @@ describe.skipIf(!databaseUrl)(
                 [item(left, 0)],
                 [item(left, -1)],
                 [item(right, 1.5)],
-                [item(left, 29)],
-                [item(left, 20), item(right, 11)],
-                [item(left, 15), item(left.toUpperCase(), 15)],
+                [item(right, 29)],
+                [item(right, 30)],
+                [item(left, 10), item(right, 21)],
+                [item(left, 10), item(left.toUpperCase(), 20)],
                 [item(randomUUID())],
-              ]) {
-                await accept(bad).expect(400);
-              }
-              await clients[0].bid.update({
-                where: { id: left },
-                data: { offeredQuantity: 10 },
-              });
-              await accept([item(left, 11), item(right, 19)]).expect(400);
+                [item(left, 11), item(right, 19)],
+              ])
+                await allocate(bad).expect(400);
               expect(await assigned()).toHaveLength(0);
               expect(await state()).toMatchObject({
-                status: 'BIDDING',
-                version: 3,
-                acceptedAt: null,
+                status: 'ACCEPTED',
+                version: 4,
               });
               expect(
-                (await bids()).every((bid) => bid.status === 'SUBMITTED'),
+                (await bids()).every((bid) => bid.status === 'ACCEPTED'),
               ).toBe(true);
             });
             it('rejects a real bid belonging to a different RFQ', async () => {
@@ -1026,6 +1065,7 @@ describe.skipIf(!databaseUrl)(
                 ]),
               );
               expect((await list(other).expect(200)).body).toEqual([]);
+              await allocate([item(left)], 5).expect(201);
               expect(await assigned()).toMatchObject([item(left)]);
             });
             it.each(['same', 'different'])(
@@ -1039,12 +1079,19 @@ describe.skipIf(!databaseUrl)(
                 expect(statuses(responses)).toEqual([201, 409]);
                 const winner =
                   responses[0].status === 201 || mode === 'same' ? left : right;
+                expect(await assigned()).toEqual([]);
+                const plans = await race(
+                  allocate([item(winner)]),
+                  allocate([item(winner)], 4, adminToken, 1),
+                  { rfqId: id },
+                );
+                expect(statuses(plans)).toEqual([201, 409]);
                 expect(await assigned()).toEqual([
                   { ...item(winner), status: 'ASSIGNED' },
                 ]);
                 expect(await state()).toMatchObject({
                   status: 'ACCEPTED',
-                  version: 4,
+                  version: 5,
                 });
                 for (const bid of await bids())
                   expect(bid.status).toBe(
@@ -1066,6 +1113,9 @@ describe.skipIf(!databaseUrl)(
                 status: won ? 'ACCEPTED' : 'BIDDING',
                 version: 4,
               });
+              expect(await assigned()).toEqual([]);
+              if (won)
+                await allocate([item(left, 15), item(right, 15)]).expect(201);
               const rows = await assigned();
               expect(rows).toHaveLength(won ? 2 : 0);
               expect(
@@ -1080,7 +1130,7 @@ describe.skipIf(!databaseUrl)(
                       : 'SUBMITTED',
                 );
             }, 15000);
-            it('rolls back RFQ, bids and all assignments if the last line cannot be inserted', async () => {
+            it('preserves accepted bids but rolls back all assignments if the last line cannot be inserted', async () => {
               await administrator!.query(`
                 CREATE FUNCTION skip_allocation() RETURNS trigger LANGUAGE plpgsql AS $$
                 BEGIN
@@ -1092,15 +1142,16 @@ describe.skipIf(!databaseUrl)(
                 FOR EACH ROW EXECUTE FUNCTION skip_allocation('${right}');
               `);
               try {
-                await accept([item(left, 15), item(right, 15)]).expect(409);
+                await accept([item(left), item(right)]).expect(201);
+                await allocate([item(left, 15), item(right, 15)]).expect(409);
                 expect(await assigned()).toEqual([]);
                 expect(await state()).toMatchObject({
-                  version: 3,
-                  status: 'BIDDING',
-                  acceptedAt: null,
+                  version: 4,
+                  status: 'ACCEPTED',
+                  acceptedAt: expect.any(Date),
                 });
                 expect(
-                  (await bids()).every((bid) => bid.status === 'SUBMITTED'),
+                  (await bids()).every((bid) => bid.status === 'ACCEPTED'),
                 ).toBe(true);
               } finally {
                 await administrator!.query(

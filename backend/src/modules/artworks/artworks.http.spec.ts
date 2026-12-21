@@ -84,7 +84,7 @@ describe('Artwork management HTTP contract', () => {
       .expect(200)
       .expect((res) => expect(res.body.stockQuantity).toBe(15));
     expect(service.adjustInventory).toHaveBeenCalledWith(
-      ownerId,
+      { id: ownerId, role: 'ARTISAN' },
       artworkId,
       expect.objectContaining({ delta: 10 }),
     );

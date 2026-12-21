@@ -16,6 +16,7 @@ import { RfqsService } from '../rfqs/rfqs.service.js';
 import { AllocationsService } from './allocations.service.js';
 import {
   AcceptBidsDto,
+  AllocateBidsDto,
   UpdateAllocationStatusDto,
 } from './dto/allocations.dto.js';
 
@@ -36,6 +37,21 @@ export class AllocationsController {
     @Body() dto: AcceptBidsDto,
   ) {
     return this.allocations.accept(userId, rfqId, dto);
+  }
+
+  @Roles(UserRole.ADMIN)
+  @Get('admin/rfqs/:rfqId/accepted-bids')
+  acceptedBids(@Param('rfqId', ParseUUIDPipe) rfqId: string) {
+    return this.allocations.acceptedBids(rfqId);
+  }
+
+  @Roles(UserRole.ADMIN)
+  @Post('admin/rfqs/:rfqId/allocations')
+  allocate(
+    @Param('rfqId', ParseUUIDPipe) rfqId: string,
+    @Body() dto: AllocateBidsDto,
+  ) {
+    return this.allocations.allocate(rfqId, dto);
   }
 
   @Get('rfqs/:rfqId/allocations')

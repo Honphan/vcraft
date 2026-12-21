@@ -1,3 +1,4 @@
+import { ApiImageUpload } from '../../storage/upload-api.js';
 import type { AuthUser } from '../../common/types/auth-user.js';
 import {
   Body,
@@ -15,7 +16,7 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { FilesInterceptor } from '@nestjs/platform-express';
-import { ApiBearerAuth, ApiConsumes, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
 import { Public } from '../../common/decorators/public.decorator.js';
 import { Roles } from '../../common/decorators/roles.decorator.js';
@@ -78,11 +79,11 @@ export class ArtworksController {
   @Roles(UserRole.ARTISAN)
   @Patch(':id/inventory')
   adjustInventory(
-    @CurrentUser('id') userId: string,
+    @CurrentUser() user: AuthUser,
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: AdjustArtworkInventoryDto,
   ) {
-    return this.artworks.adjustInventory(userId, id, dto);
+    return this.artworks.adjustInventory(user, id, dto);
   }
 
   @ApiBearerAuth()
@@ -97,7 +98,7 @@ export class ArtworksController {
   }
 
   @ApiBearerAuth()
-  @ApiConsumes('multipart/form-data')
+  @ApiImageUpload()
   @Roles(UserRole.ARTISAN, UserRole.ADMIN)
   @Post(':id/images')
   @UseInterceptors(
@@ -121,5 +122,21 @@ export class ArtworksController {
     @Param('imageId', ParseUUIDPipe) imageId: string,
   ) {
     return this.artworks.removeImage(userId, id, imageId);
+  }
+}
+
+@ApiTags('admin / artworks')
+@ApiBearerAuth()
+@Roles(UserRole.ADMIN)
+@Controller('admin/artworks')
+export class AdminArtworksController {
+  constructor(private readonly artworks: ArtworksService) {}
+  @Patch(':id/inventory')
+  adjust(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: AdjustArtworkInventoryDto,
+  ) {
+    return this.artworks.adjustInventory(user, id, dto);
   }
 }

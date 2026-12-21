@@ -19,6 +19,7 @@ const workshopId = '6f1eaa31-60ab-46d6-a822-4f109f7ada9b';
 const artworkId = '595a8d95-626d-438f-b0bd-5aa8e1f88d3d';
 const initial = {
   id: artworkId,
+  workshop: { approvalStatus: WorkshopApproval.APPROVED },
   workshopId,
   saleEnabled: false,
   stockQuantity: 5,
@@ -30,7 +31,9 @@ function setup(overrides: Partial<typeof initial> = {}) {
   const tx = {
     $queryRaw: vi
       .fn()
-      .mockResolvedValueOnce([{ id: workshopId }])
+      .mockResolvedValueOnce([
+        { id: workshopId, approvalStatus: WorkshopApproval.APPROVED },
+      ])
       .mockResolvedValue([{ id: artworkId }]),
     artwork: {
       findUniqueOrThrow: vi.fn().mockResolvedValue(artwork),
@@ -155,7 +158,9 @@ describe('Artwork sale price invariants', () => {
     const { service, tx } = setup();
     tx.$queryRaw
       .mockReset()
-      .mockResolvedValueOnce([{ id: workshopId }])
+      .mockResolvedValueOnce([
+        { id: workshopId, approvalStatus: WorkshopApproval.APPROVED },
+      ])
       .mockResolvedValueOnce([]);
     await expect(
       service.update(ownerId, artworkId, { displayPrice: 50000 }),
@@ -191,7 +196,11 @@ describe('Artwork sale price invariants', () => {
 describe('Artwork inventory adjustments', () => {
   it('adds stock atomically and protects against Int overflow', async () => {
     const { service, tx } = setup();
-    await service.adjustInventory(ownerId, artworkId, { delta: 10 });
+    await service.adjustInventory(
+      { id: ownerId, role: 'ARTISAN', email: 'owner@test.invalid' },
+      artworkId,
+      { delta: 10 },
+    );
     expect(tx.artwork.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: expect.objectContaining({
@@ -205,7 +214,11 @@ describe('Artwork inventory adjustments', () => {
 
   it('subtracts only when the current DB stock is sufficient', async () => {
     const { service, tx } = setup();
-    await service.adjustInventory(ownerId, artworkId, { delta: -3 });
+    await service.adjustInventory(
+      { id: ownerId, role: 'ARTISAN', email: 'owner@test.invalid' },
+      artworkId,
+      { delta: -3 },
+    );
     expect(tx.artwork.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: expect.objectContaining({
@@ -223,7 +236,11 @@ describe('Artwork inventory adjustments', () => {
       const { service, tx } = setup();
       tx.artwork.updateMany.mockResolvedValueOnce({ count: 0 });
       await expect(
-        service.adjustInventory(ownerId, artworkId, { delta }),
+        service.adjustInventory(
+          { id: ownerId, role: 'ARTISAN', email: 'owner@test.invalid' },
+          artworkId,
+          { delta },
+        ),
       ).rejects.toBeInstanceOf(ConflictException);
       expect(tx.artwork.update).not.toHaveBeenCalled();
     },
@@ -236,7 +253,11 @@ describe('Artwork inventory adjustments', () => {
       .mockResolvedValueOnce(artwork)
       .mockResolvedValueOnce(updated);
     await expect(
-      service.adjustInventory(ownerId, artworkId, { delta: 10 }),
+      service.adjustInventory(
+        { id: ownerId, role: 'ARTISAN', email: 'owner@test.invalid' },
+        artworkId,
+        { delta: 10 },
+      ),
     ).resolves.toMatchObject({ stockQuantity: 15 });
   });
 
@@ -244,10 +265,16 @@ describe('Artwork inventory adjustments', () => {
     const { service, tx } = setup();
     tx.$queryRaw
       .mockReset()
-      .mockResolvedValueOnce([{ id: workshopId }])
+      .mockResolvedValueOnce([
+        { id: workshopId, approvalStatus: WorkshopApproval.APPROVED },
+      ])
       .mockResolvedValueOnce([]);
     await expect(
-      service.adjustInventory(ownerId, artworkId, { delta: 1 }),
+      service.adjustInventory(
+        { id: ownerId, role: 'ARTISAN', email: 'owner@test.invalid' },
+        artworkId,
+        { delta: 1 },
+      ),
     ).rejects.toBeInstanceOf(NotFoundException);
     expect(tx.artwork.updateMany).not.toHaveBeenCalled();
   });

@@ -317,7 +317,7 @@ export class OrdersService {
       throw new ServiceUnavailableException('Không thể hoàn tất checkout');
     } catch (error) {
       if (error instanceof HttpException) throw error;
-      // Không để PrismaExceptionFilter toàn cục trả meta/chi tiết DB của đơn hàng.
+      // Chỉ trả thông báo chung, không ghi chi tiết lỗi DB vào log.
       this.logger.error('Checkout database operation failed');
       throw new InternalServerErrorException(
         'Không thể tạo đơn hàng, vui lòng thử lại với cùng Idempotency-Key',
