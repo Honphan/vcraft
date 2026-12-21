@@ -9,6 +9,7 @@ export const rfqKeys = {
   invited: (params: object) => ['rfqs', 'invited', params] as const,
   detail: (id: string) => ['rfqs', 'detail', id] as const,
   bids: (id: string) => ['rfqs', 'bids', id] as const,
+  allocations: (id: string) => ['rfqs', 'allocations', id] as const,
 }
 
 export const useMyRfqs = (params: RfqListParams = {}) =>
@@ -21,6 +22,9 @@ export const useRfq = (id: string) => useQuery({ queryKey: rfqKeys.detail(id), q
 
 export const useRfqBids = (id: string, enabled = true) =>
   useQuery({ queryKey: rfqKeys.bids(id), queryFn: () => rfqsApi.bids(id), enabled })
+
+export const useRfqAllocations = (id: string, enabled = true) =>
+  useQuery({ queryKey: rfqKeys.allocations(id), queryFn: () => rfqsApi.allocations(id), enabled })
 
 export function useCreateRfq() {
   const qc = useQueryClient()
@@ -35,6 +39,21 @@ export function useSendRfq(id: string) {
   return useMutation({
     mutationFn: ({ version, workshopIds }: { version: number; workshopIds?: string[] }) =>
       rfqsApi.send(id, version, workshopIds),
+    onSettled: () => qc.invalidateQueries({ queryKey: rfqKeys.all }),
+  })
+}
+
+export function useAcceptRfqBids(id: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({
+      version,
+      items,
+    }: {
+      version: number
+      items: { bidId: string; allocatedQuantity: number }[]
+    }) => rfqsApi.accept(id, version, items),
+    // Luôn tải lại để cập nhật version & trạng thái nếu 409 conflict
     onSettled: () => qc.invalidateQueries({ queryKey: rfqKeys.all }),
   })
 }

@@ -1,9 +1,17 @@
 import { api } from '@/lib/api-client'
 import type { Bid, OrderAllocation, Paginated, PaginationParams, Rfq } from '@/types/api'
-import type { RfqStatus } from '@/types/enums'
+import type { AllocationStatus, RfqStatus } from '@/types/enums'
 import type { RfqInput } from './schemas'
 
 export type RfqListParams = PaginationParams & { status?: RfqStatus }
+
+export interface RfqAllocationItem extends OrderAllocation {
+  bid?: Pick<Bid, 'id' | 'unitPrice' | 'leadDays' | 'offeredQuantity' | 'status' | 'workshop'>
+}
+
+export type ArtisanAllocationTargetStatus =
+  | typeof AllocationStatus.IN_PRODUCTION
+  | typeof AllocationStatus.COMPLETED
 
 export const rfqsApi = {
   // Buyer
@@ -16,10 +24,13 @@ export const rfqsApi = {
     api.patch<Rfq>(`/rfqs/${id}/status`, { version, status }).then((r) => r.data),
   bids: (id: string) => api.get<Bid[]>(`/rfqs/${id}/bids`).then((r) => r.data),
   accept: (id: string, version: number, items: { bidId: string; allocatedQuantity: number }[]) =>
-    api.post(`/rfqs/${id}/accept`, { version, items }).then((r) => r.data),
-  allocations: (id: string) => api.get<OrderAllocation[]>(`/rfqs/${id}/allocations`).then((r) => r.data),
+    api.post<Rfq>(`/rfqs/${id}/accept`, { version, items }).then((r) => r.data),
+  allocations: (id: string) =>
+    api.get<RfqAllocationItem[]>(`/rfqs/${id}/allocations`).then((r) => r.data),
 
   // Artisan
   invited: (params: RfqListParams) =>
     api.get<Paginated<Rfq>>('/rfqs/invited', { params }).then((r) => r.data),
+  updateAllocationStatus: (allocationId: string, status: ArtisanAllocationTargetStatus) =>
+    api.patch<OrderAllocation>(`/allocations/${allocationId}/status`, { status }).then((r) => r.data),
 }
