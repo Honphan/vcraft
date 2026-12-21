@@ -1,6 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect } from 'react'
-import { traceabilityApi, type CreateBatchInput, type CreateStepInput } from './api'
+import {
+  traceabilityApi,
+  type CreateBatchInput,
+  type CreateStepInput,
+  type UpdateBatchInput,
+} from './api'
 
 export const batchKeys = {
   all: ['batches'] as const,
@@ -43,10 +48,38 @@ export function useCreateBatch() {
   })
 }
 
+export function useUpdateBatch(batchId: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (body: UpdateBatchInput) => traceabilityApi.update(batchId, body),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: batchKeys.detail(batchId) })
+      void qc.invalidateQueries({ queryKey: batchKeys.mine })
+    },
+  })
+}
+
 export function useAddStep(batchId: string) {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (body: CreateStepInput) => traceabilityApi.addStep(batchId, body),
+    onSuccess: () => qc.invalidateQueries({ queryKey: batchKeys.detail(batchId) }),
+  })
+}
+
+export function useRemoveStep(batchId: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (stepId: string) => traceabilityApi.removeStep(batchId, stepId),
+    onSuccess: () => qc.invalidateQueries({ queryKey: batchKeys.detail(batchId) }),
+  })
+}
+
+export function useUploadStepImages(batchId: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ stepId, files }: { stepId: string; files: File[] }) =>
+      traceabilityApi.uploadStepImages(batchId, stepId, files),
     onSuccess: () => qc.invalidateQueries({ queryKey: batchKeys.detail(batchId) }),
   })
 }
