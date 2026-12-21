@@ -13,6 +13,13 @@ describe('ArtworksService.remove', () => {
 
   function setup() {
     const prisma = {
+      $transaction: vi.fn((callback) => callback(prisma)),
+      $queryRaw: vi.fn(),
+      productionStepImage: {
+        findMany: vi
+          .fn()
+          .mockResolvedValue([{ cloudinaryPublicId: 'steps/file' }]),
+      },
       artwork: {
         findFirst: vi.fn().mockResolvedValue({ id: artworkId, workshopId }),
         delete: vi.fn().mockResolvedValue({ id: artworkId }),
@@ -29,7 +36,10 @@ describe('ArtworksService.remove', () => {
     const workshops = {
       requireOwnWorkshop: vi.fn().mockResolvedValue({ id: workshopId }),
     };
-    const images = { remove: vi.fn().mockResolvedValue(undefined) };
+    const images = {
+      remove: vi.fn().mockResolvedValue(undefined),
+      removeReference: vi.fn(),
+    };
     const service = new ArtworksService(
       prisma as unknown as PrismaService,
       workshops as unknown as WorkshopsService,
@@ -57,6 +67,7 @@ describe('ArtworksService.remove', () => {
     expect(images.remove).toHaveBeenCalledTimes(2);
     expect(images.remove).toHaveBeenCalledWith('artworks/image-1');
     expect(images.remove).toHaveBeenCalledWith('artworks/image-2');
+    expect(images.removeReference).toHaveBeenCalledWith('steps/file');
   });
 
   it('chỉ dọn ảnh sau khi thao tác xóa DB hoàn tất thành công', async () => {

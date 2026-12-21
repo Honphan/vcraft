@@ -18,7 +18,7 @@ export const configuration = () => ({
   },
   upload: {
     dir: process.env.UPLOAD_DIR ?? 'uploads',
-    maxMb: Number(process.env.MAX_UPLOAD_MB ?? 10),
+    maxMb: Math.min(5, Math.max(1, Number(process.env.MAX_UPLOAD_MB) || 5)),
     publicBaseUrl: process.env.PUBLIC_BASE_URL ?? 'http://localhost:3000',
   },
   storage: {

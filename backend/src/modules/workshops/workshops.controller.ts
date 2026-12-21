@@ -1,3 +1,4 @@
+import type { AuthUser } from '../../common/types/auth-user.js';
 import {
   Body,
   Controller,
@@ -61,14 +62,20 @@ export class WorkshopsController {
   @ApiBearerAuth()
   @Roles(UserRole.ARTISAN)
   @Post('me')
-  createMine(@CurrentUser('id') userId: string, @Body() dto: CreateWorkshopDto) {
+  createMine(
+    @CurrentUser('id') userId: string,
+    @Body() dto: CreateWorkshopDto,
+  ) {
     return this.workshops.createMine(userId, dto);
   }
 
   @ApiBearerAuth()
   @Roles(UserRole.ARTISAN)
   @Patch('me')
-  updateMine(@CurrentUser('id') userId: string, @Body() dto: UpdateWorkshopDto) {
+  updateMine(
+    @CurrentUser('id') userId: string,
+    @Body() dto: UpdateWorkshopDto,
+  ) {
     return this.workshops.updateMine(userId, dto);
   }
 
@@ -80,10 +87,10 @@ export class WorkshopsController {
     FilesInterceptor('images', MAX_IMAGES_PER_REQUEST, imageUploadOptions),
   )
   addImages(
-    @CurrentUser('id') userId: string,
+    @CurrentUser() user: AuthUser,
     @UploadedFiles() files: Express.Multer.File[],
   ) {
-    return this.workshops.addImages(userId, files ?? []);
+    return this.workshops.addImages(user, files ?? []);
   }
 
   @ApiBearerAuth()
@@ -114,6 +121,19 @@ export class AdminWorkshopsController {
   @Get()
   list(@Query() query: AdminListWorkshopsQueryDto) {
     return this.workshops.listForAdmin(query);
+  }
+
+  @Post(':id/images')
+  @ApiConsumes('multipart/form-data')
+  @UseInterceptors(
+    FilesInterceptor('images', MAX_IMAGES_PER_REQUEST, imageUploadOptions),
+  )
+  addImages(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @UploadedFiles() files: Express.Multer.File[],
+  ) {
+    return this.workshops.addImages(user, files ?? [], id);
   }
 
   @Patch(':id/review')

@@ -71,6 +71,7 @@ services:
     volumes:
       - uploads:/app/uploads
       - payment-receipts:/app/payment-receipts
+      - cloudinary-cleanup:/app/cloudinary-cleanup
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -95,3 +96,4 @@ volumes:
   pgdata:
   uploads:
   payment-receipts:
+  cloudinary-cleanup:

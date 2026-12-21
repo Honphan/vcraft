@@ -1,3 +1,4 @@
+import type { AuthUser } from '../../common/types/auth-user.js';
 import {
   Body,
   Controller,
@@ -15,7 +16,12 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { FilesInterceptor } from '@nestjs/platform-express';
-import { ApiBearerAuth, ApiConsumes, ApiProduces, ApiTags } from '@nestjs/swagger';
+import {
+  ApiBearerAuth,
+  ApiConsumes,
+  ApiProduces,
+  ApiTags,
+} from '@nestjs/swagger';
 import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
 import { Public } from '../../common/decorators/public.decorator.js';
 import { Roles } from '../../common/decorators/roles.decorator.js';
@@ -111,18 +117,19 @@ export class ProductionBatchesController {
     return this.batches.removeStep(userId, id, stepId);
   }
 
+  @Roles(UserRole.ARTISAN, UserRole.ADMIN)
   @Post(':id/steps/:stepId/images')
   @ApiConsumes('multipart/form-data')
   @UseInterceptors(
     FilesInterceptor('images', MAX_IMAGES_PER_REQUEST, imageUploadOptions),
   )
   addStepImages(
-    @CurrentUser('id') userId: string,
+    @CurrentUser() user: AuthUser,
     @Param('id', ParseUUIDPipe) id: string,
     @Param('stepId', ParseUUIDPipe) stepId: string,
     @UploadedFiles() files: Express.Multer.File[],
   ) {
-    return this.batches.addStepImages(userId, id, stepId, files ?? []);
+    return this.batches.addStepImages(user, id, stepId, files ?? []);
   }
 }
 
@@ -136,5 +143,19 @@ export class TraceController {
   @Get(':batchCode')
   trace(@Param('batchCode') batchCode: string) {
     return this.batches.traceByCode(batchCode);
+  }
+}
+
+@ApiTags('public / trace')
+@Public()
+@Controller('v1/trace/images')
+export class TraceImagesController {
+  constructor(private readonly batches: ProductionBatchesService) {}
+
+  @Get(':imageId')
+  @Header('Cache-Control', 'private, no-store')
+  @Header('X-Content-Type-Options', 'nosniff')
+  image(@Param('imageId', ParseUUIDPipe) imageId: string) {
+    return this.batches.traceImage(imageId);
   }
 }

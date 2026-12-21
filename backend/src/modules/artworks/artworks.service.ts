@@ -1,3 +1,5 @@
+import type { AuthUser } from '../../common/types/auth-user.js';
+import { uploadGallery, workshopAccess } from '../../storage/gallery-upload.js';
 import {
   BadRequestException,
   ConflictException,
@@ -203,12 +205,27 @@ export class ArtworksService {
 
   async remove(ownerId: string, id: string) {
     await this.requireOwnArtwork(ownerId, id);
-    const images = await this.prisma.artworkImage.findMany({
-      where: { artworkId: id },
-      select: { cloudinaryPublicId: true },
-    });
     try {
-      await this.prisma.artwork.delete({ where: { id } });
+      const { images, steps } = await this.prisma.$transaction(async (tx) => {
+        await tx.$queryRaw`SELECT id FROM artworks WHERE id=${id}::uuid FOR UPDATE`;
+        const select = { cloudinaryPublicId: true };
+        const images = await tx.artworkImage.findMany({
+          where: { artworkId: id },
+          select,
+        });
+        const steps = await tx.productionStepImage.findMany({
+          where: { step: { batch: { artworkId: id } } },
+          select,
+        });
+        await tx.artwork.delete({ where: { id } });
+        return { images, steps };
+      });
+      await Promise.allSettled([
+        ...images.map((img) => this.images.remove(img.cloudinaryPublicId)),
+        ...steps.map((img) =>
+          this.images.removeReference(img.cloudinaryPublicId),
+        ),
+      ]);
     } catch (error) {
       // Giữ FK làm chốt kiểm tra cả khi đơn hàng được tạo đồng thời với thao tác xóa.
       if (
@@ -221,37 +238,29 @@ export class ArtworksService {
       }
       throw error;
     }
-    await Promise.all(
-      images.map((img) => this.images.remove(img.cloudinaryPublicId)),
-    );
   }
 
-  async addImages(ownerId: string, id: string, files: Express.Multer.File[]) {
-    const artwork = await this.requireOwnArtwork(ownerId, id);
-    const start = await this.prisma.artworkImage.count({
-      where: { artworkId: id },
-    });
-    const processed = await Promise.all(
-      files.map((f) => this.images.processAndStore(f, `artworks/${id}`)),
-    );
-    await this.prisma.artworkImage.createMany({
-      data: processed.map((img, i) => ({
-        artworkId: id,
-        cloudinaryPublicId: img.key,
-        url: img.url,
-        sortOrder: start + i,
-      })),
-    });
-    // Ảnh đầu tiên làm ảnh bìa nếu chưa có
-    if (!artwork.coverUrl && processed[0]) {
-      await this.prisma.artwork.update({
-        where: { id },
-        data: { coverUrl: processed[0].url },
-      });
-    }
-    return this.prisma.artworkImage.findMany({
-      where: { artworkId: id },
-      orderBy: { sortOrder: 'asc' },
+  async addImages(user: AuthUser, id: string, files: Express.Multer.File[]) {
+    const where = { artworkId: id };
+    return uploadGallery(this.prisma, this.images, files, {
+      parent: Prisma.sql`SELECT w.id FROM artworks a JOIN workshops w ON w.id=a.workshop_id WHERE a.id=${id}::uuid AND ${workshopAccess(user)}`,
+      folder: `artworks/${id}`,
+      limit: 10,
+      orders: (db) =>
+        db.artworkImage.findMany({ where, select: { sortOrder: true } }),
+      save: async (tx, rows) => {
+        await tx.artworkImage.createMany({
+          data: rows.map((row) => ({ ...row, ...where })),
+        });
+        await tx.artwork.updateMany({
+          where: { id, coverUrl: null },
+          data: { coverUrl: rows[0].url },
+        });
+        return tx.artworkImage.findMany({
+          where,
+          orderBy: { sortOrder: 'asc' },
+        });
+      },
     });
   }
 

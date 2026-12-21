@@ -311,6 +311,7 @@ model ProductionStep {
 }
 
 model ProductionStepImage {
+  legacyUrl         String? @map("legacy_url") @db.Text @ignore
   id                 String  @id @default(uuid()) @db.Uuid
   stepId             String  @map("step_id") @db.Uuid
   cloudinaryPublicId String  @unique @map("cloudinary_public_id") @db.VarChar(220)
@@ -335,6 +336,8 @@ model Rfq {
   quantity          Int
   requiredDate      DateTime? @map("required_date") @db.Date
   deliveryAddress   String?   @map("delivery_address") @db.VarChar(400)
+  legacyReferenceImageUrl String? @map("legacy_reference_image_url") @db.Text @ignore
+  referenceImagePublicId String? @map("reference_image_public_id") @db.VarChar(220)
   referenceImageUrl String?   @map("reference_image_url") @db.Text
   status            RfqStatus @default(DRAFT)
   /// Optimistic lock: mọi lần đổi trạng thái phải kèm version hiện tại

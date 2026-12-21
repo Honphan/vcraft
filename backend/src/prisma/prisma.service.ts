@@ -14,6 +14,7 @@ export class PrismaService
 {
   constructor(config: ConfigService) {
     super({
+      omit: { rfq: { referenceImagePublicId: true } },
       adapter: new PrismaPg({
         connectionString: config.getOrThrow<string>('databaseUrl'),
       }),
