@@ -15,6 +15,7 @@ import {
   UserRole,
 } from '../../generated/prisma/enums.js';
 import { lockRfq, type LockedRfq } from './rfq-lock.js';
+import { ImageProcessingService } from '../../storage/image-processing.service.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { WorkshopsService } from '../workshops/workshops.service.js';
 import type {
@@ -33,6 +34,7 @@ export class RfqsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly workshops: WorkshopsService,
+    private readonly images: ImageProcessingService,
   ) {}
 
   // ───────────── Buyer ─────────────
@@ -63,9 +65,14 @@ export class RfqsService {
     version: number,
   ) {
     const [draft] = await tx.$queryRaw<
-      { status: RfqStatus; version: number; artworkId: string | null }[]
+      {
+        status: RfqStatus;
+        version: number;
+        artworkId: string | null;
+        hasReference: boolean;
+      }[]
     >`
-      SELECT status, version, artwork_id AS "artworkId" FROM rfqs
+      SELECT status, version, artwork_id AS "artworkId", reference_image_url IS NOT NULL AS "hasReference" FROM rfqs
       WHERE id = ${id}::uuid AND buyer_id = ${buyerId}::uuid
       FOR UPDATE
     `;
@@ -85,6 +92,120 @@ export class RfqsService {
         data: { ...fields, version: { increment: 1 } },
       });
     });
+  }
+
+  async referenceImage(user: AuthUser, id: string) {
+    const access: Prisma.RfqWhereInput =
+      user.role === UserRole.ADMIN
+        ? {}
+        : user.role === UserRole.BUYER
+          ? { buyerId: user.id }
+          : user.role === UserRole.ARTISAN
+            ? {
+                status: {
+                  in: [
+                    RfqStatus.SENT,
+                    RfqStatus.BIDDING,
+                    RfqStatus.ACCEPTED,
+                    RfqStatus.IN_PRODUCTION,
+                    RfqStatus.DELIVERED,
+                  ],
+                },
+                invitations: {
+                  some: {
+                    workshop: {
+                      ownerId: user.id,
+                      approvalStatus: 'APPROVED',
+                      owner: { status: 'ACTIVE' },
+                    },
+                  },
+                },
+              }
+            : { OR: [] };
+    const rfq = await this.prisma.rfq.findFirst({
+      where: { id, ...access },
+      select: { referenceImagePublicId: true },
+    });
+    if (!rfq?.referenceImagePublicId)
+      throw new NotFoundException('Không tìm thấy ảnh');
+    return this.images.streamPrivate(rfq.referenceImagePublicId);
+  }
+
+  private async referenceDraft(buyerId: string, id: string, existing: boolean) {
+    const draft = await this.requireOwnRfq(buyerId, id);
+    if (draft.status !== RfqStatus.DRAFT)
+      throw new ConflictException('Chỉ được sửa ảnh của bản nháp');
+    if (!!draft.referenceImageUrl !== existing)
+      throw new ConflictException(
+        existing ? 'Chưa có ảnh tham chiếu' : 'Đã có ảnh tham chiếu',
+      );
+    return draft;
+  }
+
+  private async changeReference(
+    buyerId: string,
+    id: string,
+    version: number,
+    existing: boolean,
+    publicId: string | null,
+    url: string | null,
+  ) {
+    return this.prisma.$transaction(async (tx) => {
+      // Mỗi lần thay đổi ảnh đều tăng version, nên bản nháp bị sửa đồng thời sẽ trả 409.
+      const draft = await this.lockDraft(tx, buyerId, id, version);
+      if (draft.hasReference !== existing)
+        throw new ConflictException('Ảnh tham chiếu đã thay đổi');
+      await tx.$executeRaw`UPDATE rfqs SET legacy_reference_image_url=NULL WHERE id=${id}::uuid AND legacy_reference_image_url IS NOT NULL`;
+      return tx.rfq.update({
+        where: { id, buyerId, status: RfqStatus.DRAFT, version },
+        data: {
+          referenceImagePublicId: publicId,
+          referenceImageUrl: url,
+          version: { increment: 1 },
+        },
+        select: { id: true, referenceImageUrl: true, version: true },
+      });
+    });
+  }
+
+  async saveReference(
+    buyerId: string,
+    id: string,
+    file: Express.Multer.File,
+    replace: boolean,
+  ) {
+    const draft = await this.referenceDraft(buyerId, id, replace);
+    const stored = await this.images.storeReference(file, id);
+    const key = stored.publicId ?? stored.key;
+    const result = await this.changeReference(
+      buyerId,
+      id,
+      draft.version,
+      replace,
+      key,
+      `/api/rfqs/${id}/reference-image`,
+    ).catch(async (error) => {
+      await Promise.allSettled([this.images.removeReference(key)]);
+      throw error;
+    });
+    if (draft.referenceImagePublicId)
+      await this.images.removeReference(draft.referenceImagePublicId);
+    return result;
+  }
+
+  async removeReference(buyerId: string, id: string) {
+    const draft = await this.referenceDraft(buyerId, id, true);
+    const result = await this.changeReference(
+      buyerId,
+      id,
+      draft.version,
+      true,
+      null,
+      null,
+    );
+    if (draft.referenceImagePublicId)
+      await this.images.removeReference(draft.referenceImagePublicId);
+    return result;
   }
 
   send(buyerId: string, id: string, { version, workshopIds }: SendRfqDto) {
@@ -260,7 +381,10 @@ export class RfqsService {
   }
 
   async requireOwnRfq(buyerId: string, id: string) {
-    const rfq = await this.prisma.rfq.findFirst({ where: { id, buyerId } });
+    const rfq = await this.prisma.rfq.findFirst({
+      where: { id, buyerId },
+      omit: { referenceImagePublicId: false },
+    });
     if (!rfq) throw new NotFoundException('Không tìm thấy yêu cầu báo giá');
     return rfq;
   }

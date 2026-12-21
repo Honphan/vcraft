@@ -1,3 +1,4 @@
+import type { AuthUser } from '../../common/types/auth-user.js';
 import {
   Body,
   Controller,
@@ -97,17 +98,17 @@ export class ArtworksController {
 
   @ApiBearerAuth()
   @ApiConsumes('multipart/form-data')
-  @Roles(UserRole.ARTISAN)
+  @Roles(UserRole.ARTISAN, UserRole.ADMIN)
   @Post(':id/images')
   @UseInterceptors(
     FilesInterceptor('images', MAX_IMAGES_PER_REQUEST, imageUploadOptions),
   )
   addImages(
-    @CurrentUser('id') userId: string,
+    @CurrentUser() user: AuthUser,
     @Param('id', ParseUUIDPipe) id: string,
     @UploadedFiles() files: Express.Multer.File[],
   ) {
-    return this.artworks.addImages(userId, id, files ?? []);
+    return this.artworks.addImages(user, id, files ?? []);
   }
 
   @ApiBearerAuth()

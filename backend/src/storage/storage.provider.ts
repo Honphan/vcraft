@@ -1,18 +1,20 @@
-/**
- * Lớp trừu tượng lưu file. Bản hiện tại: LocalStorageProvider (ghi ra đĩa).
- * Muốn chuyển sang Cloudinary/S3: viết class mới implements StorageProvider
- * rồi đổi useClass trong storage.module.ts — các module khác không phải sửa.
- */
+/** Khóa nội bộ và URL của một file đã lưu. */
 export interface StoredFile {
-  /** Khóa duy nhất của file (lưu vào cột cloudinary_public_id) */
+  /** Khóa nội bộ của file */
   key: string;
-  /** URL công khai để frontend hiển thị */
+  publicId?: string;
+  /** URL công khai của ảnh trong album. */
   url: string;
 }
 
 export interface StorageProvider {
+  putPrivate?(
+    key: string,
+    data: Buffer,
+  ): Promise<Pick<StoredFile, 'key' | 'publicId'>>;
+  readPrivate?(key: string): Promise<import('node:stream').Readable>;
   put(key: string, data: Buffer, contentType: string): Promise<StoredFile>;
-  delete(key: string): Promise<void>;
+  delete(key: string, authenticated?: boolean): Promise<void>;
   publicUrl(key: string): string;
 }
 

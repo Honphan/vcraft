@@ -1,14 +1,21 @@
 import {
   Body,
   Controller,
+  Delete,
+  Put,
+  UploadedFile,
+  UseInterceptors,
   Get,
+  Header,
   Param,
   ParseUUIDPipe,
   Patch,
   Post,
   Query,
 } from '@nestjs/common';
-import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { imageUploadOptions } from '../../storage/upload.config.js';
+import { ApiBearerAuth, ApiConsumes, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
 import { Roles } from '../../common/decorators/roles.decorator.js';
 import type { AuthUser } from '../../common/types/auth-user.js';
@@ -36,7 +43,10 @@ export class RfqsController {
 
   @Roles(UserRole.BUYER)
   @Get('mine')
-  listMine(@CurrentUser('id') userId: string, @Query() query: ListRfqsQueryDto) {
+  listMine(
+    @CurrentUser('id') userId: string,
+    @Query() query: ListRfqsQueryDto,
+  ) {
     return this.rfqs.listMine(userId, query);
   }
 
@@ -50,7 +60,10 @@ export class RfqsController {
   }
 
   @Get(':id')
-  findOne(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
+  findOne(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
     return this.rfqs.findOne(user, id);
   }
 
@@ -62,6 +75,50 @@ export class RfqsController {
     @Body() dto: UpdateRfqDto,
   ) {
     return this.rfqs.update(userId, id, dto);
+  }
+
+  @Roles(UserRole.BUYER, UserRole.ADMIN, UserRole.ARTISAN)
+  @Get(':id/reference-image')
+  @Header('Cache-Control', 'private, no-store')
+  @Header('X-Content-Type-Options', 'nosniff')
+  referenceImage(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return this.rfqs.referenceImage(user, id);
+  }
+
+  @Roles(UserRole.BUYER)
+  @Post(':id/reference-image')
+  @ApiConsumes('multipart/form-data')
+  @UseInterceptors(FileInterceptor('image', imageUploadOptions))
+  addReference(
+    @CurrentUser('id') buyerId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @UploadedFile() file: Express.Multer.File,
+  ) {
+    return this.rfqs.saveReference(buyerId, id, file, false);
+  }
+
+  @Roles(UserRole.BUYER)
+  @Put(':id/reference-image')
+  @ApiConsumes('multipart/form-data')
+  @UseInterceptors(FileInterceptor('image', imageUploadOptions))
+  replaceReference(
+    @CurrentUser('id') buyerId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @UploadedFile() file: Express.Multer.File,
+  ) {
+    return this.rfqs.saveReference(buyerId, id, file, true);
+  }
+
+  @Roles(UserRole.BUYER)
+  @Delete(':id/reference-image')
+  removeReference(
+    @CurrentUser('id') buyerId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return this.rfqs.removeReference(buyerId, id);
   }
 
   @Roles(UserRole.BUYER)

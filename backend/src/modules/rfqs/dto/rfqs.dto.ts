@@ -1,4 +1,4 @@
-import { IntersectionType, OmitType, PartialType } from '@nestjs/swagger';
+import { IntersectionType, PartialType } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
   ArrayMinSize,
@@ -10,7 +10,6 @@ import {
   IsInt,
   IsOptional,
   IsString,
-  IsUrl,
   IsUUID,
   MaxLength,
   Min,
@@ -50,10 +49,6 @@ export class CreateRfqDto {
   @IsString()
   @MaxLength(400)
   deliveryAddress?: string;
-
-  @IsOptional()
-  @IsUrl({ require_tld: false })
-  referenceImageUrl?: string;
 }
 
 /** Mọi thao tác đổi trạng thái đều gửi kèm version đang thấy (optimistic lock). */
@@ -64,7 +59,7 @@ export class VersionedDto {
 }
 
 export class UpdateRfqDto extends IntersectionType(
-  PartialType(OmitType(CreateRfqDto, ['referenceImageUrl'] as const)),
+  PartialType(CreateRfqDto),
   VersionedDto,
 ) {}
 
