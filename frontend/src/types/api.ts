@@ -89,11 +89,14 @@ export interface Artwork {
   paperType: string | null
   technique: string | null
   displayPrice: string | null
+  saleEnabled: boolean
+  stockQuantity: number
   coverUrl: string | null
   status: ArtworkStatus
   createdAt: string
   updatedAt: string
-  workshop?: Pick<Workshop, 'id' | 'slug' | 'name'> & Partial<Pick<Workshop, 'address'>>
+  workshop?: Pick<Workshop, 'id' | 'slug' | 'name'> &
+    Partial<Pick<Workshop, 'address' | 'approvalStatus'>>
   images?: ImageAsset[]
   batches?: Pick<ProductionBatch, 'batchCode' | 'status' | 'completedAt'>[]
 }

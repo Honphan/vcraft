@@ -23,7 +23,7 @@ export default function ArtworkFormPage() {
     formState: { errors },
   } = useForm<ArtworkFormValues, unknown, ArtworkInput>({
     resolver: zodResolver(artworkSchema),
-    defaultValues: { paperType: 'Giấy dó quét điệp', status: 'DRAFT' },
+    defaultValues: { paperType: 'Giấy dó quét điệp', status: 'DRAFT', saleEnabled: false },
   })
 
   const onSubmit = handleSubmit(async (values) => {
@@ -52,8 +52,19 @@ export default function ArtworkFormPage() {
               ))}
             </datalist>
           </FormField>
-          <FormField id="displayPrice" label="Giá trưng bày (VND)" error={errors.displayPrice?.message}>
-            <Input id="displayPrice" type="number" inputMode="numeric" min={0} {...register('displayPrice')} />
+          <FormField
+            id="displayPrice"
+            label="Giá trưng bày (VND)"
+            error={errors.displayPrice?.message}
+          >
+            <Input
+              id="displayPrice"
+              type="number"
+              inputMode="decimal"
+              min={0}
+              step="0.01"
+              {...register('displayPrice')}
+            />
           </FormField>
           <FormField id="paperType" label="Loại giấy" error={errors.paperType?.message}>
             <Input id="paperType" {...register('paperType')} />
@@ -75,6 +86,13 @@ export default function ArtworkFormPage() {
             <option value="PUBLISHED">Trưng bày ngay</option>
           </select>
         </FormField>
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" {...register('saleEnabled')} className="accent-primary" />
+          Bật bán trực tiếp (cần giá lớn hơn 0)
+        </label>
+        <p className="text-xs text-muted-foreground">
+          Tác phẩm mới có tồn kho bằng 0. Nhập thêm tồn kho tại trang quản lý sau khi tạo.
+        </p>
         <div>
           <Button type="submit" disabled={create.isPending}>
             Lưu tác phẩm

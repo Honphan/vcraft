@@ -1,16 +1,21 @@
 import { PartialType } from '@nestjs/swagger';
-import { Transform, Type } from 'class-transformer';
+import { Transform } from 'class-transformer';
 import {
   ArrayMaxSize,
   IsArray,
+  IsBoolean,
   IsEnum,
+  IsInt,
   IsNumber,
   IsOptional,
   IsString,
   IsUUID,
+  Max,
   MaxLength,
   Min,
   MinLength,
+  NotEquals,
+  ValidateIf,
 } from 'class-validator';
 import { PaginationQueryDto } from '../../../common/dto/pagination-query.dto.js';
 import { ArtworkStatus } from '../../../generated/prisma/enums.js';
@@ -44,17 +49,36 @@ export class CreateArtworkDto {
   technique?: string;
 
   @IsOptional()
-  @Type(() => Number)
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' && value.trim() !== '' ? Number(value) : value,
+  )
   @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0)
-  displayPrice?: number;
+  @Max(999999999999.99)
+  displayPrice?: number | null;
+
+  /** Bật bán trực tiếp; tồn kho được điều chỉnh bằng endpoint inventory riêng. */
+  @ValidateIf((_object, value: unknown) => value !== undefined)
+  @IsBoolean()
+  saleEnabled?: boolean;
 
   @IsOptional()
   @IsEnum(ArtworkStatus)
   status?: ArtworkStatus;
 }
 
-export class UpdateArtworkDto extends PartialType(CreateArtworkDto) {}
+export class UpdateArtworkDto extends PartialType(CreateArtworkDto, {
+  skipNullProperties: false,
+}) {}
+
+export class AdjustArtworkInventoryDto {
+  /** Số lượng nhập thêm (>0) hoặc xuất bớt (<0), không nhận tồn tuyệt đối. */
+  @IsInt()
+  @Min(-2147483647)
+  @Max(2147483647)
+  @NotEquals(0)
+  delta: number;
+}
 
 export class ListArtworksQueryDto extends PaginationQueryDto {
   @IsOptional()

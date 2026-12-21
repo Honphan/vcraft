@@ -19,6 +19,7 @@ backend/uploads/*
 !backend/uploads/.gitkeep
 
 # Logs
+backend/payment-receipts/
 *.log
 npm-debug.log*
 
