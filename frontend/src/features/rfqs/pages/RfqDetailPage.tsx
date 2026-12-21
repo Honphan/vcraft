@@ -1,3 +1,4 @@
+import { CheckCircle2, Play } from 'lucide-react'
 import { useParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { PageHeader } from '@/components/common/PageHeader'
@@ -6,18 +7,24 @@ import { StatusBadge } from '@/components/common/StatusBadge'
 import { Button } from '@/components/ui/button'
 import { getErrorMessage } from '@/lib/api-client'
 import { formatDate, formatVnd } from '@/lib/format'
-import { RfqStatus } from '@/types/enums'
+import { AllocationStatus, RfqStatus } from '@/types/enums'
+import { BidAllocationPanel } from '../components/BidAllocationPanel'
 import { RfqStatusSteps } from '../components/RfqStatusSteps'
-import { useChangeRfqStatus, useRfq, useRfqBids, useSendRfq } from '../hooks'
+import { SendRfqDialog } from '../components/SendRfqDialog'
+import { useChangeRfqStatus, useRfq, useRfqAllocations, useRfqBids } from '../hooks'
 
 /** Khớp với RFQ_TRANSITIONS ở backend: chỉ huỷ được trước khi vào sản xuất */
 const CANCELLABLE: RfqStatus[] = [RfqStatus.DRAFT, RfqStatus.SENT, RfqStatus.BIDDING, RfqStatus.ACCEPTED]
+const HAS_ALLOCATIONS: RfqStatus[] = [RfqStatus.ACCEPTED, RfqStatus.IN_PRODUCTION, RfqStatus.DELIVERED]
 
 export default function RfqDetailPage() {
   const { id = '' } = useParams()
   const rfq = useRfq(id)
   const bids = useRfqBids(id, Boolean(rfq.data && rfq.data.status !== RfqStatus.DRAFT))
-  const send = useSendRfq(id)
+  const allocations = useRfqAllocations(
+    id,
+    Boolean(rfq.data && HAS_ALLOCATIONS.includes(rfq.data.status)),
+  )
   const changeStatus = useChangeRfqStatus(id)
 
   const run = (p: Promise<unknown>, ok: string) =>
@@ -34,13 +41,40 @@ export default function RfqDetailPage() {
             title={r.title}
             description={`${r.quantity.toLocaleString('vi-VN')} bản · cần trước ${formatDate(r.requiredDate)}`}
             actions={
-              <>
-                {r.status === RfqStatus.DRAFT && (
+              <div className="flex flex-wrap items-center gap-2">
+                {r.status === RfqStatus.DRAFT && <SendRfqDialog rfq={r} />}
+                {r.status === RfqStatus.ACCEPTED && (
                   <Button
-                    disabled={send.isPending}
-                    onClick={() => run(send.mutateAsync({ version: r.version }), 'Đã gửi tới các xưởng')}
+                    disabled={changeStatus.isPending}
+                    onClick={() =>
+                      run(
+                        changeStatus.mutateAsync({
+                          version: r.version,
+                          status: RfqStatus.IN_PRODUCTION,
+                        }),
+                        'Đã chuyển đơn sang trạng thái đang sản xuất',
+                      )
+                    }
                   >
-                    Gửi tới các xưởng
+                    <Play className="size-4" aria-hidden="true" />
+                    Bắt đầu sản xuất
+                  </Button>
+                )}
+                {r.status === RfqStatus.IN_PRODUCTION && (
+                  <Button
+                    disabled={changeStatus.isPending}
+                    onClick={() =>
+                      run(
+                        changeStatus.mutateAsync({
+                          version: r.version,
+                          status: RfqStatus.DELIVERED,
+                        }),
+                        'Đã xác nhận nhận đủ hàng',
+                      )
+                    }
+                  >
+                    <CheckCircle2 className="size-4" aria-hidden="true" />
+                    Xác nhận đã giao hàng
                   </Button>
                 )}
                 {CANCELLABLE.includes(r.status) && (
@@ -48,54 +82,106 @@ export default function RfqDetailPage() {
                     variant="destructive"
                     disabled={changeStatus.isPending}
                     onClick={() =>
-                      run(changeStatus.mutateAsync({ version: r.version, status: RfqStatus.CANCELLED }), 'Đã huỷ')
+                      run(
+                        changeStatus.mutateAsync({
+                          version: r.version,
+                          status: RfqStatus.CANCELLED,
+                        }),
+                        'Đã huỷ yêu cầu',
+                      )
                     }
                   >
                     Huỷ yêu cầu
                   </Button>
                 )}
-              </>
+              </div>
             }
           />
           <RfqStatusSteps status={r.status} />
-          {r.description && <p className="mt-6 max-w-3xl whitespace-pre-line">{r.description}</p>}
 
-          <h2 className="mt-10 mb-4 text-lg font-semibold">Báo giá từ các xưởng</h2>
-          {r.status === RfqStatus.DRAFT ? (
-            <EmptyState>Gửi yêu cầu để các xưởng bắt đầu chào giá</EmptyState>
-          ) : (
-            <QueryState query={bids} isEmpty={(d) => d.length === 0} empty="Chưa có xưởng nào chào giá">
-              {(items) => (
-                <div className="overflow-x-auto rounded-lg border">
-                  <table className="w-full text-sm">
-                    <thead className="bg-muted/50 text-left">
-                      <tr>
-                        <th className="p-3">Xưởng</th>
-                        <th className="p-3">Đơn giá</th>
-                        <th className="p-3">Nhận làm</th>
-                        <th className="p-3">Thời gian</th>
-                        <th className="p-3">Trạng thái</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y">
-                      {items.map((b) => (
-                        <tr key={b.id}>
-                          <td className="p-3">{b.workshop?.name}</td>
-                          <td className="p-3">{formatVnd(b.unitPrice)}</td>
-                          <td className="p-3">{b.offeredQuantity.toLocaleString('vi-VN')}</td>
-                          <td className="p-3">{b.leadDays} ngày</td>
-                          <td className="p-3">
-                            <StatusBadge status={b.status} />
-                          </td>
+          <div className="mt-6 space-y-2 text-sm">
+            {r.deliveryAddress && (
+              <p className="text-muted-foreground">
+                <strong className="text-foreground">Địa chỉ nhận hàng:</strong> {r.deliveryAddress}
+              </p>
+            )}
+            {r.description && <p className="max-w-3xl whitespace-pre-line">{r.description}</p>}
+          </div>
+
+          {HAS_ALLOCATIONS.includes(r.status) && (
+            <section className="mt-10">
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-lg font-semibold">Phân bổ sản lượng &amp; tiến độ các xưởng</h2>
+                {allocations.data && allocations.data.length > 0 && (
+                  <span className="text-sm text-muted-foreground">
+                    Hoàn thành:{' '}
+                    <strong className="text-foreground">
+                      {allocations.data.filter((a) => a.status === AllocationStatus.COMPLETED).length}/
+                      {allocations.data.length}
+                    </strong>{' '}
+                    xưởng
+                  </span>
+                )}
+              </div>
+
+              <QueryState
+                query={allocations}
+                isEmpty={(d) => d.length === 0}
+                empty="Chưa có phân bổ cho đơn hàng này"
+              >
+                {(items) => (
+                  <div className="overflow-x-auto rounded-lg border bg-card">
+                    <table className="w-full text-sm">
+                      <thead className="bg-muted/50 text-left">
+                        <tr>
+                          <th className="p-3">Xưởng thực hiện</th>
+                          <th className="p-3">Sản lượng giao</th>
+                          <th className="p-3">Đơn giá</th>
+                          <th className="p-3">Thành tiền</th>
+                          <th className="p-3">Tiến độ</th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </QueryState>
+                      </thead>
+                      <tbody className="divide-y">
+                        {items.map((a) => {
+                          const unitPrice = a.bid?.unitPrice ? Number(a.bid.unitPrice) : null
+                          return (
+                            <tr key={a.id}>
+                              <td className="p-3 font-medium">
+                                {a.bid?.workshop?.name ?? 'Xưởng nghệ nhân'}
+                              </td>
+                              <td className="p-3 tabular-nums">
+                                {a.allocatedQuantity.toLocaleString('vi-VN')} bản
+                              </td>
+                              <td className="p-3 tabular-nums">
+                                {unitPrice !== null ? formatVnd(unitPrice) : '—'}
+                              </td>
+                              <td className="p-3 tabular-nums">
+                                {unitPrice !== null ? formatVnd(unitPrice * a.allocatedQuantity) : '—'}
+                              </td>
+                              <td className="p-3">
+                                <StatusBadge status={a.status} />
+                              </td>
+                            </tr>
+                          )
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </QueryState>
+            </section>
           )}
-          {/* TODO: chọn bid + chia số lượng cho từng xưởng rồi gọi rfqsApi.accept(id, version, items) */}
+
+          <section className="mt-10">
+            <h2 className="mb-4 text-lg font-semibold">Báo giá từ các xưởng</h2>
+            {r.status === RfqStatus.DRAFT ? (
+              <EmptyState>Gửi yêu cầu để các xưởng bắt đầu chào giá</EmptyState>
+            ) : (
+              <QueryState query={bids} isEmpty={(d) => d.length === 0} empty="Chưa có xưởng nào chào giá">
+                {(items) => <BidAllocationPanel rfq={r} bids={items} />}
+              </QueryState>
+            )}
+          </section>
         </>
       )}
     </QueryState>
