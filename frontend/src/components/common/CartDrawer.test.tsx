@@ -5,7 +5,6 @@ import { artworksApi } from '@/features/artworks/api'
 import { useCartStore } from '@/stores/cart.store'
 import { CartDrawer } from './CartDrawer'
 import { SHOWCASE_ARTWORKS } from '@/data/dongHoShowcase'
-import { toast } from 'sonner'
 
 const UUID_1 = '11111111-1111-4111-8111-111111111111'
 const UUID_2 = '22222222-2222-4222-8222-222222222222'
@@ -18,6 +17,7 @@ function renderDrawer() {
   const router = createMemoryRouter(
     [
       { path: '/', element: <CartDrawer /> },
+      { path: '/buyer/checkout', element: <p>Checkout</p> },
       { path: '/buyer/rfqs/new', element: <p>RFQ Page</p> },
       { path: '/artworks', element: <p>Artworks</p> },
       { path: '/artworks/:slug', element: <p>Artwork Detail</p> },
@@ -122,8 +122,7 @@ describe('CartDrawer', () => {
     expect(screen.getByRole('button', { name: /Tạo yêu cầu báo giá/ })).toBeEnabled()
   })
 
-  it('giữ giỏ và không báo đơn thành công khi Orders chưa triển khai', async () => {
-    const info = vi.spyOn(toast, 'info')
+  it('giữ giỏ và chuyển tới checkout khi tranh đủ điều kiện mua', async () => {
     vi.spyOn(artworksApi, 'byIds').mockResolvedValue({
       items: [
         {
@@ -141,9 +140,8 @@ describe('CartDrawer', () => {
     renderDrawer()
     expect(await screen.findByText('Còn 10 tranh')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: /Tiến hành đặt mua/ }))
-    expect(info).toHaveBeenCalledWith(
-      'Đặt mua trực tiếp chưa sẵn sàng. Bạn có thể gửi yêu cầu báo giá.',
-    )
+    expect(await screen.findByText('Checkout')).toBeInTheDocument()
+    expect(useCartStore.getState().isOpen).toBe(false)
     expect(useCartStore.getState().items).toEqual([{ artworkId: UUID_1, quantity: 2 }])
     expect(screen.queryByText(/MÃ ĐƠN/)).not.toBeInTheDocument()
   })

@@ -5,6 +5,7 @@ import {
   Image,
   LayoutDashboard,
   Newspaper,
+  Package,
   QrCode,
   ShieldCheck,
   Users,
@@ -23,6 +24,7 @@ const page = (load: () => Promise<{ default: ComponentType }>) => async () => ({
 
 const artisanNav: DashboardNavItem[] = [
   { to: '/artisan', label: 'Tổng quan', icon: LayoutDashboard, end: true },
+  { to: '/artisan/orders', label: 'Đơn hàng của xưởng', icon: Package },
   { to: '/artisan/profile', label: 'Hồ sơ xưởng', icon: Building2 },
   { to: '/artisan/artworks', label: 'Tác phẩm', icon: Image },
   { to: '/artisan/batches', label: 'Lô sản xuất & QR', icon: QrCode },
@@ -30,8 +32,14 @@ const artisanNav: DashboardNavItem[] = [
 ]
 
 const buyerNav: DashboardNavItem[] = [
+  { to: '/buyer/orders', label: 'Đơn mua của tôi', icon: Package },
   { to: '/buyer', label: 'Yêu cầu báo giá', icon: ClipboardList, end: true },
   { to: '/buyer/rfqs/new', label: 'Tạo yêu cầu mới', icon: FileText },
+]
+
+const orderRoutes = [
+  { path: 'orders', lazy: page(() => import('@/features/orders/pages/OrdersPage')) },
+  { path: 'orders/:id', lazy: page(() => import('@/features/orders/pages/OrderDetailPage')) },
 ]
 
 const adminNav: DashboardNavItem[] = [
@@ -66,6 +74,7 @@ export const router = createBrowserRouter([
         element: <DashboardLayout nav={artisanNav} />,
         children: [
           { index: true, lazy: page(() => import('@/features/artisan/pages/ArtisanHomePage')) },
+          ...orderRoutes,
           { path: 'profile', lazy: page(() => import('@/features/workshops/pages/WorkshopProfilePage')) },
           { path: 'artworks', lazy: page(() => import('@/features/artworks/pages/MyArtworksPage')) },
           { path: 'artworks/new', lazy: page(() => import('@/features/artworks/pages/ArtworkFormPage')) },
@@ -84,6 +93,8 @@ export const router = createBrowserRouter([
         element: <DashboardLayout nav={buyerNav} />,
         children: [
           { index: true, lazy: page(() => import('@/features/rfqs/pages/MyRfqsPage')) },
+          { path: 'checkout', lazy: page(() => import('@/features/orders/pages/CheckoutPage')) },
+          ...orderRoutes,
           { path: 'rfqs/new', lazy: page(() => import('@/features/rfqs/pages/RfqCreatePage')) },
           { path: 'rfqs/:id', lazy: page(() => import('@/features/rfqs/pages/RfqDetailPage')) },
         ],

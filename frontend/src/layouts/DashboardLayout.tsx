@@ -47,7 +47,7 @@ export function DashboardLayout({ nav }: { nav: DashboardNavItem[] }) {
         </nav>
       </aside>
 
-      <div className="flex flex-1 flex-col">
+      <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex h-16 items-center justify-end gap-3 border-b px-4">
           <div className="text-right text-sm leading-tight">
             <div className="font-medium">{user?.fullName}</div>

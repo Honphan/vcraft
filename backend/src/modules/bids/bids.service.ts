@@ -1,10 +1,11 @@
 import {
   ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
-  NotImplementedException,
 } from '@nestjs/common';
-import { BidStatus } from '../../generated/prisma/enums.js';
+import { bumpVersion, lockRfq, type LockedRfq } from '../rfqs/rfq-lock.js';
+import { BidStatus, RfqStatus } from '../../generated/prisma/enums.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { RfqsService } from '../rfqs/rfqs.service.js';
 import { WorkshopsService } from '../workshops/workshops.service.js';
@@ -18,16 +19,55 @@ export class BidsService {
     private readonly rfqs: RfqsService,
   ) {}
 
-  /**
-   * Xưởng chào giá.
-   * TODO:
-   *  1. requireOwnWorkshop, kiểm tra xưởng có trong rfq_invitations của RFQ
-   *  2. RFQ phải ở SENT hoặc BIDDING
-   *  3. Trong $transaction: tạo bid (UQ rfq_id + workshop_id → 409 nếu đã chào giá);
-   *     nếu RFQ đang SENT thì this.rfqs.transition(tx, rfqId, rfq.version, SENT, BIDDING)
-   */
-  submit(_ownerId: string, _rfqId: string, _dto: CreateBidDto): Promise<unknown> {
-    throw new NotImplementedException('Chào giá: chưa cài đặt');
+  private requireOpen(rfq: LockedRfq) {
+    if (rfq.status !== RfqStatus.SENT && rfq.status !== RfqStatus.BIDDING)
+      throw new ConflictException('Yêu cầu không còn nhận thay đổi báo giá');
+  }
+
+  submit(ownerId: string, rfqId: string, dto: CreateBidDto) {
+    return this.prisma.$transaction(async (tx) => {
+      const rfq = await lockRfq(tx, rfqId);
+      const [workshop] = await tx.$queryRaw<{ id: string }[]>`
+        SELECT w.id FROM workshops w
+        JOIN users u ON u.id = w.owner_id
+        JOIN rfq_invitations i ON i.workshop_id = w.id
+        WHERE i.rfq_id = ${rfqId}::uuid AND w.owner_id = ${ownerId}::uuid
+          AND w.approval_status = 'APPROVED' AND u.status = 'ACTIVE' AND u.role = 'ARTISAN'
+        FOR SHARE OF w, u, i
+      `;
+      if (!workshop)
+        throw new ForbiddenException(
+          'Xưởng chưa được mời hoặc không đủ điều kiện báo giá',
+        );
+      this.requireOpen(rfq);
+      const [bid] = await tx.bid.createManyAndReturn({
+        data: [
+          {
+            rfqId,
+            workshopId: workshop.id,
+            unitPrice: dto.unitPrice,
+            offeredQuantity: dto.offeredQuantity,
+            leadDays: dto.leadDays,
+            message: dto.message,
+          },
+        ],
+        skipDuplicates: true,
+      });
+      if (!bid)
+        throw new ConflictException('Xưởng đã gửi báo giá cho yêu cầu này');
+      if (rfq.status === RfqStatus.SENT) {
+        await this.rfqs.transition(
+          tx,
+          rfq.id,
+          rfq.version,
+          rfq.status,
+          RfqStatus.BIDDING,
+        );
+      } else {
+        await bumpVersion(tx, rfq);
+      }
+      return bid;
+    });
   }
 
   /** Buyer chủ RFQ xem các bid đã nhận. */
@@ -48,25 +88,47 @@ export class BidsService {
     return this.prisma.bid.findMany({
       where: { workshopId: workshop.id },
       include: {
-        rfq: { select: { id: true, title: true, quantity: true, status: true } },
+        rfq: {
+          select: { id: true, title: true, quantity: true, status: true },
+        },
         allocation: true,
       },
       orderBy: { createdAt: 'desc' },
     });
   }
 
-  async withdraw(ownerId: string, bidId: string) {
-    const workshop = await this.workshops.requireOwnWorkshop(ownerId);
-    const bid = await this.prisma.bid.findFirst({
-      where: { id: bidId, workshopId: workshop.id },
-    });
-    if (!bid) throw new NotFoundException('Không tìm thấy báo giá');
-    if (bid.status !== BidStatus.SUBMITTED) {
-      throw new ConflictException('Chỉ rút được báo giá đang chờ');
-    }
-    return this.prisma.bid.update({
-      where: { id: bidId },
-      data: { status: BidStatus.WITHDRAWN },
+  withdraw(ownerId: string, bidId: string) {
+    return this.prisma.$transaction(async (tx) => {
+      // Chỉ đọc để tìm RFQ. Luôn khóa RFQ trước khi khóa và kiểm tra lại bid.
+      const route = await tx.bid.findFirst({
+        where: { id: bidId, workshop: { ownerId } },
+        select: { rfqId: true },
+      });
+      if (!route) throw new NotFoundException('Không tìm thấy báo giá');
+      const rfq = await lockRfq(tx, route.rfqId);
+      this.requireOpen(rfq);
+      const [bid] = await tx.$queryRaw<
+        { workshopId: string; status: BidStatus }[]
+      >`
+        SELECT b.workshop_id AS "workshopId", b.status
+        FROM bids b JOIN workshops w ON w.id = b.workshop_id
+        WHERE b.id = ${bidId}::uuid AND b.rfq_id = ${rfq.id}::uuid AND w.owner_id = ${ownerId}::uuid
+        FOR UPDATE OF b FOR SHARE OF w
+      `;
+      if (!bid) throw new NotFoundException('Không tìm thấy báo giá');
+      if (bid.status !== BidStatus.SUBMITTED)
+        throw new ConflictException('Chỉ rút được báo giá đang chờ');
+      const withdrawn = await tx.bid.update({
+        where: {
+          id: bidId,
+          rfqId: rfq.id,
+          workshopId: bid.workshopId,
+          status: BidStatus.SUBMITTED,
+        },
+        data: { status: BidStatus.WITHDRAWN },
+      });
+      await bumpVersion(tx, rfq);
+      return withdrawn;
     });
   }
 }

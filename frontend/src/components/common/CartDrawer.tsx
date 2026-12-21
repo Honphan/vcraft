@@ -6,18 +6,20 @@ import { Button } from '@/components/ui/button'
 import { ARCHIVAL_META, SHOWCASE_ARTWORKS, getArtworkCoverUrl } from '@/data/dongHoShowcase'
 import { useArtworksByIds } from '@/features/artworks/hooks'
 import { canBuyArtwork } from '@/features/artworks/sale-policy'
+import { checkoutIssue, STANDARD_SHIPPING_FEE } from '@/features/orders/checkout'
 import { isUuid, serializeCartRfqItems, type ResolvedCartItem } from '@/features/rfqs/cartToRfq'
 import { useModalDialog } from '@/hooks/useModalDialog'
 import { formatVnd, imageVariant } from '@/lib/format'
+import { useAuthStore } from '@/stores/auth.store'
 import { useCartStore } from '@/stores/cart.store'
 import type { Artwork } from '@/types/api'
-
-const STANDARD_SHIPPING_FEE = 30_000
 
 function CartDrawerDialog() {
   const dialogRef = React.useRef<HTMLDialogElement>(null)
   const headingId = React.useId()
   const navigate = useNavigate()
+  const role = useAuthStore(s => s.user?.role)
+  const wrongRole = !!role && role !== 'BUYER'
 
   const items = useCartStore((s) => s.items)
   const closeCart = useCartStore((s) => s.closeCart)
@@ -98,18 +100,12 @@ function CartDrawerDialog() {
   )
   const shippingFee = subtotal === 0 ? 0 : STANDARD_SHIPPING_FEE
   const total = subtotal + shippingFee
-  const sameWorkshop = new Set(resolvedItems.map(({ artwork }) => artwork.workshopId)).size === 1
-  const canCheckout =
-    isArtworksSuccess &&
-    !isArtworksFetching &&
-    resolvedItems.length === items.length &&
-    unavailableIds.length === 0 &&
-    resolvedItems.length > 0 &&
-    sameWorkshop &&
-    resolvedItems.every(
-      ({ artwork, quantity }) =>
-        isUuid(artwork.id) && canBuyArtwork(artwork) && quantity <= artwork.stockQuantity,
-    )
+  const issue = wrongRole
+    ? 'Vui lòng dùng tài khoản khách hàng để đặt mua.'
+    : !isArtworksSuccess || isArtworksFetching || uuidIds.length !== items.length
+      ? 'Cần thông tin mới nhất từ xưởng để mua trực tiếp.'
+      : checkoutIssue(items, artworksData.items)
+  const canCheckout = !issue
 
   const handleCreateRfq = () => {
     const encoded = serializeCartRfqItems(
@@ -332,18 +328,15 @@ function CartDrawerDialog() {
                     disabled={!canCheckout}
                     onClick={() => {
                       if (!canCheckout) return
-                      toast.info('Đặt mua trực tiếp chưa sẵn sàng. Bạn có thể gửi yêu cầu báo giá.')
+                      closeCart()
+                      navigate('/buyer/checkout')
                     }}
                   >
                     Tiến hành đặt mua
                     <ArrowRight className="size-4" aria-hidden="true" />
                   </Button>
                   <p className="text-xs text-muted-foreground" role="status">
-                    {!sameWorkshop && resolvedItems.length > 1
-                      ? 'Mỗi đơn mua trực tiếp chỉ gồm tranh của một xưởng.'
-                      : !canCheckout
-                        ? 'Cần tranh đã mở bán, còn đủ tồn kho và thông tin mới nhất để mua trực tiếp.'
-                        : 'Đặt mua trực tiếp sẽ sớm được hỗ trợ. Bạn có thể gửi yêu cầu báo giá.'}
+                    {issue || 'Kiểm tra thông tin nhận hàng trước khi xác nhận đặt mua.'}
                   </p>
                   <button
                     type="button"
