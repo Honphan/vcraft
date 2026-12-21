@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import type { UserStatus } from '@/types/enums'
+import type { UserRole, UserStatus } from '@/types/enums'
 import { adminUsersApi, type UserListParams } from './api'
 
 export const userKeys = {
@@ -9,6 +9,15 @@ export const userKeys = {
 
 export const useAdminUsers = (params: UserListParams = {}) =>
   useQuery({ queryKey: userKeys.list(params), queryFn: () => adminUsersApi.list(params) })
+
+export function useCreateAdminUser() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (body: { email: string; fullName: string; role: UserRole; temporaryPassword: string }) =>
+      adminUsersApi.create(body),
+    onSuccess: () => qc.invalidateQueries({ queryKey: userKeys.all }),
+  })
+}
 
 export function useUpdateUserStatus() {
   const qc = useQueryClient()
