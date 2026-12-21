@@ -1,10 +1,13 @@
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
   ArrayMinSize,
+  ArrayUnique,
   IsArray,
   IsIn,
   IsInt,
+  IsObject,
   IsUUID,
+  Max,
   Min,
   ValidateNested,
 } from 'class-validator';
@@ -12,12 +15,15 @@ import { AllocationStatus } from '../../../generated/prisma/enums.js';
 import { VersionedDto } from '../../rfqs/dto/rfqs.dto.js';
 
 export class AllocationItemDto {
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.toLowerCase() : value,
+  )
   @IsUUID()
   bidId: string;
 
-  @Type(() => Number)
   @IsInt()
   @Min(1)
+  @Max(2_147_483_647)
   allocatedQuantity: number;
 }
 
@@ -25,6 +31,10 @@ export class AllocationItemDto {
 export class AcceptBidsDto extends VersionedDto {
   @IsArray()
   @ArrayMinSize(1)
+  @ArrayUnique((item: AllocationItemDto | null | undefined) => item?.bidId, {
+    message: 'Mỗi báo giá chỉ được phân bổ một lần',
+  })
+  @IsObject({ each: true })
   @ValidateNested({ each: true })
   @Type(() => AllocationItemDto)
   items: AllocationItemDto[];

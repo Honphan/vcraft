@@ -1,4 +1,10 @@
 import { randomUUID } from 'node:crypto';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import { fileURLToPath } from 'node:url';
+import http from 'supertest';
+import { ordersHttpApp } from './orders-http-app.js';
+import { hashPassword } from '../src/common/utils/password.util.js';
 import { mkdtemp, rm, rename } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -237,18 +243,22 @@ describe.skipIf(!databaseUrl)(
     // starting two promises would not prove that the transactions really overlap.
     async function overlapAtWorkshop<T = CheckoutResult>(
       operations: [() => Promise<T>, () => Promise<T>],
-      orderId?: string,
+      target?: string | { rfqId: string },
     ): Promise<PromiseSettledResult<T>[]> {
+      const orderId = typeof target === 'string' ? target : undefined;
+      const rfqId = typeof target === 'object' ? target.rfqId : undefined;
       const locker = await controlPool!.connect();
       let completion: Promise<PromiseSettledResult<T>[]> | undefined;
       let barrierError: unknown;
       try {
         await locker.query('BEGIN');
         await locker.query(
-          orderId
-            ? `SELECT id FROM "${schemaName}".orders WHERE id = $1::uuid FOR UPDATE`
-            : `SELECT id FROM "${schemaName}".workshops WHERE id = $1::uuid FOR NO KEY UPDATE`,
-          [orderId ?? fixture.workshopId],
+          rfqId
+            ? `SELECT id FROM "${schemaName}".rfqs WHERE id = $1::uuid FOR UPDATE`
+            : orderId
+              ? `SELECT id FROM "${schemaName}".orders WHERE id = $1::uuid FOR UPDATE`
+              : `SELECT id FROM "${schemaName}".workshops WHERE id = $1::uuid FOR NO KEY UPDATE`,
+          [rfqId ?? orderId ?? fixture.workshopId],
         );
         completion = Promise.allSettled(
           operations.map((operation) => operation()),
@@ -285,6 +295,1172 @@ describe.skipIf(!databaseUrl)(
       if (barrierError) throw barrierError;
       return results;
     }
+
+    describe('purchase over HTTP with authenticated accounts', () => {
+      const apps: Awaited<ReturnType<typeof ordersHttpApp>>[] = [];
+      const password = randomUUID();
+      let passwordHash: string;
+      let a: string, b: string, owner: string;
+      beforeAll(async () => {
+        const secret = randomUUID();
+        passwordHash = await hashPassword(password);
+        for (const [i, client] of clients.entries())
+          apps.push(await ordersHttpApp(client, services[i], secret));
+      }, 15000);
+      afterAll(async () => {
+        await Promise.all(apps.map((app) => app.close()));
+      });
+      const api = (i: number) => http(apps[i].getHttpServer());
+      async function login(id: string): Promise<string> {
+        const res = await api(0)
+          .post('/api/auth/login')
+          .send({ email: id + '@orders-test.invalid', password })
+          .expect(200);
+        expect(res.body.user.id).toBe(id);
+        return 'Bearer ' + res.body.accessToken;
+      }
+      beforeEach(async () => {
+        const ids = [...fixture.buyerIds, fixture.artisanId];
+        await clients[0].user.updateMany({
+          where: { id: { in: ids } },
+          data: { passwordHash },
+        });
+        [a, b, owner] = await Promise.all(ids.map(login));
+      });
+      const checkout = (
+        i: number,
+        token: string,
+        key: string,
+        body = request(),
+      ) =>
+        api(i)
+          .post('/api/orders')
+          .set('Authorization', token)
+          .set('Idempotency-Key', key)
+          .send(body);
+      const action = (i: number, id: string, step: string, body: object = {}) =>
+        api(i)
+          .post('/api/artisan/orders/' + id + '/' + step)
+          .set('Authorization', owner)
+          .send(body);
+      async function race(
+        first: http.Test,
+        second: http.Test,
+        target?: string | { rfqId: string },
+      ) {
+        const results = await overlapAtWorkshop<http.Response>(
+          [async () => first, async () => second],
+          target,
+        );
+        return results.map((r) => {
+          if (r.status === 'rejected') throw r.reason;
+          return r.value;
+        });
+      }
+      async function audit(
+        count: number,
+        expected: number[],
+        initial = [5, 5],
+      ) {
+        const orders = await clients[0].order.findMany({
+          where: { workshopId: fixture.workshopId },
+          include: { items: true },
+        });
+        expect(orders).toHaveLength(count);
+        expect(
+          new Set(orders.map((o) => o.buyerId + '/' + o.idempotencyKey)).size,
+        ).toBe(count);
+        const reserved = orders
+          .filter((o) => o.status !== 'CANCELLED')
+          .flatMap((o) => o.items);
+        const remaining = await stock();
+        expect(remaining).toEqual(expected);
+        for (const [i, id] of fixture.artworkIds.entries()) {
+          const sold = reserved
+            .filter((item) => item.artworkId === id)
+            .reduce((n, item) => n + item.quantity, 0);
+          expect(remaining[i]).toBeGreaterThanOrEqual(0);
+          expect(remaining[i] + sold).toBe(initial[i]);
+        }
+      }
+      describe('RFQ send', () => {
+        let id: string;
+        let path: string;
+        let selected: string[];
+        const send = (
+          i = 0,
+          body: object = { version: 0, workshopIds: selected },
+          token = a,
+        ) =>
+          api(i)
+            .post(path + '/send')
+            .set('Authorization', token)
+            .send(body);
+        const state = () =>
+          clients[0].rfq.findUniqueOrThrow({
+            where: { id },
+            include: { invitations: true },
+          });
+        beforeEach(async () => {
+          const res = await api(0)
+            .post('/api/rfqs')
+            .set('Authorization', a)
+            .send({
+              title: 'Tranh tặng khách',
+              quantity: 30,
+              artworkId: fixture.artworkIds[0],
+            })
+            .expect(201);
+          id = res.body.id;
+          path = '/api/rfqs/' + id;
+          selected = [fixture.workshopId];
+        });
+        it('rolls back invitations when the final status update cannot be applied', async () => {
+          // Suppress the update only if the preceding insert is visible in the transaction.
+          await administrator!.query(`
+            CREATE FUNCTION reject_sent() RETURNS trigger LANGUAGE plpgsql AS $$
+            BEGIN
+              IF NEW.status = 'SENT' AND EXISTS (
+                SELECT 1 FROM rfq_invitations WHERE rfq_id = NEW.id
+              ) THEN RETURN NULL; END IF;
+              RETURN NEW;
+            END;
+            $$;
+            CREATE TRIGGER reject_sent BEFORE UPDATE ON rfqs
+            FOR EACH ROW EXECUTE FUNCTION reject_sent();
+          `);
+          try {
+            await send().expect(409);
+            expect(await state()).toMatchObject({
+              status: 'DRAFT',
+              version: 0,
+              sentAt: null,
+              invitations: [],
+            });
+          } finally {
+            await administrator!.query(
+              'DROP TRIGGER reject_sent ON rfqs; DROP FUNCTION reject_sent();',
+            );
+          }
+          await send().expect(201);
+          expect((await state()).invitations).toHaveLength(1);
+        });
+
+        it('auto-selects published workshops for a draft without artwork and excludes locked owners', async () => {
+          const peer = await createPeer(randomUUID());
+          await api(0)
+            .patch(path)
+            .set('Authorization', a)
+            .send({ version: 0, artworkId: null })
+            .expect(200);
+          await clients[0].user.update({
+            where: { id: fixture.artisanId },
+            data: { status: 'LOCKED' },
+          });
+          await send(0, { version: 1, workshopIds: selected }).expect(400);
+          await send(0, { version: 1 }).expect(201);
+          const saved = await state();
+          expect(saved.artworkId).toBeNull();
+          expect(saved.invitations.map((i) => i.workshopId)).toContain(peer.id);
+          expect(saved.invitations.map((i) => i.workshopId)).not.toContain(
+            fixture.workshopId,
+          );
+        });
+
+        it('checks roles, ownership, recipient eligibility and versions before delivery', async () => {
+          const body = { version: 0, workshopIds: selected };
+          await api(0)
+            .post(path + '/send')
+            .send(body)
+            .expect(401);
+          await send(0, body, owner).expect(403);
+          await send(0, body, b).expect(404);
+          await send(0, { version: 1 }).expect(409);
+          for (const workshopIds of [
+            null,
+            [],
+            [...selected, selected[0].toUpperCase()],
+            [...selected, randomUUID()],
+          ]) {
+            await send(0, { version: 0, workshopIds }).expect(400);
+          }
+          await clients[0].workshop.update({
+            where: { id: fixture.workshopId },
+            data: { approvalStatus: 'PENDING' },
+          });
+          await send().expect(400);
+          await send(0, { version: 0 }).expect(409);
+          expect(await state()).toMatchObject({
+            status: 'DRAFT',
+            version: 0,
+            sentAt: null,
+            invitations: [],
+          });
+        });
+        describe('bids', () => {
+          const quote = {
+            unitPrice: 25000.25,
+            offeredQuantity: 15,
+            leadDays: 5,
+            message: 'In thủ công',
+          };
+          const submit = (i = 0, token = owner, body: object = quote) =>
+            api(i)
+              .post(path + '/bids')
+              .set('Authorization', token)
+              .send(body);
+          const withdraw = (bidId: string, i = 0, token = owner) =>
+            api(i)
+              .patch('/api/bids/' + bidId + '/withdraw')
+              .set('Authorization', token);
+          const bids = () => clients[0].bid.findMany({ where: { rfqId: id } });
+          const statuses = (results: http.Response[]) =>
+            results.map((r) => r.status).sort((x, y) => x - y);
+          async function inviteBoth() {
+            const peer = await createPeer(randomUUID());
+            await send(0, {
+              version: 0,
+              workshopIds: [fixture.workshopId, peer.id],
+            }).expect(201);
+            return login(peer.ownerId);
+          }
+          it('allows only invited eligible artisans, validates inputs and protects other workshops', async () => {
+            const peer = await createPeer(randomUUID());
+            const outsider = await login(peer.ownerId);
+            await send().expect(201);
+            await api(0)
+              .post(path + '/bids')
+              .send(quote)
+              .expect(401);
+            await submit(0, a).expect(403);
+            await submit(1, outsider).expect(403);
+            for (const extra of [
+              { workshopId: peer.id },
+              { version: 1 },
+              { unitPrice: 0.001 },
+              { unitPrice: 1e12 },
+              { unitPrice: false },
+              { leadDays: 0 },
+              { offeredQuantity: 2147483648 },
+            ]) {
+              await submit(0, owner, { ...quote, ...extra }).expect(400);
+            }
+            await clients[0].workshop.update({
+              where: { id: fixture.workshopId },
+              data: { approvalStatus: 'PENDING' },
+            });
+            await submit().expect(403);
+            await clients[0].workshop.update({
+              where: { id: fixture.workshopId },
+              data: { approvalStatus: 'APPROVED' },
+            });
+            expect(await bids()).toHaveLength(0);
+            expect(await state()).toMatchObject({ status: 'SENT', version: 1 });
+            const res = await submit().expect(201);
+            expect(res.body).toMatchObject({
+              rfqId: id,
+              workshopId: fixture.workshopId,
+              status: 'SUBMITTED',
+              unitPrice: '25000.25',
+            });
+            await withdraw(res.body.id, 1, outsider).expect(404);
+            await withdraw(res.body.id, 0, a).expect(403);
+            await withdraw(res.body.id)
+              .send({ status: 'ACCEPTED' })
+              .expect(400);
+            expect(await state()).toMatchObject({
+              status: 'BIDDING',
+              version: 2,
+            });
+          });
+          it('commits a single submission and a single withdrawal under duplicate requests', async () => {
+            await send().expect(201);
+            const sent = await race(submit(), submit(1), { rfqId: id });
+            expect(statuses(sent)).toEqual([201, 409]);
+            expect(await state()).toMatchObject({
+              status: 'BIDDING',
+              version: 2,
+            });
+            const [bid] = await bids();
+            const removed = await race(withdraw(bid.id), withdraw(bid.id, 1), {
+              rfqId: id,
+            });
+            expect(statuses(removed)).toEqual([200, 409]);
+            await submit().expect(409);
+            expect(await bids()).toMatchObject([
+              { id: bid.id, status: 'WITHDRAWN' },
+            ]);
+            expect(await state()).toMatchObject({
+              status: 'BIDDING',
+              version: 3,
+            });
+          }, 15000);
+          it('keeps both simultaneous bids and increments version once per workshop', async () => {
+            const other = await inviteBoth();
+            expect(
+              statuses(await race(submit(), submit(1, other), { rfqId: id })),
+            ).toEqual([201, 201]);
+            expect(await state()).toMatchObject({
+              status: 'BIDDING',
+              version: 3,
+            });
+            const all = await api(0)
+              .get(path + '/bids')
+              .set('Authorization', a)
+              .expect(200);
+            expect(all.body).toHaveLength(2);
+            await api(0)
+              .get(path + '/bids')
+              .set('Authorization', b)
+              .expect(404);
+            const mine = await api(1)
+              .get('/api/bids/mine')
+              .set('Authorization', owner)
+              .expect(200);
+            expect(mine.body).toMatchObject([
+              { workshopId: fixture.workshopId },
+            ]);
+            await withdraw(mine.body[0].id, 1, other).expect(404);
+          }, 15000);
+          it('serializes a new bid with another workshop withdrawing', async () => {
+            const other = await inviteBoth();
+            const first = await submit().expect(201);
+            expect(
+              statuses(
+                await race(withdraw(first.body.id), submit(1, other), {
+                  rfqId: id,
+                }),
+              ),
+            ).toEqual([200, 201]);
+            expect((await bids()).map((row) => row.status).sort()).toEqual([
+              'SUBMITTED',
+              'WITHDRAWN',
+            ]);
+            expect(await state()).toMatchObject({
+              status: 'BIDDING',
+              version: 4,
+            });
+          }, 15000);
+          it.each(['submit', 'withdraw'])(
+            'serializes %s against cancellation',
+            async (mode) => {
+              await send().expect(201);
+              const first =
+                mode === 'withdraw' ? await submit().expect(201) : null;
+              const version = first ? 2 : 1;
+              const cancel = api(1)
+                .patch(path + '/status')
+                .set('Authorization', a)
+                .send({ version, status: 'CANCELLED' });
+              const [mutation, cancellation] = await race(
+                first ? withdraw(first.body.id) : submit(),
+                cancel,
+                { rfqId: id },
+              );
+              const cancelled = cancellation.status === 200;
+              expect(cancellation.status).toBe(cancelled ? 200 : 409);
+              expect(mutation.status).toBe(cancelled ? 409 : first ? 200 : 201);
+              expect(await state()).toMatchObject({
+                status: cancelled ? 'CANCELLED' : 'BIDDING',
+                version: version + 1,
+              });
+              expect((await bids()).map((row) => row.status)).toEqual(
+                first
+                  ? [cancelled ? 'SUBMITTED' : 'WITHDRAWN']
+                  : cancelled
+                    ? []
+                    : ['SUBMITTED'],
+              );
+            },
+            15000,
+          );
+          it.each(['submit', 'withdraw'])(
+            'rolls back %s when the RFQ version update fails',
+            async (mode) => {
+              await send().expect(201);
+              const first =
+                mode === 'withdraw' ? await submit().expect(201) : null;
+              const before = await state();
+              const previous = await bids();
+              // Only suppress the parent update after the child mutation has happened.
+              await administrator!.query(`
+              CREATE FUNCTION reject_bid_version() RETURNS trigger LANGUAGE plpgsql AS $$
+              BEGIN
+                IF EXISTS (SELECT 1 FROM bids WHERE rfq_id = NEW.id AND status::text = TG_ARGV[0])
+                THEN RETURN NULL; END IF;
+                RETURN NEW;
+              END;
+              $$;
+              CREATE TRIGGER reject_bid_version BEFORE UPDATE ON rfqs
+              FOR EACH ROW EXECUTE FUNCTION reject_bid_version('${first ? 'WITHDRAWN' : 'SUBMITTED'}');
+            `);
+              try {
+                await (first ? withdraw(first.body.id) : submit()).expect(409);
+                expect(await state()).toEqual(before);
+                expect(await bids()).toEqual(previous);
+              } finally {
+                await administrator!.query(
+                  'DROP TRIGGER reject_bid_version ON rfqs; DROP FUNCTION reject_bid_version();',
+                );
+              }
+            },
+          );
+          describe('allocation acceptance', () => {
+            let other: string;
+            let left: string;
+            let right: string;
+            const item = (bidId: string, allocatedQuantity = 30) => ({
+              bidId,
+              allocatedQuantity,
+            });
+            const accept = (items: unknown, i = 0, version = 3, token = a) =>
+              api(i)
+                .post(path + '/accept')
+                .set('Authorization', token)
+                .send({ version, items });
+            const assigned = () =>
+              clients[0].orderAllocation.findMany({
+                where: { bid: { rfqId: id } },
+                select: { bidId: true, allocatedQuantity: true, status: true },
+              });
+            const list = (token: string) =>
+              api(0)
+                .get(path + '/allocations')
+                .set('Authorization', token);
+            beforeEach(async () => {
+              other = await inviteBoth();
+              const offer = { ...quote, offeredQuantity: 30 };
+              left = (await submit(0, owner, offer).expect(201)).body.id;
+              right = (await submit(1, other, offer).expect(201)).body.id;
+            });
+            describe('production progress', () => {
+              let first: string, second: string;
+              const change = (
+                status: string,
+                version: number,
+                i = 0,
+                token = a,
+              ) =>
+                api(i)
+                  .patch(path + '/status')
+                  .set('Authorization', token)
+                  .send({ version, status });
+              const progress = (
+                allocationId: string,
+                token = owner,
+                i = 0,
+                status = 'COMPLETED',
+              ) =>
+                api(i)
+                  .patch('/api/allocations/' + allocationId + '/status')
+                  .set('Authorization', token)
+                  .send({ status });
+              async function check(
+                parent: string,
+                version: number,
+                one: string,
+                two = one,
+              ) {
+                const saved = await state();
+                expect(saved).toMatchObject({ status: parent, version });
+                expect(Boolean(saved.deliveredAt)).toBe(parent === 'DELIVERED');
+                expect(await assigned()).toEqual(
+                  expect.arrayContaining([
+                    { ...item(left, 12), status: one },
+                    { ...item(right, 18), status: two },
+                  ]),
+                );
+              }
+              beforeEach(async () => {
+                await accept([item(left, 12), item(right, 18)]).expect(201);
+                first = (await list(owner).expect(200)).body[0].id;
+                second = (await list(other).expect(200)).body[0].id;
+              });
+              it('limits access, starts all work, and requires explicit delivery after all workshops complete', async () => {
+                await change('IN_PRODUCTION', 4, 0, b).expect(403);
+                await change('IN_PRODUCTION', 4, 0, owner).expect(403);
+                await change('IN_PRODUCTION', 3).expect(409);
+                await change('DELIVERED', 4).expect(409);
+                await progress(first).expect(409);
+                await check('ACCEPTED', 4, 'ASSIGNED');
+                await change('IN_PRODUCTION', 4).expect(200);
+                await check('IN_PRODUCTION', 5, 'IN_PRODUCTION');
+                await change('CANCELLED', 5).expect(409);
+                await progress(first, a).expect(403);
+                await progress(first, other).expect(404);
+                await progress(first, owner, 0, 'CANCELLED').expect(400);
+                await progress(first, owner, 0, 'IN_PRODUCTION').expect(409);
+                const done = await progress(first).expect(200);
+                expect(done.body).toMatchObject({
+                  id: first,
+                  status: 'COMPLETED',
+                  allocatedQuantity: 12,
+                });
+                await progress(first, owner, 0, 'IN_PRODUCTION').expect(409);
+                await change('DELIVERED', 6).expect(409);
+                await check('IN_PRODUCTION', 6, 'COMPLETED', 'IN_PRODUCTION');
+                await progress(second, other).expect(200);
+                await check('IN_PRODUCTION', 7, 'COMPLETED');
+                await change('DELIVERED', 6).expect(409);
+                await change('DELIVERED', 7).expect(200);
+                await progress(first).expect(409);
+                await change('DELIVERED', 8).expect(409);
+                await check('DELIVERED', 8, 'COMPLETED');
+              });
+              it('retains both completions and accepts only one concurrent delivery', async () => {
+                await change('IN_PRODUCTION', 4).expect(200);
+                expect(
+                  statuses(
+                    await race(progress(first), progress(second, other, 1), {
+                      rfqId: id,
+                    }),
+                  ),
+                ).toEqual([200, 200]);
+                await check('IN_PRODUCTION', 7, 'COMPLETED');
+                expect(
+                  statuses(
+                    await race(
+                      change('DELIVERED', 7),
+                      change('DELIVERED', 7, 1),
+                      { rfqId: id },
+                    ),
+                  ),
+                ).toEqual([200, 409]);
+                await check('DELIVERED', 8, 'COMPLETED');
+              }, 15000);
+              it('serializes duplicate completion and the final completion against stale delivery', async () => {
+                await change('IN_PRODUCTION', 4).expect(200);
+                expect(
+                  statuses(
+                    await race(progress(first), progress(first, owner, 1), {
+                      rfqId: id,
+                    }),
+                  ),
+                ).toEqual([200, 409]);
+                await check('IN_PRODUCTION', 6, 'COMPLETED', 'IN_PRODUCTION');
+                const [last, delivery] = await race(
+                  progress(second, other),
+                  change('DELIVERED', 6, 1),
+                  { rfqId: id },
+                );
+                expect([last.status, delivery.status]).toEqual([200, 409]);
+                await check('IN_PRODUCTION', 7, 'COMPLETED');
+              }, 15000);
+              it('serializes buyer production start against admin cancellation', async () => {
+                const admin = randomUUID();
+                await clients[0].user.create({
+                  data: {
+                    id: admin,
+                    email: admin + '@orders-test.invalid',
+                    passwordHash,
+                    fullName: 'Test admin',
+                    role: 'ADMIN',
+                    status: 'ACTIVE',
+                  },
+                });
+                const token = await login(admin);
+                const results = await race(
+                  change('IN_PRODUCTION', 4),
+                  change('CANCELLED', 4, 1, token),
+                  { rfqId: id },
+                );
+                expect(statuses(results)).toEqual([200, 409]);
+                const status =
+                  results[0].status === 200 ? 'IN_PRODUCTION' : 'CANCELLED';
+                await check(status, 5, status);
+              }, 15000);
+              it('cancels assigned work and blocks updates after cancellation', async () => {
+                await change('CANCELLED', 4).expect(200);
+                await progress(first).expect(409);
+                await change('IN_PRODUCTION', 5).expect(409);
+                await check('CANCELLED', 5, 'CANCELLED');
+              });
+              it('prevents delivery if an accepted workshop has lost its allocation', async () => {
+                await change('IN_PRODUCTION', 4).expect(200);
+                await progress(first).expect(200);
+                await clients[0].orderAllocation.delete({
+                  where: { id: second },
+                });
+                await change('DELIVERED', 6).expect(409);
+                expect(await state()).toMatchObject({
+                  status: 'IN_PRODUCTION',
+                  version: 6,
+                  deliveredAt: null,
+                });
+              });
+              it('supports legacy assigned work only while the RFQ is in production', async () => {
+                await clients[0].rfq.update({
+                  where: { id },
+                  data: { status: 'IN_PRODUCTION', version: 5 },
+                });
+                await progress(first).expect(409);
+                await progress(first, owner, 0, 'IN_PRODUCTION').expect(200);
+                await progress(first).expect(200);
+                await check('IN_PRODUCTION', 7, 'COMPLETED', 'ASSIGNED');
+              });
+              it.each(['buyer', 'artisan'])(
+                'rolls back %s updates when the RFQ update fails',
+                async (actor) => {
+                  if (actor === 'artisan')
+                    await change('IN_PRODUCTION', 4).expect(200);
+                  await administrator!.query(`
+                  CREATE FUNCTION reject_progress() RETURNS trigger LANGUAGE plpgsql AS $$
+                  BEGIN RETURN NULL; END; $$;
+                  CREATE TRIGGER reject_progress BEFORE UPDATE ON rfqs
+                  FOR EACH ROW EXECUTE FUNCTION reject_progress();
+                `);
+                  try {
+                    if (actor === 'artisan') {
+                      await progress(first).expect(409);
+                      await check('IN_PRODUCTION', 5, 'IN_PRODUCTION');
+                    } else {
+                      await change('IN_PRODUCTION', 4).expect(409);
+                      await change('CANCELLED', 4).expect(409);
+                      await check('ACCEPTED', 4, 'ASSIGNED');
+                    }
+                  } finally {
+                    await administrator!.query(
+                      'DROP TRIGGER reject_progress ON rfqs; DROP FUNCTION reject_progress();',
+                    );
+                  }
+                },
+              );
+            });
+            it('splits the exact quantity, protects workshop visibility and rejects replay', async () => {
+              const split = [item(left, 12), item(right, 18)];
+              const res = await accept(split).expect(201);
+              expect(res.body).toMatchObject({
+                id,
+                status: 'ACCEPTED',
+                acceptedAt: expect.any(String),
+                version: 4,
+              });
+              expect(await assigned()).toEqual(
+                expect.arrayContaining(
+                  split.map((line) => ({ ...line, status: 'ASSIGNED' })),
+                ),
+              );
+              expect(
+                (await bids()).every((bid) => bid.status === 'ACCEPTED'),
+              ).toBe(true);
+              expect((await list(a).expect(200)).body).toHaveLength(2);
+              expect((await list(owner).expect(200)).body).toMatchObject([
+                split[0],
+              ]);
+              expect((await list(other).expect(200)).body).toMatchObject([
+                split[1],
+              ]);
+              await list(b).expect(403);
+              await accept(split).expect(409);
+              await accept(split, 0, 4).expect(409);
+              await withdraw(left).expect(409);
+              expect(await assigned()).toHaveLength(2);
+              expect((await state()).version).toBe(4);
+            });
+            it('rejects wrong actors, stale versions and malformed or inaccurate splits without writes', async () => {
+              await api(0)
+                .post(path + '/accept')
+                .send({ version: 3, items: [item(left)] })
+                .expect(401);
+              await accept([item(left)], 0, 3, owner).expect(403);
+              await accept([item(left)], 0, 3, b).expect(404);
+              await accept([item(left)], 0, 2).expect(409);
+              for (const bad of [
+                [],
+                [null],
+                [[item(left)]],
+                [item(left, 0)],
+                [item(left, -1)],
+                [item(right, 1.5)],
+                [item(left, 29)],
+                [item(left, 20), item(right, 11)],
+                [item(left, 15), item(left.toUpperCase(), 15)],
+                [item(randomUUID())],
+              ]) {
+                await accept(bad).expect(400);
+              }
+              await clients[0].bid.update({
+                where: { id: left },
+                data: { offeredQuantity: 10 },
+              });
+              await accept([item(left, 11), item(right, 19)]).expect(400);
+              expect(await assigned()).toHaveLength(0);
+              expect(await state()).toMatchObject({
+                status: 'BIDDING',
+                version: 3,
+                acceptedAt: null,
+              });
+              expect(
+                (await bids()).every((bid) => bid.status === 'SUBMITTED'),
+              ).toBe(true);
+            });
+            it('rejects a real bid belonging to a different RFQ', async () => {
+              const draft = await api(0)
+                .post('/api/rfqs')
+                .set('Authorization', a)
+                .send({ title: 'Một đơn khác', quantity: 30 })
+                .expect(201);
+              const url = '/api/rfqs/' + draft.body.id;
+              await api(0)
+                .post(url + '/send')
+                .set('Authorization', a)
+                .send({ version: 0, workshopIds: selected })
+                .expect(201);
+              const foreign = await api(1)
+                .post(url + '/bids')
+                .set('Authorization', owner)
+                .send({ ...quote, offeredQuantity: 30 })
+                .expect(201);
+              await accept([item(foreign.body.id)]).expect(400);
+              expect(await assigned()).toHaveLength(0);
+              expect((await state()).version).toBe(3);
+            });
+            it('preserves withdrawn bids and excludes them from selection even with the latest version', async () => {
+              await withdraw(right, 1, other).expect(200);
+              await accept([item(right)], 0, 4).expect(409);
+              await accept([item(left)], 0, 4).expect(201);
+              expect(await bids()).toEqual(
+                expect.arrayContaining([
+                  expect.objectContaining({ id: left, status: 'ACCEPTED' }),
+                  expect.objectContaining({ id: right, status: 'WITHDRAWN' }),
+                ]),
+              );
+              expect((await list(other).expect(200)).body).toEqual([]);
+              expect(await assigned()).toMatchObject([item(left)]);
+            });
+            it.each(['same', 'different'])(
+              'commits only one allocation plan with %s concurrent selections',
+              async (mode) => {
+                const responses = await race(
+                  accept([item(left)]),
+                  accept([item(mode === 'same' ? left : right)], 1),
+                  { rfqId: id },
+                );
+                expect(statuses(responses)).toEqual([201, 409]);
+                const winner =
+                  responses[0].status === 201 || mode === 'same' ? left : right;
+                expect(await assigned()).toEqual([
+                  { ...item(winner), status: 'ASSIGNED' },
+                ]);
+                expect(await state()).toMatchObject({
+                  status: 'ACCEPTED',
+                  version: 4,
+                });
+                for (const bid of await bids())
+                  expect(bid.status).toBe(
+                    bid.id === winner ? 'ACCEPTED' : 'REJECTED',
+                  );
+              },
+              15000,
+            );
+            it('serializes a split against withdrawal without assigning a partial order', async () => {
+              const [accepted, removed] = await race(
+                accept([item(left, 15), item(right, 15)]),
+                withdraw(right, 1, other),
+                { rfqId: id },
+              );
+              const won = accepted.status === 201;
+              expect(accepted.status).toBe(won ? 201 : 409);
+              expect(removed.status).toBe(won ? 409 : 200);
+              expect(await state()).toMatchObject({
+                status: won ? 'ACCEPTED' : 'BIDDING',
+                version: 4,
+              });
+              const rows = await assigned();
+              expect(rows).toHaveLength(won ? 2 : 0);
+              expect(
+                rows.reduce((sum, row) => sum + row.allocatedQuantity, 0),
+              ).toBe(won ? 30 : 0);
+              for (const bid of await bids())
+                expect(bid.status).toBe(
+                  won
+                    ? 'ACCEPTED'
+                    : bid.id === right
+                      ? 'WITHDRAWN'
+                      : 'SUBMITTED',
+                );
+            }, 15000);
+            it('rolls back RFQ, bids and all assignments if the last line cannot be inserted', async () => {
+              await administrator!.query(`
+                CREATE FUNCTION skip_allocation() RETURNS trigger LANGUAGE plpgsql AS $$
+                BEGIN
+                  IF NEW.bid_id::text = TG_ARGV[0] THEN RETURN NULL; END IF;
+                  RETURN NEW;
+                END;
+                $$;
+                CREATE TRIGGER skip_allocation BEFORE INSERT ON order_allocations
+                FOR EACH ROW EXECUTE FUNCTION skip_allocation('${right}');
+              `);
+              try {
+                await accept([item(left, 15), item(right, 15)]).expect(409);
+                expect(await assigned()).toEqual([]);
+                expect(await state()).toMatchObject({
+                  version: 3,
+                  status: 'BIDDING',
+                  acceptedAt: null,
+                });
+                expect(
+                  (await bids()).every((bid) => bid.status === 'SUBMITTED'),
+                ).toBe(true);
+              } finally {
+                await administrator!.query(
+                  'DROP TRIGGER skip_allocation ON order_allocations; DROP FUNCTION skip_allocation();',
+                );
+              }
+            });
+          });
+          it('blocks withdrawal after acceptance even if a bid still appears submitted', async () => {
+            await send().expect(201);
+            const first = await submit().expect(201);
+            await clients[0].rfq.update({
+              where: { id },
+              data: { status: 'ACCEPTED', version: { increment: 1 } },
+            });
+            await withdraw(first.body.id).expect(409);
+            await submit().expect(409);
+            expect(await state()).toMatchObject({
+              status: 'ACCEPTED',
+              version: 3,
+            });
+            expect(await bids()).toMatchObject([{ status: 'SUBMITTED' }]);
+          });
+        });
+        function createPeer(theme: string) {
+          const ownerId = randomUUID();
+          return clients[0].workshop.create({
+            data: {
+              name: 'Peer',
+              slug: randomUUID(),
+              approvalStatus: 'APPROVED',
+              owner: {
+                create: {
+                  id: ownerId,
+                  email: ownerId + '@orders-test.invalid',
+                  fullName: 'Peer',
+                  passwordHash,
+                  role: 'ARTISAN',
+                  status: 'ACTIVE',
+                },
+              },
+              artworks: {
+                create: {
+                  slug: randomUUID(),
+                  title: 'Tranh',
+                  theme,
+                  status: 'PUBLISHED',
+                },
+              },
+            },
+          });
+        }
+        it('delivers to the referenced workshop and approved peers with the same theme only', async () => {
+          const theme = randomUUID();
+          await clients[0].artwork.update({
+            where: { id: fixture.artworkIds[0] },
+            data: { theme },
+          });
+          const peer = await createPeer(theme);
+          const res = await send(0, { version: 0 }).expect(201);
+          expect(res.body).toMatchObject({
+            id,
+            status: 'SENT',
+            version: 1,
+            sentAt: expect.any(String),
+          });
+          const saved = await state();
+          expect(saved.invitations.map((r) => r.workshopId).sort()).toEqual(
+            [...selected, peer.id].sort(),
+          );
+          const inbox = await api(1)
+            .get('/api/rfqs/invited')
+            .set('Authorization', owner)
+            .expect(200);
+          expect(inbox.body.items.map((r: { id: string }) => r.id)).toEqual([
+            id,
+          ]);
+          await send(1, { version: 1 }).expect(409);
+          expect(await state()).toEqual(saved);
+        });
+        it.each(['send', 'edit', 'cancel'])(
+          'serializes send against %s at the same version',
+          async (other) => {
+            const competing =
+              other === 'send'
+                ? send(1)
+                : api(1)
+                    .patch(path + (other === 'edit' ? '' : '/status'))
+                    .set('Authorization', a)
+                    .send(
+                      other === 'edit'
+                        ? { version: 0, quantity: 45 }
+                        : { version: 0, status: 'CANCELLED' },
+                    );
+            const result = await race(send(), competing, { rfqId: id });
+            const saved = await state();
+            const sent = result[0].status === 201 || other === 'send';
+            expect(result.map((r) => r.status).sort((x, y) => x - y)).toEqual([
+              sent ? 201 : 200,
+              409,
+            ]);
+            expect(saved.version).toBe(1);
+            expect(saved.quantity).toBe(!sent && other === 'edit' ? 45 : 30);
+            expect(saved.status).toBe(
+              sent ? 'SENT' : other === 'edit' ? 'DRAFT' : 'CANCELLED',
+            );
+            expect(saved.invitations.map((r) => r.workshopId)).toEqual(
+              sent ? selected : [],
+            );
+            expect(Boolean(saved.sentAt)).toBe(sent);
+          },
+          15000,
+        );
+        it('rejects a stale draft and sends only the version reviewed by the buyer', async () => {
+          const patch = () => api(1).patch(path).set('Authorization', a);
+          await patch().send({ quantity: 55 }).expect(400);
+          await patch().send({ quantity: 55, version: 0 }).expect(200);
+          await send().expect(409);
+          await send(0, { version: 1, workshopIds: selected }).expect(201);
+          await patch().send({ quantity: 60, version: 2 }).expect(409);
+          expect(await state()).toMatchObject({
+            status: 'SENT',
+            quantity: 55,
+            version: 2,
+            invitations: [{ workshopId: selected[0] }],
+          });
+        });
+      });
+
+      // With both projects installed set ORDERS_TEST_UI=1 to include real React + HTTP.
+      it.runIf(process.env.ORDERS_TEST_UI === '1')(
+        'recovers from a lost checkout response in the React cart, then completes COD',
+        async () => {
+          const frontend = fileURLToPath(
+            new URL('../../frontend/', import.meta.url),
+          );
+          const { stdout } = await promisify(execFile)(
+            process.execPath,
+            [
+              'node_modules/vitest/vitest.mjs',
+              'run',
+              'checkout.live.test.tsx',
+              '--no-color',
+            ],
+            {
+              cwd: frontend,
+              timeout: 45000,
+              env: {
+                ...process.env,
+                ORDERS_TEST_DATABASE_URL: undefined,
+                ORDERS_TEST_UI_FIXTURE: JSON.stringify({
+                  api: (await apps[0].getUrl()) + '/api',
+                  buyer: fixture.buyerIds[0],
+                  artisan: fixture.artisanId,
+                  password,
+                  artwork: fixture.artworkIds[0],
+                }),
+              },
+            },
+          );
+          expect(stdout).toContain('1 passed');
+          await audit(1, [3, 5]);
+          const saved = await clients[0].order.findFirstOrThrow({
+            where: { workshopId: fixture.workshopId },
+          });
+          expect(saved).toMatchObject({
+            buyerId: fixture.buyerIds[0],
+            status: 'DELIVERED',
+            paymentStatus: 'PAID',
+          });
+          expect(saved.totalAmount.toFixed(2)).toBe('530000.00');
+        },
+        55000,
+      );
+
+      it('keeps two baskets distinct across buyers, deduplicates replay and completes COD and transfer', async () => {
+        const body = request(
+          fixture.artworkIds.map((artworkId) => ({ artworkId, quantity: 2 })),
+        );
+        const transfer = {
+          ...body,
+          paymentMethod: PaymentMethod.BANK_TRANSFER,
+        };
+        const [cod, bank] = await race(
+          checkout(0, a, 'shared', body),
+          checkout(1, b, 'shared', transfer),
+        );
+        expect([cod.status, bank.status]).toEqual([201, 201]);
+        expect(cod.body.id).not.toBe(bank.body.id);
+        expect(cod.body.totalAmount).toBe('1230000.00');
+        await audit(2, [1, 1]);
+        await checkout(0, a, 'shared', body)
+          .expect(200)
+          .expect((r) => {
+            expect(r.body.id).toBe(cod.body.id);
+          });
+        await checkout(1, a, 'shared', transfer).expect(409);
+        await api(1)
+          .get('/api/orders/' + cod.body.id)
+          .set('Authorization', b)
+          .expect(404);
+        await api(1)
+          .post('/api/orders/' + cod.body.id + '/cancel')
+          .set('Authorization', b)
+          .send(cancelDto)
+          .expect(404);
+        await api(0)
+          .post('/api/artisan/orders/' + cod.body.id + '/confirm')
+          .set('Authorization', a)
+          .expect(403);
+        const payment = { receivedAmount: '1230000.00' };
+        for (const [i, order] of [cod, bank].entries()) {
+          const id = order.body.id;
+          await action(i, id, 'confirm').expect(200);
+          if (i === 1) {
+            await action(i, id, 'process').expect(409);
+            const data = { ...payment, reference: 'transfer-' + id };
+            const results = await race(
+              action(0, id, 'payment', data),
+              action(1, id, 'payment', data),
+              id,
+            );
+            expect(results.map((r) => r.status)).toEqual([200, 200]);
+          } else await action(i, id, 'payment', payment).expect(409);
+          for (const step of ['process', 'ship', 'deliver'])
+            await action(i, id, step).expect(200);
+          if (i === 0) await action(i, id, 'payment', payment).expect(200);
+          const detail = await api(i)
+            .get('/api/orders/' + id)
+            .set('Authorization', i === 0 ? a : b)
+            .expect(200);
+          expect(detail.body).toMatchObject({
+            id,
+            status: 'DELIVERED',
+            paymentStatus: 'PAID',
+            totalAmount: '1230000.00',
+          });
+        }
+        for (const [token, path, total] of [
+          [a, 'orders/mine', 1],
+          [b, 'orders/mine', 1],
+          [owner, 'artisan/orders', 2],
+        ] as const) {
+          const res = await api(0)
+            .get('/api/' + path + '?status=DELIVERED')
+            .set('Authorization', token)
+            .expect(200);
+          expect(res.body.meta.total).toBe(total);
+        }
+        await audit(2, [1, 1]);
+      }, 15000);
+
+      it('returns one creation on concurrent retries and restores inventory once on competing cancellations', async () => {
+        const results = await race(
+          checkout(0, a, 'retry'),
+          checkout(1, a, 'retry'),
+        );
+        expect(results.map((r) => r.status).sort((x, y) => x - y)).toEqual([
+          200, 201,
+        ]);
+        const id = results[0].body.id;
+        expect(results[1].body.id).toBe(id);
+        await audit(1, [4, 5]);
+        const cancelled = await race(
+          api(0)
+            .post('/api/orders/' + id + '/cancel')
+            .set('Authorization', a)
+            .send(cancelDto),
+          action(1, id, 'cancel', cancelDto),
+          id,
+        );
+        expect(cancelled.map((r) => r.body.status)).toEqual([
+          'CANCELLED',
+          'CANCELLED',
+        ]);
+        await checkout(0, a, 'retry')
+          .expect(200)
+          .expect((r) => {
+            expect(r.body.status).toBe('CANCELLED');
+          });
+        await audit(1, [5, 5]);
+      }, 15000);
+
+      it('sells five copies to ten competing buyers sending duplicate HTTP requests', async () => {
+        const ids = Array.from({ length: 8 }, () => randomUUID());
+        await clients[0].user.createMany({
+          data: ids.map((id) => ({
+            id,
+            email: id + '@orders-test.invalid',
+            passwordHash,
+            fullName: 'Test buyer',
+            role: 'BUYER' as const,
+            status: 'ACTIVE' as const,
+          })),
+        });
+        const tokens = [a, b, ...(await Promise.all(ids.map(login)))];
+        const pairs = await Promise.all(
+          tokens.map((token) =>
+            Promise.all([
+              checkout(0, token, 'burst'),
+              checkout(1, token, 'burst'),
+            ]),
+          ),
+        );
+        const winners = new Set<string>();
+        for (const pair of pairs) {
+          if (pair[0].status === 409) {
+            expect(pair.map((r) => r.body.code)).toEqual([
+              'OUT_OF_STOCK',
+              'OUT_OF_STOCK',
+            ]);
+            expect(pair[1].status).toBe(409);
+          } else {
+            expect(pair.map((r) => r.status).sort((x, y) => x - y)).toEqual([
+              200, 201,
+            ]);
+            expect(pair[0].body.id).toBe(pair[1].body.id);
+            winners.add(pair[0].body.id);
+          }
+        }
+        expect(winners.size).toBe(5);
+        await audit(5, [0, 5]);
+        const cancellations = await Promise.all(
+          [...winners].flatMap((id) => [
+            action(0, id, 'cancel', cancelDto),
+            action(1, id, 'cancel', cancelDto),
+          ]),
+        );
+        expect(
+          cancellations.every(
+            (r) => r.status === 200 && r.body.status === 'CANCELLED',
+          ),
+        ).toBe(true);
+        await audit(5, [5, 5]);
+      }, 20000);
+
+      it('keeps artisan stock edits and rejects the losing buyer without partial deduction', async () => {
+        const adjust = api(1)
+          .patch('/api/artworks/' + fixture.artworkIds[0] + '/inventory')
+          .set('Authorization', owner)
+          .send({ delta: -3 });
+        const edits = await race(checkout(0, a, 'first'), adjust);
+        expect(edits.map((r) => r.status)).toEqual([201, 200]);
+        await audit(1, [1, 5], [2, 5]);
+        const basket = request(
+          fixture.artworkIds.map((artworkId) => ({ artworkId, quantity: 1 })),
+        );
+        const results = await race(
+          checkout(0, a, 'last-a', basket),
+          checkout(1, b, 'last-b', basket),
+        );
+        expect(results.map((r) => r.status).sort((x, y) => x - y)).toEqual([
+          201, 409,
+        ]);
+        expect(results.find((r) => r.status === 409)?.body.code).toBe(
+          'OUT_OF_STOCK',
+        );
+        await audit(2, [0, 4], [2, 5]);
+      }, 15000);
+    });
 
     const buyer = () => ({
       role: 'BUYER' as const,
