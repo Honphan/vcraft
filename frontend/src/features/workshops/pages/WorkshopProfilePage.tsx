@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useEffect } from 'react'
-import { useForm } from 'react-hook-form'
+import { useForm, useWatch } from 'react-hook-form'
 import { toast } from 'sonner'
 import { FormField } from '@/components/common/FormField'
 import { ImageGallery } from '@/components/common/ImageGallery'
@@ -10,12 +10,19 @@ import { StatusBadge } from '@/components/common/StatusBadge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
+import { LocationPickerMap } from '@/features/map/components/LocationPickerMap'
 import { getErrorMessage } from '@/lib/api-client'
 import { useMyWorkshop, useSaveMyWorkshop, useUploadWorkshopImages } from '../hooks'
 import { workshopProfileSchema, type WorkshopProfileInput } from '../schemas'
 import type { z } from 'zod'
 
 type FormValues = z.input<typeof workshopProfileSchema>
+
+function toFiniteNumber(val: unknown): number | null {
+  if (val === '' || val === null || val === undefined) return null
+  const num = Number(val)
+  return Number.isFinite(num) ? num : null
+}
 
 export default function WorkshopProfilePage() {
   const mine = useMyWorkshop()
@@ -27,8 +34,13 @@ export default function WorkshopProfilePage() {
     register,
     handleSubmit,
     reset,
+    control,
+    setValue,
     formState: { errors },
   } = useForm<FormValues, unknown, WorkshopProfileInput>({ resolver: zodResolver(workshopProfileSchema) })
+
+  const watchedLat = useWatch({ control, name: 'latitude' })
+  const watchedLng = useWatch({ control, name: 'longitude' })
 
   // Đổ dữ liệu xưởng vào form khi tải xong
   useEffect(() => {
@@ -80,7 +92,14 @@ export default function WorkshopProfilePage() {
               <Input id="longitude" inputMode="decimal" {...register('longitude')} />
             </FormField>
           </div>
-          {/* TODO: chọn tọa độ bằng cách click trên bản đồ Leaflet */}
+          <LocationPickerMap
+            latitude={toFiniteNumber(watchedLat)}
+            longitude={toFiniteNumber(watchedLng)}
+            onSelect={(lat, lng) => {
+              setValue('latitude', lat, { shouldDirty: true, shouldValidate: true })
+              setValue('longitude', lng, { shouldDirty: true, shouldValidate: true })
+            }}
+          />
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" {...register('visitingEnabled')} className="accent-primary" />
             Mở cửa đón khách tham quan / trải nghiệm
