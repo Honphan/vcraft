@@ -15,7 +15,10 @@ export class PrismaExceptionFilter implements ExceptionFilter {
 
     const map: Record<string, { status: number; message: string }> = {
       P2002: { status: HttpStatus.CONFLICT, message: 'Dữ liệu đã tồn tại' },
-      P2025: { status: HttpStatus.NOT_FOUND, message: 'Không tìm thấy dữ liệu' },
+      P2025: {
+        status: HttpStatus.NOT_FOUND,
+        message: 'Không tìm thấy dữ liệu',
+      },
       P2003: {
         status: HttpStatus.BAD_REQUEST,
         message: 'Tham chiếu tới dữ liệu không tồn tại',
@@ -30,7 +33,6 @@ export class PrismaExceptionFilter implements ExceptionFilter {
       statusCode: mapped.status,
       message: mapped.message,
       code: exception.code,
-      meta: exception.meta,
     });
   }
 }

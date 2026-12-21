@@ -27,8 +27,21 @@ export class AllocationItemDto {
   allocatedQuantity: number;
 }
 
-/** Buyer chấp nhận một hoặc nhiều bid và chia số lượng cho từng xưởng. */
+/** Buyer chỉ chọn báo giá. Admin phân bổ riêng sau khi chấp nhận. */
 export class AcceptBidsDto extends VersionedDto {
+  @IsArray()
+  @ArrayMinSize(1)
+  @Transform(({ value }) =>
+    Array.isArray(value)
+      ? value.map((id) => (typeof id === 'string' ? id.toLowerCase() : id))
+      : value,
+  )
+  @ArrayUnique()
+  @IsUUID('all', { each: true })
+  bidIds: string[];
+}
+
+export class AllocateBidsDto extends VersionedDto {
   @IsArray()
   @ArrayMinSize(1)
   @ArrayUnique((item: AllocationItemDto | null | undefined) => item?.bidId, {

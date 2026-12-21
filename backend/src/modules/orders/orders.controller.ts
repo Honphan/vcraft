@@ -13,7 +13,15 @@ import {
   Query,
   Res,
 } from '@nestjs/common';
-import { ApiBearerAuth, ApiHeader, ApiTags } from '@nestjs/swagger';
+import {
+  ApiBearerAuth,
+  ApiHeader,
+  ApiTags,
+  ApiOkResponse,
+  ApiCreatedResponse,
+  ApiConflictResponse,
+  ApiServiceUnavailableResponse,
+} from '@nestjs/swagger';
 import type { Response } from 'express';
 import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
 import { Roles } from '../../common/decorators/roles.decorator.js';
@@ -129,11 +137,28 @@ export class OrdersController {
     return this.orders.advance(ownerId, id, 'deliver');
   }
 
+  @ApiServiceUnavailableResponse({
+    description: 'Đã hết lượt thử, gửi lại cùng Idempotency-Key',
+  })
+  @ApiCreatedResponse({ description: 'Tạo đơn và trừ tồn kho một lần' })
+  @ApiOkResponse({
+    description: 'Trả đơn đã tạo khi gửi lại cùng khóa và nội dung',
+  })
+  @ApiConflictResponse({
+    description:
+      'Không đủ tồn, không đủ điều kiện bán hoặc khóa đã dùng cho nội dung khác',
+  })
   @Post('orders')
   @Roles(UserRole.BUYER)
   @ApiHeader({
     name: 'Idempotency-Key',
     required: true,
+    schema: {
+      type: 'string',
+      minLength: 1,
+      maxLength: 128,
+      pattern: '^[A-Za-z0-9._:-]+$',
+    },
     description: 'Giữ nguyên key khi gửi lại cùng một ý định checkout.',
   })
   async create(

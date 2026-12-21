@@ -11,19 +11,20 @@ import { RfqStatus } from '../../generated/prisma/enums.js';
  * - DRAFT      : buyer đang soạn yêu cầu
  * - SENT       : đã gửi lời mời tới các xưởng phù hợp
  * - BIDDING    : đã có ít nhất một xưởng chào giá
- * - ACCEPTED   : buyer chọn bid và phân bổ số lượng (order_allocations)
+ * - ACCEPTED   : buyer chọn bid, sau đó admin phân bổ số lượng
  * - IN_PRODUCTION / DELIVERED : các xưởng sản xuất và giao hàng
  */
-export const RFQ_TRANSITIONS: Readonly<Record<RfqStatus, readonly RfqStatus[]>> =
-  {
-    [RfqStatus.DRAFT]: [RfqStatus.SENT, RfqStatus.CANCELLED],
-    [RfqStatus.SENT]: [RfqStatus.BIDDING, RfqStatus.CANCELLED],
-    [RfqStatus.BIDDING]: [RfqStatus.ACCEPTED, RfqStatus.CANCELLED],
-    [RfqStatus.ACCEPTED]: [RfqStatus.IN_PRODUCTION, RfqStatus.CANCELLED],
-    [RfqStatus.IN_PRODUCTION]: [RfqStatus.DELIVERED],
-    [RfqStatus.DELIVERED]: [],
-    [RfqStatus.CANCELLED]: [],
-  };
+export const RFQ_TRANSITIONS: Readonly<
+  Record<RfqStatus, readonly RfqStatus[]>
+> = {
+  [RfqStatus.DRAFT]: [RfqStatus.SENT, RfqStatus.CANCELLED],
+  [RfqStatus.SENT]: [RfqStatus.BIDDING, RfqStatus.CANCELLED],
+  [RfqStatus.BIDDING]: [RfqStatus.ACCEPTED, RfqStatus.CANCELLED],
+  [RfqStatus.ACCEPTED]: [RfqStatus.IN_PRODUCTION, RfqStatus.CANCELLED],
+  [RfqStatus.IN_PRODUCTION]: [RfqStatus.DELIVERED],
+  [RfqStatus.DELIVERED]: [],
+  [RfqStatus.CANCELLED]: [],
+};
 
 export function canTransition(from: RfqStatus, to: RfqStatus): boolean {
   return RFQ_TRANSITIONS[from].includes(to);

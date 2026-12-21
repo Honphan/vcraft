@@ -1,3 +1,4 @@
+import { ApiImageUpload } from '../../storage/upload-api.js';
 import {
   Body,
   Controller,
@@ -15,7 +16,7 @@ import {
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { imageUploadOptions } from '../../storage/upload.config.js';
-import { ApiBearerAuth, ApiConsumes, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
 import { Roles } from '../../common/decorators/roles.decorator.js';
 import type { AuthUser } from '../../common/types/auth-user.js';
@@ -90,7 +91,7 @@ export class RfqsController {
 
   @Roles(UserRole.BUYER)
   @Post(':id/reference-image')
-  @ApiConsumes('multipart/form-data')
+  @ApiImageUpload(true)
   @UseInterceptors(FileInterceptor('image', imageUploadOptions))
   addReference(
     @CurrentUser('id') buyerId: string,
@@ -102,7 +103,7 @@ export class RfqsController {
 
   @Roles(UserRole.BUYER)
   @Put(':id/reference-image')
-  @ApiConsumes('multipart/form-data')
+  @ApiImageUpload(true)
   @UseInterceptors(FileInterceptor('image', imageUploadOptions))
   replaceReference(
     @CurrentUser('id') buyerId: string,

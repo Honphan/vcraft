@@ -17,6 +17,7 @@ import { RfqsService } from '../rfqs/rfqs.service.js';
 import { bumpVersion, lockRfq } from '../rfqs/rfq-lock.js';
 import type {
   AcceptBidsDto,
+  AllocateBidsDto,
   UpdateAllocationStatusDto,
 } from './dto/allocations.dto.js';
 
@@ -27,7 +28,7 @@ export class AllocationsService {
     private readonly rfqs: RfqsService,
   ) {}
 
-  accept(buyerId: string, rfqId: string, { version, items }: AcceptBidsDto) {
+  accept(buyerId: string, rfqId: string, { version, bidIds }: AcceptBidsDto) {
     return this.prisma.$transaction(
       async (tx) => {
         // Cùng thứ tự khóa với BidsService.withdraw: RFQ trước, sau đó mới tới bid.
@@ -51,33 +52,19 @@ export class AllocationsService {
           WHERE rfq_id = ${rfqId}::uuid ORDER BY id FOR UPDATE
         `;
         const byId = new Map(bids.map((bid) => [bid.id, bid]));
-        let total = 0;
-        for (const { bidId, allocatedQuantity } of items) {
+        let capacity = 0;
+        for (const bidId of bidIds) {
           const bid = byId.get(bidId);
           if (!bid)
             throw new BadRequestException('Báo giá không thuộc yêu cầu này');
           if (bid.status !== BidStatus.SUBMITTED)
-            throw new ConflictException(
-              'Báo giá được chọn không còn ở trạng thái chờ',
-            );
-          if (allocatedQuantity > bid.offeredQuantity)
-            throw new BadRequestException(
-              'Số lượng phân bổ vượt số lượng xưởng đã chào',
-            );
-          total += allocatedQuantity;
+            throw new ConflictException('Báo giá không còn ở trạng thái chờ');
+          capacity += bid.offeredQuantity;
         }
-        if (total !== rfq.quantity)
+        if (bidIds.length > rfq.quantity || capacity < rfq.quantity)
           throw new BadRequestException(
-            'Tổng số lượng phân bổ phải bằng số lượng yêu cầu',
+            'Số lượng yêu cầu không thể phân bổ cho các báo giá đã chọn',
           );
-        if (
-          await tx.orderAllocation.findFirst({
-            where: { bid: { rfqId } },
-            select: { id: true },
-          })
-        )
-          throw new ConflictException('Yêu cầu đã có phân bổ');
-
         const accepted = await this.rfqs.transition(
           tx,
           rfqId,
@@ -87,10 +74,10 @@ export class AllocationsService {
         );
         const submitted = { rfqId, status: BidStatus.SUBMITTED };
         const selected = await tx.bid.updateMany({
-          where: { ...submitted, id: { in: items.map((item) => item.bidId) } },
+          where: { ...submitted, id: { in: bidIds } },
           data: { status: BidStatus.ACCEPTED },
         });
-        if (selected.count !== items.length)
+        if (selected.count !== bidIds.length)
           throw new ConflictException('Danh sách báo giá đã thay đổi');
         const rejected = await tx.bid.updateMany({
           where: submitted,
@@ -101,19 +88,81 @@ export class AllocationsService {
         ).length;
         if (selected.count + rejected.count !== pendingCount)
           throw new ConflictException('Không thể cập nhật đầy đủ các báo giá');
-        const created = await tx.orderAllocation.createMany({
-          data: items.map(({ bidId, allocatedQuantity }) => ({
-            bidId,
-            allocatedQuantity,
-          })),
-          skipDuplicates: true,
-        });
-        if (created.count !== items.length)
-          throw new ConflictException('Không thể tạo đủ phân bổ cho các xưởng');
         return accepted;
       },
       { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted },
     );
+  }
+
+  async acceptedBids(id: string) {
+    const rfq = await this.prisma.rfq.findUnique({
+      where: { id },
+      select: {
+        id: true,
+        version: true,
+        status: true,
+        quantity: true,
+        bids: {
+          where: { status: BidStatus.ACCEPTED },
+          select: {
+            id: true,
+            workshopId: true,
+            offeredQuantity: true,
+            allocation: true,
+          },
+        },
+      },
+    });
+    if (!rfq) throw new NotFoundException('Không tìm thấy yêu cầu báo giá');
+    return rfq;
+  }
+
+  allocate(rfqId: string, { version, items }: AllocateBidsDto) {
+    return this.prisma.$transaction(async (tx) => {
+      const rfq = await lockRfq(tx, rfqId);
+      if (rfq.status !== RfqStatus.ACCEPTED || rfq.version !== version)
+        throw new ConflictException(
+          'Yêu cầu chưa được chấp nhận hoặc đã thay đổi',
+        );
+      const bids = await tx.$queryRaw<
+        { id: string; offeredQuantity: number }[]
+      >`
+        SELECT id, offered_quantity AS "offeredQuantity" FROM bids
+        WHERE rfq_id=${rfqId}::uuid AND status='ACCEPTED' ORDER BY id FOR UPDATE`;
+      if (
+        await tx.orderAllocation.findFirst({
+          where: { bid: { rfqId } },
+          select: { id: true },
+        })
+      )
+        throw new ConflictException('Yêu cầu đã có phân bổ');
+      const capacity = new Map(bids.map((b) => [b.id, b.offeredQuantity]));
+      let total = 0;
+      for (const { bidId, allocatedQuantity } of items) {
+        const available = capacity.get(bidId);
+        if (available === undefined || allocatedQuantity > available)
+          throw new BadRequestException(
+            'Báo giá không hợp lệ hoặc vượt số lượng xưởng đã chào',
+          );
+        capacity.delete(bidId);
+        total += allocatedQuantity;
+      }
+      if (capacity.size || total !== rfq.quantity)
+        throw new BadRequestException(
+          'Phải phân bổ đủ tổng số lượng cho tất cả báo giá đã chấp nhận',
+        );
+      const created = await tx.orderAllocation.createMany({
+        data: items.map(({ bidId, allocatedQuantity }) => ({
+          bidId,
+          allocatedQuantity,
+        })),
+        skipDuplicates: true,
+      });
+      if (created.count !== items.length)
+        throw new ConflictException('Không thể tạo đủ phân bổ');
+      await bumpVersion(tx, rfq);
+      return { id: rfqId, version: version + 1, items };
+    });
   }
 
   listForRfq(rfqId: string, user: AuthUser) {

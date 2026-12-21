@@ -1,3 +1,4 @@
+import { ApiImageUpload } from '../../storage/upload-api.js';
 import type { AuthUser } from '../../common/types/auth-user.js';
 import {
   Body,
@@ -16,12 +17,7 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { FilesInterceptor } from '@nestjs/platform-express';
-import {
-  ApiBearerAuth,
-  ApiConsumes,
-  ApiProduces,
-  ApiTags,
-} from '@nestjs/swagger';
+import { ApiBearerAuth, ApiProduces, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
 import { Public } from '../../common/decorators/public.decorator.js';
 import { Roles } from '../../common/decorators/roles.decorator.js';
@@ -119,7 +115,7 @@ export class ProductionBatchesController {
 
   @Roles(UserRole.ARTISAN, UserRole.ADMIN)
   @Post(':id/steps/:stepId/images')
-  @ApiConsumes('multipart/form-data')
+  @ApiImageUpload()
   @UseInterceptors(
     FilesInterceptor('images', MAX_IMAGES_PER_REQUEST, imageUploadOptions),
   )

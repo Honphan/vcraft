@@ -24,6 +24,7 @@ import { OrdersModule } from './modules/orders/orders.module.js';
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,
+      ignoreEnvFile: process.env.NODE_ENV === 'test',
       load: [configuration],
       validate: validateEnv,
     }),

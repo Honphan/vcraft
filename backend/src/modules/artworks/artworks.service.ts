@@ -4,6 +4,7 @@ import {
   BadRequestException,
   ConflictException,
   Injectable,
+  ForbiddenException,
   NotFoundException,
 } from '@nestjs/common';
 import { isUUID } from 'class-validator';
@@ -105,6 +106,7 @@ export class ArtworksService {
   async create(ownerId: string, dto: CreateArtworkDto) {
     return this.prisma.$transaction(async (tx) => {
       const workshop = await this.lockOwnWorkshop(tx, ownerId);
+      this.assertApproved(workshop.approvalStatus, dto.saleEnabled);
       this.assertSalePrice(dto.saleEnabled ?? false, dto.displayPrice);
       return tx.artwork.create({
         data: { ...dto, workshopId: workshop.id, slug: uniqueSlug(dto.title) },
@@ -120,18 +122,29 @@ export class ArtworksService {
         dto.displayPrice !== undefined
           ? dto.displayPrice
           : artwork.displayPrice;
+      this.assertApproved(artwork.workshop.approvalStatus, saleEnabled);
       this.assertSalePrice(saleEnabled, price);
       return tx.artwork.update({ where: { id }, data: dto });
     }, this.writeTransactionOptions);
   }
 
   async adjustInventory(
-    ownerId: string,
+    user: AuthUser,
     id: string,
     { delta }: AdjustArtworkInventoryDto,
   ) {
     return this.prisma.$transaction(async (tx) => {
-      const artwork = await this.lockOwnArtwork(tx, ownerId, id);
+      if (user.role !== 'ADMIN' && user.role !== 'ARTISAN')
+        throw new ForbiddenException();
+      const artwork =
+        user.role === 'ARTISAN'
+          ? await this.lockOwnArtwork(tx, user.id, id)
+          : (
+              await tx.$queryRaw<
+                { workshopId: string }[]
+              >`SELECT workshop_id AS "workshopId" FROM artworks WHERE id=${id}::uuid FOR UPDATE`
+            )[0];
+      if (!artwork) throw new NotFoundException('Không tìm thấy tác phẩm');
       // Cộng/trừ ngay trong SQL, không ghi đè số tồn lấy từ frontend.
       // Điều kiện cũng bảo vệ khi checkout đang thay đổi cùng một hàng.
       const { count } = await tx.artwork.updateMany({
@@ -176,9 +189,16 @@ export class ArtworksService {
     }
   }
 
+  private assertApproved(status: WorkshopApproval, selling?: boolean) {
+    if (selling && status !== WorkshopApproval.APPROVED)
+      throw new ForbiddenException('Xưởng chưa được duyệt để bán trực tiếp');
+  }
+
   private async lockOwnWorkshop(tx: Prisma.TransactionClient, ownerId: string) {
-    const [workshop] = await tx.$queryRaw<{ id: string }[]>`
-      SELECT "id" FROM "workshops"
+    const [workshop] = await tx.$queryRaw<
+      { id: string; approvalStatus: WorkshopApproval }[]
+    >`
+      SELECT "id", approval_status AS "approvalStatus" FROM "workshops"
       WHERE "owner_id" = ${ownerId}::uuid
       FOR UPDATE
     `;
@@ -200,7 +220,10 @@ export class ArtworksService {
     `;
     if (!artwork)
       throw new NotFoundException('Không tìm thấy tác phẩm của bạn');
-    return tx.artwork.findUniqueOrThrow({ where: { id } });
+    return tx.artwork.findUniqueOrThrow({
+      where: { id },
+      include: { workshop: { select: { approvalStatus: true } } },
+    });
   }
 
   async remove(ownerId: string, id: string) {

@@ -186,7 +186,7 @@ export class WorkshopsService {
     return paginate(items, total, query.page, query.limit);
   }
 
-  /** Duyệt xưởng; khi APPROVED thì kích hoạt luôn tài khoản chủ xưởng. */
+  /** Chỉ kích hoạt chủ xưởng đang chờ duyệt, giữ nguyên tài khoản bị khóa. */
   review(id: string, adminId: string, dto: ReviewWorkshopDto) {
     return this.prisma.$transaction(async (tx) => {
       const workshop = await tx.workshop.update({
@@ -198,8 +198,8 @@ export class WorkshopsService {
         },
       });
       if (dto.approvalStatus === WorkshopApproval.APPROVED) {
-        await tx.user.update({
-          where: { id: workshop.ownerId },
+        await tx.user.updateMany({
+          where: { id: workshop.ownerId, status: UserStatus.PENDING },
           data: { status: UserStatus.ACTIVE },
         });
       }
