@@ -55,6 +55,7 @@
 | PUT | `/api/rfqs/{id}/reference-image` | BUYER | image | 200 |
 | DELETE | `/api/rfqs/{id}/reference-image` | BUYER | — | 200 |
 | POST | `/api/rfqs/{id}/send` | BUYER | SendRfqDto | 201 |
+| POST | `/api/rfqs/{id}/complete` | BUYER, ADMIN | VersionedDto | 200 |
 | PATCH | `/api/rfqs/{id}/status` | BUYER, ADMIN | ChangeRfqStatusDto | 200 |
 | POST | `/api/rfqs/{rfqId}/bids` | ARTISAN | CreateBidDto | 201 |
 | GET | `/api/rfqs/{rfqId}/bids` | BUYER | — | 200 |
