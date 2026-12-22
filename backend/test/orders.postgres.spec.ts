@@ -872,6 +872,32 @@ describe.skipIf(!databaseUrl)(
                 first = (await list(owner).expect(200)).body[0].id;
                 second = (await list(other).expect(200)).body[0].id;
               });
+              it('POST complete confirms delivery only once after all workshops finish', async () => {
+                const complete = (version: number, token = a, i = 0) =>
+                  api(i)
+                    .post(path + '/complete')
+                    .set('Authorization', token)
+                    .send({ version });
+                await complete(5).expect(409);
+                await change('IN_PRODUCTION', 5).expect(200);
+                await progress(first).expect(200);
+                await complete(7).expect(409);
+                await check('IN_PRODUCTION', 7, 'COMPLETED', 'IN_PRODUCTION');
+                await progress(second, other).expect(200);
+                await complete(8, owner).expect(403);
+                await complete(8, b).expect(403);
+                await complete(7).expect(409);
+                const results = await race(
+                  complete(8),
+                  complete(8, adminToken, 1),
+                  { rfqId: id },
+                );
+                expect(statuses(results)).toEqual([200, 409]);
+                await check('DELIVERED', 9, 'COMPLETED');
+                const delivered = await state();
+                await complete(9).expect(409);
+                expect(await state()).toEqual(delivered);
+              }, 15000);
               it('limits access, starts all work, and requires explicit delivery after all workshops complete', async () => {
                 await change('IN_PRODUCTION', 5, 0, b).expect(403);
                 await change('IN_PRODUCTION', 5, 0, owner).expect(403);
