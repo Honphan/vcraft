@@ -41,7 +41,7 @@ describe('ImageProcessingService', () => {
   });
   it('từ chối file lớn, ảnh nhỏ, ảnh quá dài và ảnh quá 20 MP', async () => {
     await expect(
-      service.validateImage(file(Buffer.alloc(5 * 1024 * 1024 + 1))),
+      service.validateImage(file(Buffer.alloc(10 * 1024 * 1024 + 1))),
     ).rejects.toMatchObject({ status: 413 });
     for (const data of [await png(399), await png(400, 6001)]) {
       await expect(service.validateImage(file(data))).rejects.toMatchObject({

@@ -290,6 +290,7 @@ export class ArtworksService {
   async removeImage(ownerId: string, id: string, imageId: string) {
     await this.requireOwnArtwork(ownerId, id);
     const image = await this.prisma.artworkImage.findFirst({
+      select: { id: true, cloudinaryPublicId: true },
       where: { id: imageId, artworkId: id },
     });
     if (!image) throw new NotFoundException('Không tìm thấy ảnh');

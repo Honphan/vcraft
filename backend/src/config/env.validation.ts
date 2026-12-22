@@ -68,13 +68,24 @@ class EnvironmentVariables {
 
 /** Dừng app ngay khi khởi động nếu .env thiếu hoặc sai. */
 export function validateEnv(config: Record<string, unknown>) {
-  const validated = plainToInstance(EnvironmentVariables, config, {
-    enableImplicitConversion: true,
-  });
+  const validated = plainToInstance(
+    EnvironmentVariables,
+    {
+      ...config,
+      STORAGE_DRIVER:
+        config.STORAGE_DRIVER === '' ? undefined : config.STORAGE_DRIVER,
+    },
+    {
+      enableImplicitConversion: true,
+    },
+  );
   const errors = validateSync(validated, { skipMissingProperties: false });
   if (errors.length > 0) {
     const details = errors
-      .map((e) => `${e.property}: ${Object.values(e.constraints ?? {}).join(', ')}`)
+      .map(
+        (e) =>
+          `${e.property}: ${Object.values(e.constraints ?? {}).join(', ')}`,
+      )
       .join('\n  ');
     throw new Error(`Biến môi trường không hợp lệ:\n  ${details}`);
   }

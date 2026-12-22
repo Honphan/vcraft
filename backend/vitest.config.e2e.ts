@@ -1,4 +1,7 @@
 import { defineConfig } from 'vitest/config';
+import { configureCiDatabase } from './test/ci-database.js';
+
+await configureCiDatabase();
 
 export default defineConfig({
   resolve: { tsconfigPaths: true },

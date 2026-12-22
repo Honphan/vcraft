@@ -2,7 +2,7 @@ import { applyDecorators } from '@nestjs/common';
 import { ApiBody, ApiConsumes, ApiResponse } from '@nestjs/swagger';
 import { MAX_IMAGES_PER_REQUEST } from './upload.config.js';
 
-export function ApiImageUpload(single = false) {
+export function ApiImageUpload(single = false, maxItems = MAX_IMAGES_PER_REQUEST) {
   const name = single ? 'image' : 'images';
   const file = { type: 'string', format: 'binary' } as const;
   return applyDecorators(
@@ -10,7 +10,7 @@ export function ApiImageUpload(single = false) {
     ApiBody({
       required: true,
       description:
-        'JPEG, PNG hoặc WebP tĩnh, tối đa 5 MiB mỗi ảnh, 400–6000 px mỗi chiều và tối đa 20 MP.',
+        'JPEG, PNG hoặc WebP tĩnh, tối đa 10 MiB mỗi ảnh, 400–6000 px mỗi chiều và tối đa 20 MP.',
       schema: {
         type: 'object',
         required: [name],
@@ -22,7 +22,7 @@ export function ApiImageUpload(single = false) {
                 type: 'array',
                 items: file,
                 minItems: 1,
-                maxItems: MAX_IMAGES_PER_REQUEST,
+                maxItems,
               },
         },
       },

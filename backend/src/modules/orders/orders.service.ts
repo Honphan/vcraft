@@ -10,6 +10,10 @@ import {
   ServiceUnavailableException,
   ValidationPipe,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import type { AppConfig } from '../../config/configuration.js';
+import type { CartItemDto, PreviewCartDto } from './dto/preview-cart.dto.js';
+import type { ConfirmRefundDto, RefundReasonDto } from './dto/refund.dto.js';
 import { createHash, randomUUID } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
 import { Prisma } from '../../generated/prisma/client.js';
@@ -52,6 +56,13 @@ const cancellable: Record<UserRole, OrderStatus[]> = {
 };
 
 const orderInclude = {
+  refunds: {
+    orderBy: [
+      { resolvedAt: { sort: 'desc', nulls: 'first' } },
+      { requestedAt: 'desc' },
+    ],
+    take: 1,
+  },
   items: { orderBy: { artworkId: 'asc' } },
 } satisfies Prisma.OrderInclude;
 type OrderWithItems = Prisma.OrderGetPayload<{ include: typeof orderInclude }>;
@@ -82,6 +93,7 @@ export class OrdersService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly receipts: PaymentReceipts = new PaymentReceipts(),
+    private readonly config: ConfigService = new ConfigService(),
   ) {}
 
   async list(user: AuthUser, { page, limit, status }: ListOrdersQueryDto) {
@@ -161,6 +173,7 @@ export class OrdersService {
       const now = new Date();
       if (
         order.status !== from ||
+        (order.refunds?.[0] && !order.refunds[0].resolvedAt) ||
         order.paymentStatus === PaymentStatus.REFUNDED
       )
         throw stateConflict();
@@ -232,6 +245,50 @@ export class OrdersService {
     if (result.fresh && result.order.paidAt)
       await this.receipts.finalize(result.order.id, result.order.paidAt);
     return this.toResponse(result.order);
+  }
+
+  async preview({ items }: PreviewCartDto) {
+    const rows = await this.prisma.artwork.findMany({
+      where: {
+        id: {
+          in: items
+            .map((i) => i.artworkId)
+            .filter((id) => !id.startsWith('art-')),
+        },
+        status: ArtworkStatus.PUBLISHED,
+        workshop: { approvalStatus: WorkshopApproval.APPROVED },
+      },
+      select: {
+        id: true,
+        workshopId: true,
+        displayPrice: true,
+        saleEnabled: true,
+        stockQuantity: true,
+      },
+    });
+    const byId = new Map(rows.map((row) => [row.id, row]));
+    const groups = new Map<string, CartItemDto[]>();
+    const rfqItems: CartItemDto[] = [];
+    const unavailable: CartItemDto[] = [];
+    for (const item of items) {
+      const artwork = byId.get(item.artworkId);
+      if (item.artworkId.startsWith('art-')) rfqItems.push(item);
+      else if (!artwork) unavailable.push(item);
+      else if (!artwork.saleEnabled || !artwork.displayPrice?.greaterThan(0))
+        rfqItems.push(item);
+      else if (artwork.stockQuantity < item.quantity) unavailable.push(item);
+      else {
+        const group = groups.get(artwork.workshopId) ?? [];
+        group.push(item);
+        groups.set(artwork.workshopId, group);
+      }
+    }
+    const checkoutGroups: { workshopId: string; items: CartItemDto[] }[] = [];
+    for (const [workshopId, group] of groups) {
+      for (let i = 0; i < group.length; i += 20)
+        checkoutGroups.push({ workshopId, items: group.slice(i, i + 20) });
+    }
+    return { checkoutGroups, rfqItems, unavailable };
   }
 
   async create(
@@ -395,20 +452,160 @@ export class OrdersService {
         throw stateConflict();
       }
 
-      // orderInclude sắp theo artworkId, cùng thứ tự khóa với checkout.
-      for (const item of order.items) {
-        const restored = await tx.artwork.updateMany({
-          where: {
-            id: item.artworkId,
-            workshopId: order.workshopId,
-            stockQuantity: { lte: 2147483647 - item.quantity },
-          },
-          data: { stockQuantity: { increment: item.quantity } },
-        });
-        if (restored.count !== 1)
-          throw new ConflictException('Không thể hoàn kho cho tác phẩm');
-      }
+      await this.restoreStock(tx, order);
       return order;
+    });
+  }
+
+  private async restoreStock(
+    tx: Prisma.TransactionClient,
+    order: OrderWithItems,
+  ) {
+    // orderInclude sắp theo artworkId, cùng thứ tự khóa với checkout.
+    for (const item of order.items) {
+      const restored = await tx.artwork.updateMany({
+        where: {
+          id: item.artworkId,
+          workshopId: order.workshopId,
+          stockQuantity: { lte: 2147483647 - item.quantity },
+        },
+        data: { stockQuantity: { increment: item.quantity } },
+      });
+      if (restored.count !== 1)
+        throw new ConflictException('Không thể hoàn kho cho tác phẩm');
+    }
+  }
+
+  async pendingRefunds({ page, limit, status }: ListOrdersQueryDto) {
+    const where: Prisma.OrderWhereInput = {
+      status,
+      paymentStatus: 'PAID',
+      refunds: { some: { resolvedAt: null } },
+    };
+    const [total, orders] = await this.prisma.$transaction(
+      [
+        this.prisma.order.count({ where }),
+        this.prisma.order.findMany({
+          where,
+          include: orderInclude,
+          orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+          skip: (page - 1) * limit,
+          take: limit,
+        }),
+      ],
+      { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
+    );
+    return paginate(
+      orders.map((order) => this.toResponse(order)),
+      total,
+      page,
+      limit,
+    );
+  }
+
+  // Cùng khóa với advance và confirmPayment. Đọc lại yêu cầu sau khi có khóa.
+  private async lockPaidOrder(
+    tx: Prisma.TransactionClient,
+    id: string,
+    buyerId?: string,
+  ) {
+    const scope = buyerId
+      ? Prisma.sql`AND buyer_id = ${buyerId}::uuid`
+      : Prisma.empty;
+    const rows = await tx.$queryRaw<{ id: string }[]>`
+      SELECT id FROM orders WHERE id = ${id}::uuid ${scope} FOR UPDATE`;
+    if (!rows.length) throw new NotFoundException('Không tìm thấy đơn hàng');
+    const order = await tx.order.findUniqueOrThrow({
+      where: { id },
+      include: orderInclude,
+    });
+    if (order.paymentStatus !== 'PAID' || order.status === 'CANCELLED')
+      throw stateConflict();
+    return order;
+  }
+
+  async requestRefund(user: AuthUser, id: string, reason: string) {
+    if (user.role !== 'BUYER' && user.role !== 'ADMIN')
+      throw new ForbiddenException();
+    return this.mutateOrder(async (tx) => {
+      const order = await this.lockPaidOrder(
+        tx,
+        id,
+        user.role === 'BUYER' ? user.id : undefined,
+      );
+      if (order.refunds[0] && !order.refunds[0].resolvedAt)
+        throw stateConflict();
+      const refund = await tx.orderRefund.create({
+        data: { orderId: id, requestedBy: user.id, reason },
+      });
+      return this.toResponse({ ...order, refunds: [refund] });
+    });
+  }
+
+  async resolveRefund(
+    adminId: string,
+    id: string,
+    refundId: string,
+    dto: ConfirmRefundDto | RefundReasonDto,
+  ) {
+    return this.mutateOrder(async (tx) => {
+      const order = await this.lockPaidOrder(tx, id);
+      const current = order.refunds[0];
+      if (
+        !current ||
+        current.id !== refundId.toLowerCase() ||
+        current.resolvedAt
+      )
+        throw stateConflict();
+      const resolved = { resolvedBy: adminId, resolvedAt: new Date() };
+      if ('reason' in dto) {
+        const refund = await tx.orderRefund.update({
+          where: { id: current.id },
+          data: { ...resolved, rejection: dto.reason },
+        });
+        return this.toResponse({ ...order, refunds: [refund] });
+      }
+      if (dto.refundedAmount !== order.totalAmount.toFixed(2))
+        throw new BadRequestException(
+          'Phải hoàn toàn bộ tổng tiền gồm phí vận chuyển',
+        );
+      if (
+        (order.status === 'SHIPPING' || order.status === 'DELIVERED') &&
+        dto.goodsReturned !== true
+      )
+        throw new BadRequestException(
+          'Cần xác nhận đã nhận lại hàng trước khi hoàn kho',
+        );
+      try {
+        await tx.orderRefund.update({
+          where: { id: current.id },
+          data: {
+            ...resolved,
+            reference: dto.reference,
+            amount: order.totalAmount,
+            goodsReturned: dto.goodsReturned === true,
+          },
+        });
+      } catch (error) {
+        if (
+          error instanceof Prisma.PrismaClientKnownRequestError &&
+          error.code === 'P2002'
+        )
+          throw new ConflictException('Mã giao dịch hoàn tiền đã sử dụng');
+        throw error;
+      }
+      await this.restoreStock(tx, order);
+      const updated = await tx.order.update({
+        where: { id },
+        data: {
+          status: 'CANCELLED',
+          paymentStatus: 'REFUNDED',
+          cancelledAt: resolved.resolvedAt,
+          cancelReason: current.reason,
+        },
+        include: orderInclude,
+      });
+      return this.toResponse(updated);
     });
   }
 
@@ -586,7 +783,38 @@ export class OrdersService {
     });
   }
 
+  private bankTransfer(order: OrderWithItems) {
+    if (
+      order.paymentMethod !== 'BANK_TRANSFER' ||
+      order.paymentStatus !== 'UNPAID' ||
+      !['PENDING', 'CONFIRMED'].includes(order.status)
+    )
+      return null;
+    const bank = this.config.get<AppConfig['bank']>('bank');
+    const configured = !!(
+      bank?.name &&
+      bank.accountNumber &&
+      bank.accountHolder
+    );
+    const ready = order.status === 'CONFIRMED' && configured;
+    return {
+      confirmation: 'MANUAL',
+      ready,
+      bank: ready ? bank : null,
+      amount: order.totalAmount.toFixed(2),
+      currency: 'VND',
+      content: order.orderCode,
+      instructions:
+        order.status === 'PENDING'
+          ? 'Chờ xưởng xác nhận đơn trước khi chuyển khoản.'
+          : ready
+            ? 'Chuyển đúng tổng tiền, ghi mã đơn trong nội dung và chờ xưởng đối soát.'
+            : 'Chưa có tài khoản nhận tiền. Vui lòng liên hệ xưởng trước khi chuyển khoản.',
+    };
+  }
+
   private toResponse(order: OrderWithItems) {
+    const refund = order.refunds?.[0];
     return {
       id: order.id,
       orderCode: order.orderCode,
@@ -604,6 +832,22 @@ export class OrdersService {
       expiresAt: order.expiresAt,
       confirmedAt: order.confirmedAt,
       paidAt: order.paidAt,
+      bankTransfer: this.bankTransfer(order),
+      refund: refund
+        ? {
+            id: refund.id,
+            status: !refund.resolvedAt
+              ? 'PENDING'
+              : refund.rejection
+                ? 'REJECTED'
+                : 'REFUNDED',
+            requestedAt: refund.requestedAt,
+            reason: refund.reason,
+            resolvedAt: refund.resolvedAt,
+            rejection: refund.rejection,
+            amount: refund.amount?.toFixed(2) ?? null,
+          }
+        : null,
       cancelledAt: order.cancelledAt,
       cancelReason: order.cancelReason,
       createdAt: order.createdAt,

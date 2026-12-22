@@ -155,6 +155,7 @@ export class WorkshopsService {
   async removeImage(ownerId: string, imageId: string) {
     const workshop = await this.requireOwnWorkshop(ownerId);
     const image = await this.prisma.workshopImage.findFirst({
+      select: { id: true, cloudinaryPublicId: true },
       where: { id: imageId, workshopId: workshop.id },
     });
     if (!image) throw new NotFoundException('Không tìm thấy ảnh');

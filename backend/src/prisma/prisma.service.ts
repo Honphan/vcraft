@@ -14,7 +14,12 @@ export class PrismaService
 {
   constructor(config: ConfigService) {
     super({
-      omit: { rfq: { referenceImagePublicId: true } },
+      omit: {
+        rfq: { referenceImagePublicId: true },
+        artworkImage: { cloudinaryPublicId: true },
+        workshopImage: { cloudinaryPublicId: true },
+        productionStepImage: { cloudinaryPublicId: true },
+      },
       adapter: new PrismaPg({
         connectionString: config.getOrThrow<string>('databaseUrl'),
       }),

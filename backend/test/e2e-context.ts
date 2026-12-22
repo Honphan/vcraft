@@ -33,7 +33,12 @@ export function useApi() {
       { connectionString: url, options: '-c search_path=' + schema, max: 8 },
       { schema },
     ),
-    omit: { rfq: { referenceImagePublicId: true } },
+    omit: {
+      rfq: { referenceImagePublicId: true },
+      artworkImage: { cloudinaryPublicId: true },
+      workshopImage: { cloudinaryPublicId: true },
+      productionStepImage: { cloudinaryPublicId: true },
+    },
   });
   let app: INestApplication;
   let folder: string;
@@ -90,6 +95,10 @@ export function useApi() {
     vi.stubEnv('JWT_ACCESS_SECRET', randomUUID());
     vi.stubEnv('JWT_REFRESH_SECRET', randomUUID());
     vi.stubEnv('STORAGE_DRIVER', 'local');
+    vi.stubEnv('MAX_UPLOAD_MB', '10');
+    vi.stubEnv('BANK_NAME', 'Test Bank');
+    vi.stubEnv('BANK_ACCOUNT_NUMBER', '001234');
+    vi.stubEnv('BANK_ACCOUNT_HOLDER', 'TEST ONLY');
     const { AppModule } = await import('../src/app.module.js');
     const module = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(PrismaService)

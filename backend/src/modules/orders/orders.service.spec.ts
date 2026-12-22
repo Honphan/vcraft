@@ -273,6 +273,8 @@ describe('Checkout snapshots and transaction boundary', () => {
         'status',
         'paymentMethod',
         'paymentStatus',
+        'bankTransfer',
+        'refund',
         'expiresAt',
         'confirmedAt',
         'paidAt',
@@ -639,15 +641,13 @@ describe('Checkout idempotency and retries', () => {
         meta: { target: ['buyerId', 'idempotencyKey'] },
       }),
     );
-    prisma.order.findUnique
-      .mockResolvedValueOnce(null)
-      .mockResolvedValueOnce(
-        storedOrder({
-          requestFingerprint: fingerprint(
-            payload({ deliveryAddress: 'Địa chỉ khác' }),
-          ),
-        }),
-      );
+    prisma.order.findUnique.mockResolvedValueOnce(null).mockResolvedValueOnce(
+      storedOrder({
+        requestFingerprint: fingerprint(
+          payload({ deliveryAddress: 'Địa chỉ khác' }),
+        ),
+      }),
+    );
     await expect(
       service.create(buyerId, payload(), key),
     ).rejects.toBeInstanceOf(ConflictException);

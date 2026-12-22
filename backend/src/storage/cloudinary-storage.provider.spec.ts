@@ -185,6 +185,10 @@ describe('validateEnv (storage)', () => {
     expect(() => validateEnv(baseEnv)).not.toThrow();
   });
 
+  it('chấp nhận STORAGE_DRIVER rỗng trong Docker Compose', () => {
+    expect(() => validateEnv({ ...baseEnv, STORAGE_DRIVER: '' })).not.toThrow();
+  });
+
   it('báo lỗi khi STORAGE_DRIVER=cloudinary nhưng thiếu credentials', () => {
     expect(() =>
       validateEnv({ ...baseEnv, STORAGE_DRIVER: 'cloudinary' }),
