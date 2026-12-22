@@ -8,7 +8,6 @@ import { ARCHIVAL_META, getArtworkCoverUrl, SHOWCASE_ARTWORKS } from '@/data/don
 import { useArtwork } from '@/features/artworks/hooks'
 import { formatVnd } from '@/lib/format'
 import { useCartStore } from '@/stores/cart.store'
-import { canBuyArtwork } from '../sale-policy'
 
 function ArtworkDetailContent({ slug }: { slug: string }) {
   const artworkQuery = useArtwork(slug)
@@ -54,9 +53,6 @@ function ArtworkDetailContent({ slug }: { slug: string }) {
   }
 
   const meta = ARCHIVAL_META[artwork.slug]
-  const canBuy = Boolean(artworkQuery.data && canBuyArtwork(artwork))
-  const maxBuyQuantity = Math.min(20, artwork.stockQuantity)
-  const selectedQuantity = Math.min(cartQty, Math.max(1, maxBuyQuantity))
   const galleryImages =
     artwork.images && artwork.images.length > 0
       ? artwork.images
@@ -98,7 +94,9 @@ function ArtworkDetailContent({ slug }: { slug: string }) {
             <div className="woodblock-frame rounded-2xl p-4 sm:p-6">
               <ImageGallery images={galleryImages} title={artwork.title} />
               <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3 text-xs text-muted-foreground">
-                <span className="font-mono">Khổ tranh: {meta?.dimensions ?? '37 × 26 cm'}</span>
+                <span className="font-mono">
+                  Khổ tranh: {meta?.dimensions ?? '37 × 26 cm'}
+                </span>
                 {meta?.hanNom && (
                   <span lang="zh-Hant" translate="no" className="font-serif italic">
                     {meta.hanNom}
@@ -129,77 +127,58 @@ function ArtworkDetailContent({ slug }: { slug: string }) {
 
               <div className="mt-6 flex flex-wrap items-end justify-between gap-4 border-y border-border py-5">
                 <div>
-                  <p className="text-xs font-medium text-muted-foreground">Giá ấn bản tham khảo</p>
+                  <p className="text-xs font-medium text-muted-foreground">
+                    Giá ấn bản tham khảo
+                  </p>
                   <p className="mt-1 font-serif text-3xl font-bold text-primary tabular-nums">
                     {formatVnd(artwork.displayPrice)}
                   </p>
                 </div>
                 <div className="text-left sm:text-right">
-                  <p className="text-xs font-medium text-muted-foreground">Chế tác thủ công</p>
+                  <p className="text-xs font-medium text-muted-foreground">
+                    Chế tác thủ công
+                  </p>
                   <p className="mt-1 text-sm font-semibold text-foreground">
-                    {meta?.woodblockCount
-                      ? `${meta.woodblockCount} ván khắc gỗ thị`
-                      : 'Giấy điệp truyền thống'}
+                    {meta?.woodblockCount ? `${meta.woodblockCount} ván khắc gỗ thị` : 'Giấy điệp truyền thống'}
                   </p>
                 </div>
               </div>
 
               <div className="mt-6 flex flex-wrap items-center gap-3">
-                {canBuy && (
-                  <>
-                    <div className="inline-flex h-11 items-center rounded-full border border-frame-border bg-card px-1.5">
-                      <button
-                        type="button"
-                        onClick={() => setCartQty(Math.max(1, selectedQuantity - 1))}
-                        aria-label="Giảm số lượng chọn mua"
-                        className="flex size-8 items-center justify-center rounded-full text-foreground hover:bg-muted cursor-pointer"
-                      >
-                        <Minus className="size-3.5" aria-hidden="true" />
-                      </button>
-                      <span className="min-w-8 text-center font-mono text-sm font-semibold tabular-nums">
-                        {selectedQuantity}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => setCartQty(Math.min(maxBuyQuantity, selectedQuantity + 1))}
-                        disabled={selectedQuantity >= maxBuyQuantity}
-                        aria-label="Tăng số lượng chọn mua"
-                        className="flex size-8 items-center justify-center rounded-full text-foreground hover:bg-muted cursor-pointer"
-                      >
-                        <Plus className="size-3.5" aria-hidden="true" />
-                      </button>
-                    </div>
-
-                    <Button
-                      type="button"
-                      size="lg"
-                      className="antique-btn antique-btn-primary h-11 rounded-[3px] px-5"
-                      onClick={() => {
-                        addItem(artwork.id, selectedQuantity)
-                        toast.success(
-                          `Đã thêm “${artwork.title}” (+${selectedQuantity}) vào giỏ hàng`,
-                        )
-                      }}
-                    >
-                      <ShoppingBag className="size-4" aria-hidden="true" />
-                      Thêm vào giỏ hàng
-                    </Button>
-                  </>
-                )}
-                {!canBuy && (
-                  <Button
+                <div className="inline-flex h-11 items-center rounded-full border border-frame-border bg-card px-1.5">
+                  <button
                     type="button"
-                    variant="outline"
-                    size="lg"
-                    onClick={() => {
-                      addItem(artwork.id, 1)
-                      toast.success(`Đã lưu “${artwork.title}” để yêu cầu báo giá`)
-                    }}
+                    onClick={() => setCartQty((q) => Math.max(1, q - 1))}
+                    aria-label="Giảm số lượng chọn mua"
+                    className="flex size-8 items-center justify-center rounded-full text-foreground hover:bg-muted cursor-pointer"
                   >
-                    <Send className="size-4" aria-hidden="true" />
-                    Lưu mẫu để báo giá
-                  </Button>
-                )}
+                    <Minus className="size-3.5" aria-hidden="true" />
+                  </button>
+                  <span className="min-w-8 text-center font-mono text-sm font-semibold tabular-nums">
+                    {cartQty}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setCartQty((q) => Math.min(20, q + 1))}
+                    aria-label="Tăng số lượng chọn mua"
+                    className="flex size-8 items-center justify-center rounded-full text-foreground hover:bg-muted cursor-pointer"
+                  >
+                    <Plus className="size-3.5" aria-hidden="true" />
+                  </button>
+                </div>
+
+                <Button
+                  type="button"
+                  size="lg"
+                  className="antique-btn antique-btn-primary h-11 rounded-[3px] px-5"
+                  onClick={() => {
+                    addItem(artwork.id, cartQty)
+                    toast.success(`Đã thêm “${artwork.title}” (+${cartQty}) vào giỏ hàng`)
+                  }}
+                >
+                  <ShoppingBag className="size-4" aria-hidden="true" />
+                  Thêm vào giỏ hàng
+                </Button>
 
                 <Button asChild variant="outline" size="lg" className="h-11 rounded-full px-5">
                   <Link to={`/buyer/rfqs/new?artworkId=${encodeURIComponent(artwork.id)}`}>
@@ -208,11 +187,6 @@ function ArtworkDetailContent({ slug }: { slug: string }) {
                   </Link>
                 </Button>
               </div>
-              <p className="mt-3 text-xs text-muted-foreground">
-                {canBuy
-                  ? `Còn ${artwork.stockQuantity} tranh có thể mua trực tiếp.`
-                  : 'Tác phẩm hiện chưa thể mua trực tiếp. Bạn vẫn có thể yêu cầu báo giá mua sỉ.'}
-              </p>
             </div>
 
             {artwork.story && (

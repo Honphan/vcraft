@@ -1,6 +1,6 @@
 import { api } from '@/lib/api-client'
 import type { Artwork, ImageAsset, Paginated, PaginationParams } from '@/types/api'
-import type { ArtworkInput, ArtworkSalesInput, InventoryInput } from './schemas'
+import type { ArtworkInput } from './schemas'
 
 export type ArtworkListParams = PaginationParams & {
   workshopId?: string
@@ -29,14 +29,8 @@ export const artworksApi = {
   // Artisan
   mine: () => api.get<Artwork[]>('/artworks/mine').then((r) => r.data),
   create: (body: ArtworkInput) => api.post<Artwork>('/artworks', body).then((r) => r.data),
-  update: (
-    id: string,
-    body: Partial<Omit<ArtworkInput, 'displayPrice'>> & { displayPrice?: number | null },
-  ) => api.patch<Artwork>(`/artworks/${id}`, body).then((r) => r.data),
-  updateSales: (id: string, body: ArtworkSalesInput) =>
+  update: (id: string, body: Partial<ArtworkInput>) =>
     api.patch<Artwork>(`/artworks/${id}`, body).then((r) => r.data),
-  adjustInventory: (id: string, body: InventoryInput) =>
-    api.patch<Artwork>(`/artworks/${id}/inventory`, body).then((r) => r.data),
   remove: (id: string) => api.delete(`/artworks/${id}`),
   uploadImages: (id: string, files: File[]) => {
     const form = new FormData()

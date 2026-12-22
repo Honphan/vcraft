@@ -1,7 +1,5 @@
 # RBAC và quyền sở hữu tài nguyên
 
-> **Tài liệu lịch sử D1–D6.** Xem [ma trận đang áp dụng](SECURITY_CHECKLIST.md) và [API hiện tại](../api/API_CONTRACT.md). Buyer chỉ chọn báo giá. Admin phân bổ số lượng ở bước tiếp theo.
-
 Tài liệu D1 được đối chiếu tĩnh với nhánh `Huyen/db-design`, commit `983dfa9`, ngày **05/12/2026**. Nguồn quyết định là controller, guard, DTO và service trong repo; tài liệu thiết kế khác phải theo hành vi này khi có xung đột. Đây không phải kết quả chạy kiểm thử hay xác nhận các khoảng trống bảo mật đã được sửa.
 
 Đọc cùng [luồng nghiệp vụ](../database/WORKFLOW.md) và [checklist bảo mật](SECURITY_CHECKLIST.md). Phạm vi gồm 9 module `auth`, `users`, `workshops`, `artworks`, `production-batches`, `rfqs`, `bids`, `allocations`, `news`, cùng health check. Baseline chưa có module mua trực tiếp `orders`; không đưa quyền hoặc endpoint Orders từ thiết kế ZIP vào ma trận hiện hành.
@@ -229,7 +227,7 @@ Khi sửa controller, guard, DTO, ownership helper hoặc visibility query, ph�
 
 ## 9. D6 — quyết định đích cho triển khai Tuần 2
 
-**Ngày thiết kế: 05/12/2026.** Các mục 1–8 giữ nguyên baseline D1 với **57 operation hiện hành**. Mục này là hợp đồng bảo mật đích, chưa phải enforcement đã cài, test Pass hoặc xác nhận duyệt của nhóm. Orders và các route proof/reference-image mới vẫn **planned**, không cộng vào 57 operation. Đọc cùng [API contract](../api/API_CONTRACT.md), [upload D6](../api/UPLOAD_SPEC.md), [transaction/locking D6](../database/TRANSACTION_LOCKING.md) và [case D6](SECURITY_CHECKLIST.md).
+**Ngày thiết kế: 05/12/2026.** Các mục 1–8 giữ nguyên baseline D1 với **57 operation hiện hành**. Mục này là hợp đồng bảo mật đích, chưa phải enforcement đã cài, test Pass hoặc xác nhận duyệt của nhóm. Orders và các route proof/reference-image mới vẫn **planned**, không cộng vào 57 operation. Đọc cùng [API contract](../api/API_CONTRACT.md), [upload D6](../api/UPLOAD_SPEC.md), [transaction/locking D6](../database/TRANSACTION_LOCKING.md) và [case D6](SECURITY_CHECKLIST.md#d6--bộ-case-nghiệm-thu-đích-chưa-chạy).
 
 ### 9.1. Giữ nguyên G1–G6, chốt cách xử lý và người phụ trách
 

@@ -1,8 +1,14 @@
 openapi: 3.0.3
 info:
-  title: vCraft Đông Hồ - Direct Orders
-  version: 1.0.0
-  description: 'Twelve operations for direct orders. See openapi.yaml for the full API.
+  title: vCraft Đông Hồ - Direct Orders (D6 design, planned runtime)
+  version: 0.4.0
+  description: 'D6 design contract for twelve planned operations. No Orders controller/module/service is registered;
+    route resolution currently returns 404, unlike the three RFQ TODO 501 handlers. This document records settled
+    design choices, not group API Freeze, deployment or runtime test evidence.
+
+    Canonical schema: backend/prisma/schema.prisma, 16 models and 21 FKs. Order has 22 DB scalars; the response
+    exposes 20 scalars plus items and never echoes idempotencyKey/requestFingerprint. See API_CONTRACT.md, UPLOAD_SPEC.md,
+    ../database/TRANSACTION_LOCKING.md and ../database/D6_DECISIONS.md.
 
     One workshop/order, server Decimal snapshots, shippingFee=30000.00 for new orders, totalAmount=sum(lineTotal)+shippingFee,
     atomic stock decrement when creating PENDING. Legacy migration preserves shippingFee=0 and historic totals.
@@ -16,12 +22,12 @@ info:
     or carrier operation is specified.'
 servers:
 - url: /api
-x-implementation-status: implemented
+x-implementation-status: planned
 security:
 - bearerAuth: []
 tags:
 - name: Orders
-  description: Buyer/workshop operations plus explicit ADMIN detail-read and admin-cancel permissions; no
+  description: Planned buyer/workshop operations plus explicit ADMIN detail-read and admin-cancel permissions; no
     global role override.
 paths:
   /orders:
@@ -30,7 +36,7 @@ paths:
       - Orders
       operationId: createOrder
       summary: Create one workshop order or replay the buyer's matching checkout
-      x-implementation-status: implemented
+      x-implementation-status: planned
       x-roles:
       - BUYER
       description: 'Buyer identity comes from JWT. Idempotency-Key is required, case-sensitive, not trimmed, and
@@ -96,7 +102,7 @@ paths:
       - Orders
       operationId: listMyOrders
       summary: List the current buyer's orders
-      x-implementation-status: implemented
+      x-implementation-status: planned
       x-roles:
       - BUYER
       description: 'Scope by buyerId from JWT. No client buyerId/workshopId filter or implicit ADMIN access. Ordering:
@@ -124,13 +130,13 @@ paths:
       - Orders
       operationId: getOrder
       summary: Read an order as its buyer, workshop owner or explicitly permitted ADMIN
-      x-implementation-status: implemented
+      x-implementation-status: planned
       x-roles:
       - BUYER
       - ARTISAN
       - ADMIN
       description: BUYER must own order.buyerId; ARTISAN must own the order's workshop through Workshop.ownerId.
-        ADMIN detail-read is an explicit permission, not inheritance of buyer/artisan endpoints. Missing/out-of-scope
+        ADMIN detail-read is an explicit D6 permission, not inheritance of buyer/artisan endpoints. Missing/out-of-scope
         order returns 404. Never expose idempotencyKey/requestFingerprint.
       responses:
         '200':
@@ -153,7 +159,7 @@ paths:
       - Orders
       operationId: cancelOrder
       summary: Cancel the buyer's unpaid PENDING order or replay a completed cancellation
-      x-implementation-status: implemented
+      x-implementation-status: planned
       x-roles:
       - BUYER
       description: 'Only the BUYER owning order.buyerId. expectedStatus must be PENDING; other values are 400. The
@@ -202,7 +208,7 @@ paths:
       - Orders
       operationId: listWorkshopOrders
       summary: List orders for the artisan's own workshop
-      x-implementation-status: implemented
+      x-implementation-status: planned
       x-roles:
       - ARTISAN
       description: 'Resolve the workshop by ownerId from JWT; no workshopId/buyerId filter from client. Missing
@@ -232,7 +238,7 @@ paths:
       - Orders
       operationId: confirmOrder
       summary: Confirm a PENDING workshop order
-      x-implementation-status: implemented
+      x-implementation-status: planned
       x-roles:
       - ARTISAN
       description: Own workshop only; no request body. Lock/CAS PENDING and set CONFIRMED, confirmedAt=serverNow.
@@ -269,7 +275,7 @@ paths:
       - Orders
       operationId: processOrder
       summary: Start processing a CONFIRMED workshop order
-      x-implementation-status: implemented
+      x-implementation-status: planned
       x-roles:
       - ARTISAN
       description: Own workshop only; no request body. Lock/CAS CONFIRMED to PROCESSING. BANK_TRANSFER requires
@@ -303,7 +309,7 @@ paths:
       - Orders
       operationId: shipOrder
       summary: Mark a PROCESSING workshop order as SHIPPING
-      x-implementation-status: implemented
+      x-implementation-status: planned
       x-roles:
       - ARTISAN
       description: Own workshop only; no request body or tracking/carrier fields. Lock/CAS PROCESSING to SHIPPING.
@@ -337,7 +343,7 @@ paths:
       - Orders
       operationId: deliverOrder
       summary: Mark a SHIPPING workshop order as DELIVERED
-      x-implementation-status: implemented
+      x-implementation-status: planned
       x-roles:
       - ARTISAN
       description: Own workshop only; no request body. Lock/CAS SHIPPING to DELIVERED. DELIVERED does not imply
@@ -371,7 +377,7 @@ paths:
       - Orders
       operationId: cancelWorkshopOrder
       summary: Cancel an unpaid PENDING or CONFIRMED order of the artisan's workshop
-      x-implementation-status: implemented
+      x-implementation-status: planned
       x-roles:
       - ARTISAN
       description: 'Only the ARTISAN owning the order''s workshop. expectedStatus must be PENDING or CONFIRMED;
@@ -423,7 +429,7 @@ paths:
       - Orders
       operationId: adminCancelOrder
       summary: Cancel an unpaid order through the explicitly permitted ADMIN route
-      x-implementation-status: implemented
+      x-implementation-status: planned
       x-roles:
       - ADMIN
       description: 'This is a dedicated ADMIN permission. expectedStatus must be PENDING, CONFIRMED, PROCESSING
@@ -478,7 +484,7 @@ paths:
       - Orders
       operationId: recordOrderPayment
       summary: Record actual payment receipt for the artisan's own workshop order
-      x-implementation-status: implemented
+      x-implementation-status: planned
       x-roles:
       - ARTISAN
       description: 'Only the ARTISAN owning the order''s workshop. Body: receivedAmount Money string and optional
@@ -530,7 +536,7 @@ components:
       type: http
       scheme: bearer
       bearerFormat: JWT
-      description: Access JWT. x-roles and operation descriptions define explicit actor/ownership policies; no
+      description: Access JWT. x-roles and operation descriptions define explicit D6 actor/ownership policies; no
         implicit ADMIN override.
   parameters:
     OrderId:
@@ -576,7 +582,7 @@ components:
       example: checkout-20261205-001
   responses:
     OrderEntity:
-      description: Order DTO directly (20 scalar fields plus items), never key/fingerprint; no data envelope.
+      description: Planned Order DTO directly (20 scalar fields plus items), never key/fingerprint; no data envelope.
       content:
         application/json:
           schema:
@@ -925,7 +931,9 @@ components:
       required:
       - statusCode
       - message
-      description: HTTP error. Business conflicts may include a machine-readable code.
+      - error
+      description: Planned Orders mapping following Nest HTTP errors. Baseline Prisma filters expose a different
+        code/meta shape; new Orders must normalize failures without leaking Prisma meta.
       properties:
         statusCode:
           type: integer
@@ -1024,3 +1032,4 @@ components:
           pattern: \S
           description: Trim; mandatory for BANK_TRANSFER actual bank reconciliation, optional for COD. A reference
             alone is not verification.
+x-design-status: D6 decisions recorded; group review and runtime validation remain separate

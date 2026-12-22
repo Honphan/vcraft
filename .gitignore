@@ -19,7 +19,6 @@ backend/uploads/*
 !backend/uploads/.gitkeep
 
 # Logs
-backend/payment-receipts/
 *.log
 npm-debug.log*
 
@@ -35,4 +34,3 @@ Thumbs.db
 
 # Temporary validation and export tools
 /tmp/
-backend/cloudinary-cleanup/

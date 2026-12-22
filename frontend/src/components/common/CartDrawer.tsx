@@ -1,31 +1,59 @@
 import * as React from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { AlertTriangle, ArrowRight, Minus, Plus, Send, ShoppingBag, Trash2, X } from 'lucide-react'
+import {
+  AlertTriangle,
+  ArrowLeft,
+  ArrowRight,
+  CheckCircle2,
+  Minus,
+  Plus,
+  Send,
+  ShoppingBag,
+  Trash2,
+  X,
+} from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { ARCHIVAL_META, SHOWCASE_ARTWORKS, getArtworkCoverUrl } from '@/data/dongHoShowcase'
 import { useArtworksByIds } from '@/features/artworks/hooks'
-import { canBuyArtwork } from '@/features/artworks/sale-policy'
-import { checkoutIssue, STANDARD_SHIPPING_FEE } from '@/features/orders/checkout'
-import { isUuid, serializeCartRfqItems, type ResolvedCartItem } from '@/features/rfqs/cartToRfq'
+import {
+  isUuid,
+  serializeCartRfqItems,
+  type ResolvedCartItem,
+} from '@/features/rfqs/cartToRfq'
 import { useModalDialog } from '@/hooks/useModalDialog'
 import { formatVnd, imageVariant } from '@/lib/format'
 import { useAuthStore } from '@/stores/auth.store'
 import { useCartStore } from '@/stores/cart.store'
 import type { Artwork } from '@/types/api'
 
+type DrawerView = 'cart' | 'checkout' | 'success'
+
+const FREE_SHIPPING_THRESHOLD = 1_000_000
+const STANDARD_SHIPPING_FEE = 35_000
+
 function CartDrawerDialog() {
   const dialogRef = React.useRef<HTMLDialogElement>(null)
   const headingId = React.useId()
   const navigate = useNavigate()
-  const role = useAuthStore(s => s.user?.role)
-  const wrongRole = !!role && role !== 'BUYER'
 
+  const user = useAuthStore((s) => s.user)
   const items = useCartStore((s) => s.items)
   const closeCart = useCartStore((s) => s.closeCart)
   const updateQuantity = useCartStore((s) => s.updateQuantity)
   const removeItem = useCartStore((s) => s.removeItem)
   const removeItems = useCartStore((s) => s.removeItems)
+  const clear = useCartStore((s) => s.clear)
+
+  const [view, setView] = React.useState<DrawerView>('cart')
+  const [customerName, setCustomerName] = React.useState(() => user?.fullName ?? '')
+  const [phone, setPhone] = React.useState('')
+  const [email, setEmail] = React.useState(() => user?.email ?? '')
+  const [address, setAddress] = React.useState('')
+  const [notes, setNotes] = React.useState('')
+  const [orderCode, setOrderCode] = React.useState<string | null>(null)
+  const [orderedCount, setOrderedCount] = React.useState(0)
+  const [orderedTotal, setOrderedTotal] = React.useState(0)
 
   useModalDialog(dialogRef, true, true)
 
@@ -36,7 +64,6 @@ function CartDrawerDialog() {
     isPending: isArtworksPending,
     isSuccess: isArtworksSuccess,
     isError: isArtworksError,
-    isFetching: isArtworksFetching,
   } = useArtworksByIds(uuidIds)
 
   const { resolvedItems, unavailableIds, isLoadingFresh } = React.useMemo(() => {
@@ -98,14 +125,9 @@ function CartDrawerDialog() {
       ),
     [resolvedItems],
   )
-  const shippingFee = subtotal === 0 ? 0 : STANDARD_SHIPPING_FEE
+  const shippingFee =
+    subtotal === 0 || subtotal >= FREE_SHIPPING_THRESHOLD ? 0 : STANDARD_SHIPPING_FEE
   const total = subtotal + shippingFee
-  const issue = wrongRole
-    ? 'Vui lòng dùng tài khoản khách hàng để đặt mua.'
-    : !isArtworksSuccess || isArtworksFetching || uuidIds.length !== items.length
-      ? 'Cần thông tin mới nhất từ xưởng để mua trực tiếp.'
-      : checkoutIssue(items, artworksData.items)
-  const canCheckout = !issue
 
   const handleCreateRfq = () => {
     const encoded = serializeCartRfqItems(
@@ -116,6 +138,22 @@ function CartDrawerDialog() {
     )
     closeCart()
     navigate(encoded ? `/buyer/rfqs/new?items=${encodeURIComponent(encoded)}` : '/buyer/rfqs/new')
+  }
+
+  const handleCheckoutSubmit = (e: React.FormEvent) => {
+    e.preventDefault()
+    if (resolvedItems.length === 0) return
+
+    const suffix = String(Math.floor(1000 + Math.random() * 9000))
+    const code = `DH-ORD-2026-${suffix}`
+    setOrderCode(code)
+    setOrderedCount(totalItems)
+    setOrderedTotal(total)
+    clear()
+    setView('success')
+    toast.success(`Đặt mua thành công (${code})`, {
+      description: 'Xưởng nghệ nhân sẽ liên hệ xác nhận đóng ống trúc & giao tranh.',
+    })
   }
 
   return (
@@ -135,7 +173,11 @@ function CartDrawerDialog() {
             </span>
             <div>
               <h1 id={headingId} className="font-serif text-lg font-semibold leading-tight">
-                Giỏ tranh ({totalItems})
+                {view === 'checkout'
+                  ? 'Thông tin nhận tranh'
+                  : view === 'success'
+                    ? 'Đơn đặt tranh đã ghi nhận'
+                    : `Giỏ tranh (${totalItems})`}
               </h1>
               <p className="text-[11px] text-muted-foreground">
                 Ấn bản giấy điệp thủ công từ Song Hồ
@@ -153,7 +195,165 @@ function CartDrawerDialog() {
         </div>
 
         {/* Body */}
-        {isLoadingFresh && resolvedItems.length === 0 ? (
+        {view === 'success' && orderCode ? (
+          <div className="flex flex-1 flex-col items-center justify-center px-6 py-10 text-center">
+            <span className="flex size-16 items-center justify-center rounded-full bg-cham-soft text-cham">
+              <CheckCircle2 className="size-8" aria-hidden="true" />
+            </span>
+            <p className="mt-4 font-mono text-xs font-semibold text-primary">
+              MÃ ĐƠN: {orderCode}
+            </p>
+            <h2 className="mt-2 font-serif text-2xl font-semibold text-foreground">
+              Cảm ơn {customerName.trim() || 'bạn'}!
+            </h2>
+            <p className="mt-2 max-w-sm text-sm leading-relaxed text-muted-foreground">
+              Đơn gồm <strong>{orderedCount}</strong> bản in truyền thống với tổng giá trị{' '}
+              <strong className="text-primary">{formatVnd(orderedTotal)}</strong> đã được ghi nhận.
+            </p>
+            <div className="mt-7 flex w-full max-w-xs flex-col gap-2.5">
+              <Button type="button" onClick={closeCart} className="rounded-full">
+                Tiếp tục khám phá
+              </Button>
+              <Button asChild variant="outline" className="rounded-full">
+                <Link to="/artworks" onClick={closeCart}>
+                  Xem thêm tác phẩm khác
+                </Link>
+              </Button>
+            </div>
+          </div>
+        ) : view === 'checkout' ? (
+          <form onSubmit={handleCheckoutSubmit} className="flex flex-1 flex-col overflow-hidden">
+            <div className="flex-1 space-y-4 overflow-y-auto px-5 py-5">
+              <div className="rounded-xl border border-frame-border bg-card p-3.5 text-xs">
+                <p className="font-semibold text-foreground">
+                  Tóm tắt: {totalItems} bản tranh · Tổng thanh toán{' '}
+                  <span className="font-serif text-sm font-bold text-primary tabular-nums">
+                    {formatVnd(total)}
+                  </span>
+                </p>
+                <p className="mt-0.5 text-muted-foreground">
+                  {shippingFee === 0
+                    ? 'Miễn phí ống trúc bảo quản & vận chuyển toàn quốc.'
+                    : `Đã gồm ${formatVnd(shippingFee)} phí đóng ống trúc chống ẩm.`}
+                </p>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="cart-customer-name"
+                  className="text-xs font-semibold text-foreground"
+                >
+                  Họ và tên người nhận <span className="text-primary">*</span>
+                </label>
+                <input
+                  id="cart-customer-name"
+                  name="fullname"
+                  type="text"
+                  autoComplete="name"
+                  enterKeyHint="next"
+                  required
+                  value={customerName}
+                  onChange={(e) => setCustomerName(e.target.value)}
+                  placeholder="Ví dụ: Nguyễn Minh Châu"
+                  className="editorial-underline mt-1 w-full text-[15px] text-foreground"
+                />
+              </div>
+
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label
+                    htmlFor="cart-customer-phone"
+                    className="text-xs font-semibold text-foreground"
+                  >
+                    Số điện thoại <span className="text-primary">*</span>
+                  </label>
+                  <input
+                    id="cart-customer-phone"
+                    name="tel"
+                    type="tel"
+                    autoComplete="tel"
+                    enterKeyHint="next"
+                    required
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                    placeholder="0912 345 678"
+                    className="editorial-underline mt-1 w-full text-[15px] text-foreground"
+                  />
+                </div>
+                <div>
+                  <label
+                    htmlFor="cart-customer-email"
+                    className="text-xs font-semibold text-foreground"
+                  >
+                    Email nhận mã lô QR <span className="text-primary">*</span>
+                  </label>
+                  <input
+                    id="cart-customer-email"
+                    name="email"
+                    type="email"
+                    autoComplete="email"
+                    spellCheck={false}
+                    enterKeyHint="next"
+                    required
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="ten@congty.vn"
+                    className="editorial-underline mt-1 w-full text-[15px] text-foreground"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="cart-customer-address"
+                  className="text-xs font-semibold text-foreground"
+                >
+                  Địa chỉ giao tranh <span className="text-primary">*</span>
+                </label>
+                <input
+                  id="cart-customer-address"
+                  name="street-address"
+                  type="text"
+                  autoComplete="street-address"
+                  enterKeyHint="next"
+                  required
+                  value={address}
+                  onChange={(e) => setAddress(e.target.value)}
+                  placeholder="Số nhà, phố/phường, quận/huyện, tỉnh/thành…"
+                  className="editorial-underline mt-1 w-full text-[15px] text-foreground"
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="cart-customer-notes"
+                  className="text-xs font-semibold text-foreground"
+                >
+                  Ghi chú đóng khung hoặc ống cuộn
+                </label>
+                <textarea
+                  id="cart-customer-notes"
+                  name="notes"
+                  rows={2}
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  placeholder="Ví dụ: Cuộn trong ống trúc quà tặng, giao giờ hành chính…"
+                  className="mt-1.5 w-full rounded-lg border border-border bg-card p-3 text-sm text-foreground focus:border-primary focus:outline-none"
+                />
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between gap-3 border-t border-border bg-card px-5 py-4">
+              <Button type="button" variant="outline" size="sm" onClick={() => setView('cart')}>
+                <ArrowLeft className="size-4" aria-hidden="true" />
+                Quay lại
+              </Button>
+              <Button type="submit" size="lg" className="rounded-full px-5">
+                Xác nhận đặt mua
+              </Button>
+            </div>
+          </form>
+        ) : isLoadingFresh && resolvedItems.length === 0 ? (
           <div className="flex-1 space-y-4 px-5 py-6">
             <div className="h-20 animate-pulse rounded-lg bg-muted" />
             <div className="h-20 animate-pulse rounded-lg bg-muted" />
@@ -167,8 +367,7 @@ function CartDrawerDialog() {
               Giỏ hàng đang trống
             </h2>
             <p className="mt-2 max-w-xs text-sm leading-relaxed text-muted-foreground">
-              Hãy chọn những bức tranh Đông Hồ trên giấy điệp yêu thích từ Bộ sưu tập để lưu hoặc
-              tạo yêu cầu đặt in sỉ.
+              Hãy chọn những bức tranh Đông Hồ trên giấy điệp yêu thích từ Bộ sưu tập để lưu hoặc tạo yêu cầu đặt in sỉ.
             </p>
             <Button asChild size="lg" className="mt-6 rounded-full px-6">
               <Link to="/artworks" onClick={closeCart}>
@@ -185,13 +384,9 @@ function CartDrawerDialog() {
                 className="mx-5 mt-4 flex items-start justify-between gap-3 rounded-lg border border-destructive/30 bg-primary-soft px-3.5 py-2.5 text-xs text-foreground"
               >
                 <div className="flex items-start gap-2">
-                  <AlertTriangle
-                    className="mt-0.5 size-4 shrink-0 text-primary"
-                    aria-hidden="true"
-                  />
+                  <AlertTriangle className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
                   <p>
-                    Có <strong>{unavailableIds.length}</strong> mẫu tranh không còn trưng bày hoặc
-                    đã bị xưởng xóa.
+                    Có <strong>{unavailableIds.length}</strong> mẫu tranh không còn trưng bày hoặc đã bị xưởng xóa.
                   </p>
                 </div>
                 <button
@@ -259,11 +454,6 @@ function CartDrawerDialog() {
                       <p className="mt-0.5 font-mono text-[11px] text-muted-foreground">
                         {dimensions} · {formatVnd(artwork.displayPrice)}/bản
                       </p>
-                      <p className="mt-1 text-xs text-muted-foreground">
-                        {canBuyArtwork(artwork)
-                          ? `Còn ${artwork.stockQuantity} tranh${quantity > artwork.stockQuantity ? ' — số lượng chọn vượt tồn kho' : ''}`
-                          : 'Chưa thể mua trực tiếp — có thể yêu cầu báo giá'}
-                      </p>
 
                       <div className="mt-3 flex items-center justify-between gap-2">
                         <div className="inline-flex items-center rounded-full border border-frame-border bg-card">
@@ -302,14 +492,12 @@ function CartDrawerDialog() {
                 <dl className="space-y-1.5 text-xs">
                   <div className="flex items-center justify-between text-muted-foreground">
                     <dt>Tạm tính ({totalItems} bản tranh)</dt>
-                    <dd className="font-medium text-foreground tabular-nums">
-                      {formatVnd(subtotal)}
-                    </dd>
+                    <dd className="font-medium text-foreground tabular-nums">{formatVnd(subtotal)}</dd>
                   </div>
                   <div className="flex items-center justify-between text-muted-foreground">
                     <dt>Ống trúc bảo quản &amp; vận chuyển</dt>
                     <dd className="font-medium text-foreground tabular-nums">
-                      {formatVnd(shippingFee)}
+                      {shippingFee === 0 ? 'Miễn phí (≥ 1.000.000đ)' : formatVnd(shippingFee)}
                     </dd>
                   </div>
                   <div className="flex items-center justify-between border-t border-border pt-2 text-sm font-semibold">
@@ -325,19 +513,11 @@ function CartDrawerDialog() {
                     type="button"
                     size="lg"
                     className="antique-btn antique-btn-primary h-11 w-full rounded-[3px]"
-                    disabled={!canCheckout}
-                    onClick={() => {
-                      if (!canCheckout) return
-                      closeCart()
-                      navigate('/buyer/checkout')
-                    }}
+                    onClick={() => setView('checkout')}
                   >
                     Tiến hành đặt mua
                     <ArrowRight className="size-4" aria-hidden="true" />
                   </Button>
-                  <p className="text-xs text-muted-foreground" role="status">
-                    {issue || 'Kiểm tra thông tin nhận hàng trước khi xác nhận đặt mua.'}
-                  </p>
                   <button
                     type="button"
                     onClick={handleCreateRfq}
