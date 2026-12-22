@@ -71,3 +71,74 @@ it('RFQ-06 chỉ admin phân bổ đủ tổng và không vượt năng lực x�
     bids: [{ allocation: { allocatedQuantity: 10 } }],
   });
 });
+
+it('Chia 10 sản phẩm cho hai xưởng và chỉ xác nhận giao một lần khi cả hai hoàn thành', async () => {
+  const id = await c.draft();
+  const path = '/api/rfqs/' + id;
+  const workshopIds = [c.workshopId, c.outsiderWorkshopId];
+  const actors = [c.auth.owner, c.auth.outsider];
+  const complete = (version: number) =>
+    c
+      .api()
+      .post(path + '/complete')
+      .set('Authorization', c.auth.buyer)
+      .send({ version });
+  await c
+    .api()
+    .post(path + '/send')
+    .set('Authorization', c.auth.buyer)
+    .send({ version: 0, workshopIds })
+    .expect(201);
+  const bidIds: string[] = [];
+  for (const actor of actors) {
+    bidIds.push((await c.bid(id, actor).expect(201)).body.id);
+  }
+  await c
+    .api()
+    .post(path + '/accept')
+    .set('Authorization', c.auth.buyer)
+    .send({ version: 3, bidIds })
+    .expect(201);
+  await complete(4).expect(409);
+  const items = workshopIds.map((workshopId, i) => ({
+    workshopId,
+    allocatedQuantity: [4, 6][i],
+  }));
+  await c
+    .api()
+    .post(path + '/allocations')
+    .set('Authorization', c.auth.admin)
+    .send({ version: 4, items })
+    .expect(201);
+  const rfq = await c.state(id);
+  expect(rfq).toMatchObject({
+    status: 'IN_PRODUCTION',
+    version: 5,
+    deliveredAt: null,
+  });
+  for (const [i, item] of items.entries()) {
+    const allocation = rfq.bids.find(
+      (b) => b.workshopId === item.workshopId,
+    )?.allocation;
+    expect(allocation).toMatchObject({
+      allocatedQuantity: item.allocatedQuantity,
+      status: 'IN_PRODUCTION',
+    });
+    await complete(5 + i).expect(409);
+    await c
+      .api()
+      .patch('/api/allocations/' + allocation!.id + '/status')
+      .set('Authorization', actors[i])
+      .send({ status: 'COMPLETED' })
+      .expect(200);
+  }
+  await complete(7).expect(200);
+  const delivered = await c.state(id);
+  expect(delivered).toMatchObject({
+    status: 'DELIVERED',
+    version: 8,
+    deliveredAt: expect.any(Date),
+  });
+  await complete(8).expect(409);
+  expect(await c.state(id)).toEqual(delivered);
+});

@@ -762,6 +762,56 @@ describe.skipIf(!databaseUrl)(
               left = (await submit(0, owner, offer).expect(201)).body.id;
               right = (await submit(1, other, offer).expect(201)).body.id;
             });
+            const start = (items: unknown, version = 4, token = adminToken) =>
+              api(0)
+                .post(path + '/allocations')
+                .set('Authorization', token)
+                .send({ version, items });
+            it('rejects a workshop whose quotation was rejected for this RFQ', async () => {
+              await accept([item(left)]).expect(201);
+              const rejected = await clients[0].bid.findUniqueOrThrow({
+                where: { id: right },
+              });
+              expect(rejected.status).toBe('REJECTED');
+              await start([
+                { workshopId: rejected.workshopId, allocatedQuantity: 30 },
+              ]).expect(400);
+              expect(await assigned()).toEqual([]);
+              expect(await state()).toMatchObject({
+                status: 'ACCEPTED',
+                version: 4,
+              });
+            });
+            it('rolls back both workshop allocations when starting production fails', async () => {
+              await accept([item(left), item(right)]).expect(201);
+              const split = (await bids()).map(({ workshopId }) => ({
+                workshopId,
+                allocatedQuantity: 15,
+              }));
+              await administrator!.query(`
+                CREATE FUNCTION skip_production() RETURNS trigger LANGUAGE plpgsql AS $$
+                BEGIN
+                  IF NEW.status = 'IN_PRODUCTION' THEN RETURN NULL; END IF;
+                  RETURN NEW;
+                END;
+                $$;
+                CREATE TRIGGER skip_production BEFORE UPDATE ON rfqs
+                FOR EACH ROW EXECUTE FUNCTION skip_production();
+              `);
+              try {
+                await start(split).expect(409);
+                expect(await assigned()).toEqual([]);
+                expect(await state()).toMatchObject({
+                  status: 'ACCEPTED',
+                  version: 4,
+                });
+              } finally {
+                await administrator!.query(
+                  'DROP TRIGGER skip_production ON rfqs; DROP FUNCTION skip_production();',
+                );
+              }
+              await start(split).expect(201);
+            });
             it('allocates by workshop and starts production atomically', async () => {
               const peer = await clients[0].bid.findUniqueOrThrow({
                 where: { id: right },
@@ -775,11 +825,6 @@ describe.skipIf(!databaseUrl)(
                 allocatedQuantity: 18,
               };
               const split = [second, first];
-              const start = (items: unknown, version = 4, token = adminToken) =>
-                api(0)
-                  .post(path + '/allocations')
-                  .set('Authorization', token)
-                  .send({ version, items });
               await start(split, 3).expect(409);
               await clients[0].bid.update({
                 where: { id: left },
@@ -793,6 +838,7 @@ describe.skipIf(!databaseUrl)(
                 [first, first],
                 [first, { ...second, workshopId: randomUUID() }],
                 [first, { ...second, allocatedQuantity: 17 }],
+                [first, { ...second, allocatedQuantity: 19 }],
                 [
                   { ...first, allocatedQuantity: 13 },
                   { ...second, allocatedQuantity: 17 },
