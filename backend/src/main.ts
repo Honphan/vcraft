@@ -18,11 +18,15 @@ async function bootstrap() {
   app.enableShutdownHooks();
 
   // Ảnh do LocalStorageProvider lưu: http://localhost:3000/uploads/...
-  app.useStaticAssets(resolve(config.get<string>('upload.dir') ?? 'uploads'), {
-    prefix: '/uploads/',
-    maxAge: '30d',
-    immutable: true,
-  });
+  if (config.get('storage.driver') === 'local')
+    app.useStaticAssets(
+      resolve(config.get<string>('upload.dir') ?? 'uploads'),
+      {
+        prefix: '/uploads/',
+        maxAge: '30d',
+        immutable: true,
+      },
+    );
 
   const port = config.get<number>('port') ?? 3000;
   await app.listen(port);

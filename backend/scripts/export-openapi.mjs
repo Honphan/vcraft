@@ -59,11 +59,19 @@ try {
     body.paths['/api/batches/{id}/steps/{stepId}/images'].post['x-roles'],
     ['ARTISAN', 'ADMIN'],
   );
+  for (const [path, limit] of [
+    ['/api/artworks/{id}/images', 10],
+    ['/api/workshops/me/images', 10],
+    ['/api/batches/{id}/steps/{stepId}/images', 6],
+  ]) {
+    const form = body.paths[path].post.requestBody.content['multipart/form-data'];
+    assert.equal(form.schema.properties.images.maxItems, limit);
+  }
   await writeFile(
-    new URL('../../docs/api/openapi.yaml', import.meta.url),
+    new URL('../docs/openapi.yaml', import.meta.url),
     text,
   );
-  const contract = new URL('../../docs/api/API_CONTRACT.md', import.meta.url);
+  const contract = new URL('../docs/API_CONTRACT.md', import.meta.url);
   const markdown = await readFile(contract, 'utf8');
   const rows = [
     '| HTTP | Đường dẫn | Quyền | Dữ liệu | Thành công |',

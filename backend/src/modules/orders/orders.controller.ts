@@ -29,6 +29,8 @@ import type { AuthUser } from '../../common/types/auth-user.js';
 import { CancelOrderDto } from './dto/cancel-order.dto.js';
 import { UserRole } from '../../generated/prisma/enums.js';
 import { CreateOrderDto } from './dto/create-order.dto.js';
+import { PreviewCartDto } from './dto/preview-cart.dto.js';
+import { ConfirmRefundDto, RefundReasonDto } from './dto/refund.dto.js';
 import { OrdersService } from './orders.service.js';
 import { ConfirmPaymentDto } from './dto/confirm-payment.dto.js';
 import { ListOrdersQueryDto } from './dto/list-orders-query.dto.js';
@@ -170,6 +172,62 @@ export class OrdersController {
     const result = await this.orders.create(buyerId, dto, idempotencyKey);
     response.status(result.created ? HttpStatus.CREATED : HttpStatus.OK);
     return result.order;
+  }
+
+  @Post('orders/preview')
+  @Roles(UserRole.BUYER)
+  @HttpCode(HttpStatus.OK)
+  @ApiOkResponse({
+    description:
+      'Nhóm tranh mua trực tiếp theo xưởng, tách mẫu RFQ và tranh không còn đủ hàng. Không giữ kho.',
+  })
+  preview(@Body() dto: PreviewCartDto) {
+    return this.orders.preview(dto);
+  }
+
+  @Post('orders/:id/refunds')
+  @Roles(UserRole.BUYER, UserRole.ADMIN)
+  requestRefund(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: RefundReasonDto,
+  ) {
+    return this.orders.requestRefund(user, id, dto.reason);
+  }
+
+  @Get('admin/orders/refunds')
+  @Roles(UserRole.ADMIN)
+  @Header('Cache-Control', 'private, no-store')
+  pendingRefunds(@Query() query: ListOrdersQueryDto) {
+    return this.orders.pendingRefunds(query);
+  }
+
+  @Post('admin/orders/:id/refunds/:refundId/confirm')
+  @Roles(UserRole.ADMIN)
+  @HttpCode(HttpStatus.OK)
+  @ApiOkResponse({
+    description:
+      'Ghi nhận hoàn tiền đã đối soát, hủy đơn và trả tồn kho một lần.',
+  })
+  confirmRefund(
+    @CurrentUser('id') adminId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('refundId', ParseUUIDPipe) refundId: string,
+    @Body() dto: ConfirmRefundDto,
+  ) {
+    return this.orders.resolveRefund(adminId, id, refundId, dto);
+  }
+
+  @Post('admin/orders/:id/refunds/:refundId/reject')
+  @Roles(UserRole.ADMIN)
+  @HttpCode(HttpStatus.OK)
+  rejectRefund(
+    @CurrentUser('id') adminId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('refundId', ParseUUIDPipe) refundId: string,
+    @Body() dto: RefundReasonDto,
+  ) {
+    return this.orders.resolveRefund(adminId, id, refundId, dto);
   }
 
   @Post('orders/:id/cancel')

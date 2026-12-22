@@ -441,12 +441,33 @@ model Order {
   buyer    User        @relation(fields: [buyerId], references: [id], onDelete: Restrict)
   workshop Workshop    @relation(fields: [workshopId], references: [id], onDelete: Restrict)
   items    OrderItem[]
+  refunds  OrderRefund[]
 
   @@unique([buyerId, idempotencyKey])
   @@index([buyerId, createdAt])
   @@index([workshopId, status])
   @@index([status, expiresAt])
   @@map("orders")
+}
+
+/// Nhật ký hoàn toàn bộ tiền. Mỗi đơn chỉ có một yêu cầu đang chờ.
+model OrderRefund {
+  id             String    @id @default(uuid()) @db.Uuid
+  orderId        String    @map("order_id") @db.Uuid
+  requestedBy    String    @map("requested_by") @db.Uuid
+  requestedAt    DateTime  @default(now()) @map("requested_at")
+  reason         String    @db.VarChar(500)
+  resolvedBy     String?   @map("resolved_by") @db.Uuid
+  resolvedAt     DateTime? @map("resolved_at")
+  rejection      String?   @db.VarChar(500)
+  reference      String?   @unique @db.VarChar(160)
+  amount         Decimal?  @db.Decimal(14, 2)
+  goodsReturned  Boolean   @default(false) @map("goods_returned")
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Restrict)
+
+  @@index([orderId, requestedAt])
+  @@map("order_refunds")
 }
 
 /// Snapshot đơn giá/thành tiền; service gộp hoặc từ chối artwork trùng trong request.

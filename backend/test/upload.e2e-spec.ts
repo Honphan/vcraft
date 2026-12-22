@@ -27,27 +27,76 @@ it('UP-01 ảnh giả mang tên PNG', async () => {
   await upload(Buffer.from('invalid image')).expect(422);
   await empty();
 });
-it('UP-02 file vượt 5 MiB', async () => {
-  await upload(Buffer.alloc(5 * 1024 * 1024 + 1)).expect(413);
+it('UP-02 file vượt 10 MiB', async () => {
+  await upload(Buffer.alloc(10 * 1024 * 1024 + 1)).expect(413);
   await empty();
 });
+it('chấp nhận đúng 10 MiB, chỉ trả URL và xóa đủ biến thể bằng khóa nội bộ', async () => {
+  const data = Buffer.alloc(10 * 1024 * 1024);
+  (await png()).copy(data);
+  const { body } = await upload(data).expect(201);
+  expect(body[0].url).toMatch(/-large.webp$/);
+  expect(body[0]).not.toHaveProperty('cloudinaryPublicId');
+  expect(c.files.size).toBe(3);
+  await c
+    .api()
+    .delete('/api/artworks/' + c.artworkId + '/images/' + body[0].id)
+    .set('Authorization', c.auth.owner)
+    .expect(204);
+  expect(c.files.size).toBe(0);
+});
+
+it('nhận 10 ảnh từ ImageUploader và chặn ảnh thứ 11', async () => {
+  const data = await png();
+  const add = (count: number) => {
+    const req = c
+      .api()
+      .post('/api/artworks/' + c.artworkId + '/images')
+      .set('Authorization', c.auth.owner);
+    for (let i = 0; i < count; i++) req.attach('images', data, 'photo.png');
+    return req;
+  };
+  await add(11).expect(400);
+  await empty();
+  const { body } = await add(10).expect(201);
+  expect(body).toHaveLength(10);
+  await add(1).expect(409);
+  expect(c.files.size).toBe(30);
+});
+
 it('UP-03 không upload vào tranh xưởng khác', async () => {
   await upload(await png(), c.auth.outsider).expect(404);
   await empty();
 });
 it('UP-04 cùng URL trả 404 sau khi ẩn lô', async () => {
-  const batch = await c.db.productionBatch.create({
-    data: { quantity: 1, artworkId: c.artworkId, batchCode: c.artworkId },
-  });
-  const step = await c.db.productionStep.create({
-    data: {
-      title: 'In',
-      batchId: batch.id,
-      occurredAt: new Date(),
-      kind: 'PRINTING',
-    },
-  });
+  const { body: batch } = await c
+    .api()
+    .post('/api/batches')
+    .set('Authorization', c.auth.owner)
+    .send({
+      quantity: 1,
+      artworkId: c.artworkId,
+      batchCode: c.artworkId.toUpperCase(),
+      publicVisible: true,
+    })
+    .expect(201);
   const path = '/api/batches/' + batch.id;
+  const { body: step } = await c
+    .api()
+    .post(path + '/steps')
+    .set('Authorization', c.auth.owner)
+    .send({
+      title: 'In tranh',
+      occurredAt: new Date().toISOString(),
+      kind: 'PRINTING',
+    })
+    .expect(201);
+  await c
+    .api()
+    .get(path + '/qr')
+    .set('Authorization', c.auth.owner)
+    .expect(200)
+    .expect('Content-Type', /image\/png/);
   const add = (token: string) =>
     c
       .api()
@@ -60,6 +109,21 @@ it('UP-04 cùng URL trả 404 sau khi ẩn lô', async () => {
     .attach('images', data, 'file.png')
     .expect(201);
   const url = '/api/v1/trace/images/' + body[0].id;
+  const trace = '/api/public/trace/' + batch.batchCode;
+  const result = await c.api().get(trace).expect(200);
+  expect(result.body.steps[0].images[0]).toMatchObject({ id: body[0].id, url });
+  const extra = (count: number) => {
+    const req = add(c.auth.owner);
+    for (let i = 0; i < count; i++) req.attach('images', data, 'file.png');
+    return req;
+  };
+  await extra(7).expect(400);
+  await extra(6).expect(409);
+  expect(c.files.size).toBe(1);
+  const full = await extra(5).expect(201);
+  expect(full.body).toHaveLength(6);
+  await extra(1).expect(409);
+  expect(c.files.size).toBe(6);
   expect(body[0].url).toBe(url);
   expect(body[0]).not.toHaveProperty('cloudinaryPublicId');
   await c
@@ -74,13 +138,14 @@ it('UP-04 cùng URL trả 404 sau khi ẩn lô', async () => {
     .send({ publicVisible: false })
     .expect(200);
   await c.api().get(url).expect(404);
+  await c.api().get(trace).expect(404);
   expect(
     (await c.db.productionBatch.findUniqueOrThrow({ where: { id: batch.id } }))
       .publicVisible,
   ).toBe(false);
   expect(
     await c.db.productionStepImage.count({ where: { stepId: step.id } }),
-  ).toBe(1);
+  ).toBe(6);
 });
 it('UP-05 lỗi PostgreSQL sau upload phải dọn các biến thể', async () => {
   const put = vi.spyOn(c.files, 'set');

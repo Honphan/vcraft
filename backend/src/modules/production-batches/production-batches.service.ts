@@ -1,5 +1,6 @@
 import { Prisma } from '../../generated/prisma/client.js';
 import type { AuthUser } from '../../common/types/auth-user.js';
+import { STEP_IMAGE_LIMIT } from '../../storage/upload.config.js';
 import { uploadGallery, workshopAccess } from '../../storage/gallery-upload.js';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { randomBytes } from 'node:crypto';
@@ -167,7 +168,7 @@ export class ProductionBatchesService {
         JOIN artworks a ON a.id=b.artwork_id JOIN workshops w ON w.id=a.workshop_id
         WHERE s.id=${id}::uuid AND s.batch_id=${batchId}::uuid AND ${workshopAccess(user)}`,
       folder: `steps/${id}`,
-      limit: 6,
+      limit: STEP_IMAGE_LIMIT,
       privateUrl: traceImageUrl,
       orders: (db) =>
         db.productionStepImage.findMany({ where, select: { sortOrder: true } }),

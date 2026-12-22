@@ -1,0 +1,39 @@
+# Bàn giao API cho frontend vCraft
+
+Đối chiếu với `main` tại `7cc78b1` (PR #11 và #12). Dùng tiền tố `/api`. Xem [danh sách endpoint](API_CONTRACT.md) và [OpenAPI](openapi.yaml). Chạy `npm run openapi` trong backend để xuất lại hai tệp.
+
+## Tình trạng tích hợp
+
+| Giao diện trên main | Hợp đồng và điểm cần lưu ý |
+| --- | --- |
+| Quản lý tài khoản và tin tức | `POST /admin/users` nhận `email, fullName, role, temporaryPassword`. `POST /admin/news` và `PATCH /admin/news/:id` nhận `title, body, isPublished`. |
+| Lô sản xuất và QR | `POST /batches`, `POST /batches/:id/steps`, `GET /batches/:id/qr` (PNG), `GET /public/trace/:batchCode`. Ảnh công đoạn dùng URL tương đối `/api/v1/trace/images/:imageId` cùng origin qua proxy. Lô ẩn, tranh chưa xuất bản hoặc xưởng chưa được duyệt trả 404, kể cả khi dùng lại URL ảnh cũ. |
+| Form ảnh | Multipart `images` cho tranh, xưởng, công đoạn. JPEG, PNG hoặc WebP tĩnh, 400–6000 px mỗi chiều, tối đa 20 MP và 10 MiB mỗi tệp. Tối đa 10 ảnh/tranh, 10 ảnh/xưởng, 6 ảnh/công đoạn. UI chung vẫn chọn được 10 ảnh cho công đoạn. RFQ dùng trường `image`, 1 ảnh, đọc qua JWT. |
+| Bán trực tiếp | Form trên main chưa có `saleEnabled` và điều chỉnh `stockQuantity`. Phải bật bán, đặt giá dương, có tồn, tranh PUBLISHED và xưởng APPROVED. Giỏ hiện hỗ trợ tạo RFQ, chưa có trang checkout, đơn hàng và hoàn tiền. |
+| Chọn báo giá | Nút chọn còn TODO. Hàm `rfqsApi.accept` trên main vẫn gửi `items`. Buyer cần gửi `{version, bidIds}` đến `POST /rfqs/:id/accept`. Admin lấy version mới và gửi `{version, items: [{bidId, allocatedQuantity}]}` đến `POST /admin/rfqs/:id/allocations`. Buyer gửi số lượng phân bổ sẽ nhận 400. |
+
+## Giỏ hàng và thanh toán
+
+1. Buyer gọi `POST /orders/preview` với `{items: [{artworkId, quantity}]}`, tối đa 200 dòng khác nhau. API đọc thông tin hiện tại, chưa tạo đơn hay trừ kho.
+2. Hiển thị `checkoutGroups` theo xưởng, tối đa 20 dòng mỗi đơn. Giữ lại `rfqItems` (gồm mẫu cục bộ như `art-01`) và `unavailable` (ẩn, thiếu tồn hoặc không tìm thấy). ID mẫu cục bộ chỉ dùng để hiển thị, không truyền làm UUID khi tạo RFQ.
+3. Khi Buyer đồng ý, gửi `items` của từng nhóm cùng thông tin nhận hàng và `paymentMethod` tới `POST /orders`. Mỗi nhóm có một `Idempotency-Key` riêng, giữ khóa khi retry. Backend kiểm tra lại giá và kho dưới khóa. Chỉ xóa các mục đã đặt thành công khỏi giỏ.
+4. Với `BANK_TRANSFER`, chỉ hiển thị tài khoản khi `bankTransfer.ready` là true. Dùng `bankTransfer.amount` gồm phí vận chuyển và `content` là mã đơn. Xưởng xác nhận đơn rồi đối soát thủ công, gọi `POST /artisan/orders/:id/payment` với `receivedAmount` dạng chuỗi hai số lẻ và `reference`. COD ghi nhận sau khi giao.
+5. Khi chưa thanh toán, dùng API hủy theo vai trò và `expectedStatus`. Đơn PAID đi qua quy trình hoàn tiền bên dưới.
+
+## Hoàn toàn bộ tiền
+
+| Thao tác | API | Dữ liệu |
+| --- | --- | --- |
+| Buyer sở hữu đơn hoặc Admin yêu cầu | `POST /orders/:id/refunds` | `{reason}` |
+| Admin xem hàng đợi | `GET /admin/orders/refunds` | `page, limit, status` tùy chọn |
+| Admin từ chối | `POST /admin/orders/:id/refunds/:refundId/reject` | `{reason}` |
+| Admin xác nhận sau khi hoàn tiền thực tế | `POST /admin/orders/:id/refunds/:refundId/confirm` | `{refundedAmount: "130000.00", reference: "…", goodsReturned: true}` |
+
+Lấy `refundId` từ `order.refund.id`. Đơn đang chờ tạm dừng xử lý. Từ chối cho phép tiếp tục đơn. Xác nhận yêu cầu đúng tổng tiền, mã giao dịch chưa dùng và `goodsReturned: true` nếu đang giao hoặc đã giao. Backend cập nhật CANCELLED, REFUNDED và hoàn kho trong một transaction. Khi nhận 409, tải lại chi tiết trước khi xử lý tiếp. Backend ghi nhận kết quả đối soát, không tự chuyển tiền.
+
+## Cấu hình và kiểm thử
+
+- Chạy `npm ci` và `npm run prisma:deploy` trước khi khởi động. Đặt `BANK_NAME`, `BANK_ACCOUNT_NUMBER`, `BANK_ACCOUNT_HOLDER` cho tài khoản thu chung. Thiếu một trường thì `ready` luôn false. Compose trên main chưa truyền ba biến này vào API.
+- Đặt `STORAGE_DRIVER=cloudinary`, đủ ba biến `CLOUDINARY_*` theo `.env.example` và `MAX_UPLOAD_MB=10`. Ảnh công khai dùng URL HTTPS, ảnh riêng dùng API kiểm quyền. PostgreSQL lưu URL và khóa nội bộ để đọc, xóa hoặc dọn dẹp. Dữ liệu ảnh nằm trên Cloudinary. Rà soát ảnh cũ bằng `npm run images:migrate` trước khi cân nhắc `-- --apply`.
+- Khi triển khai container, gắn volume bền vững ngoài thư mục public cho `/app/payment-receipts` và `/app/cloudinary-cleanup`. Compose hiện tại chỉ gắn volume ảnh. Nginx trên main giới hạn toàn bộ request 100 MiB, nên chia lượt nếu 10 ảnh gần chạm 10 MiB mỗi ảnh cộng phần multipart.
+- Dùng PostgreSQL riêng có tên kết thúc bằng `_test`. Đặt `TEST_DATABASE_URL` và `ORDERS_TEST_DATABASE_URL` trỏ tới DB này. Chạy `npm run lint`, `npm run openapi`, `npm test`, `npm run test:e2e`. Test HTTP dùng kho ảnh giả lập. Kiểm thử React checkout tùy chọn cần giao diện checkout chưa có trong main.

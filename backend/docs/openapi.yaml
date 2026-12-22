@@ -1,0 +1,3477 @@
+openapi: 3.0.0
+paths:
+  /api/health:
+    get:
+      operationId: HealthController_check
+      parameters: []
+      responses:
+        '200':
+          description: Thành công
+      tags:
+        - health
+  /api/auth/register:
+    post:
+      operationId: AuthController_register
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterDto'
+      responses:
+        '201':
+          description: Đã tạo
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          description: Tham số hoặc dữ liệu không hợp lệ
+        '409':
+          description: Email đã được đăng ký
+      tags:
+        - auth
+  /api/auth/login:
+    post:
+      operationId: AuthController_login
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginDto'
+      responses:
+        '200':
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          description: Tham số hoặc dữ liệu không hợp lệ
+        '401':
+          description: Thông tin đăng nhập hoặc phiên không hợp lệ
+        '403':
+          description: Tài khoản bị khóa
+      tags:
+        - auth
+  /api/auth/refresh:
+    post:
+      operationId: AuthController_refresh
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefreshTokenDto'
+      responses:
+        '200':
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          description: Tham số hoặc dữ liệu không hợp lệ
+        '401':
+          description: Thông tin đăng nhập hoặc phiên không hợp lệ
+        '403':
+          description: Tài khoản bị khóa
+      tags:
+        - auth
+  /api/auth/logout:
+    post:
+      operationId: AuthController_logout
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefreshTokenDto'
+      responses:
+        '204':
+          description: Thành công, không có nội dung
+        '400':
+          description: Tham số hoặc dữ liệu không hợp lệ
+      tags:
+        - auth
+  /api/auth/me:
+    get:
+      operationId: AuthController_me
+      parameters: []
+      responses:
+        '200':
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                type: object
+        '401':
+          description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
+        '403':
+          description: Không có quyền thực hiện thao tác
+      security:
+        - bearer: []
+      tags:
+        - auth
+  /api/admin/users:
+    get:
+      operationId: UsersController_list
+      parameters:
+        - name: page
+          required: false
+          in: query
+          schema:
+            minimum: 1
+            default: 1
+            type: integer
+        - name: limit
+          required: false
+          in: query
+          schema:
+            minimum: 1
+            maximum: 100
+            default: 12
+            type: integer
+        - name: q
+          required: false
+          in: query
+          description: Từ khóa tìm kiếm
+          schema:
+            type: string
+        - name: role
+          required: false
+          in: query
+          schema:
+            type: string
+            enum:
+              - ADMIN
+              - ARTISAN
+              - BUYER
+        - name: status
+          required: false
+          in: query
+          schema:
+            type: string
+            enum:
+              - PENDING
+              - ACTIVE
+              - LOCKED
+      responses:
+        '200':
+          description: Thành công
+        '400':
+          description: Tham số hoặc dữ liệu không hợp lệ
+        '401':
+          description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
+        '403':
+          description: Không có quyền thực hiện thao tác
+      security:
+        - bearer: []
+      tags:
+        - admin / users
+      x-roles:
+        - ADMIN
+    post:
+      operationId: UsersController_create
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateUserDto'
+      responses:
+        '201':
+          description: Đã tạo
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          description: Tham số hoặc dữ liệu không hợp lệ
+        '401':
+          description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
+        '403':
+          description: Không có quyền thực hiện thao tác
+        '409':
+          description: Xung đột trạng thái hoặc dữ liệu
+      security:
+        - bearer: []
+      tags:
+        - admin / users
+      x-roles:
+        - ADMIN
+  /api/admin/users/{id}/status:
+    patch:
+      operationId: UsersController_updateStatus
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateUserStatusDto'
+      responses:
+        '200':
+          description: Thành công
+        '400':
+          description: Tham số hoặc dữ liệu không hợp lệ
+        '401':
+          description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
+        '403':
+          description: Không có quyền thực hiện thao tác
+        '404':
+          description: Không tìm thấy tài nguyên trong phạm vi được phép
+        '409':
+          description: Xung đột trạng thái hoặc dữ liệu
+      security:
+        - bearer: []
+      tags:
+        - admin / users
+      x-roles:
+        - ADMIN
+  /api/workshops:
+    get:
+      operationId: WorkshopsController_list
+      parameters:
+        - name: page
+          required: false
+          in: query
+          schema:
+            minimum: 1
+            default: 1
+            type: integer
+        - name: limit
+          required: false
+          in: query
+          schema:
+            minimum: 1
+            maximum: 100
+            default: 12
+            type: integer
+        - name: q
+          required: false
+          in: query
+          description: Từ khóa tìm kiếm
+          schema:
+            type: string
+        - name: visiting
+          required: false
+          in: query
+          description: Chỉ lấy xưởng đang mở cửa đón khách
+          schema:
+            type: string
+            enum:
+              - 'true'
+              - 'false'
+      responses:
+        '200':
+          description: Thành công
+        '400':
+          description: Tham số hoặc dữ liệu không hợp lệ
+      tags:
+        - workshops
+  /api/workshops/map:
+    get:
+      operationId: WorkshopsController_mapPins
+      parameters: []
+      responses:
+        '200':
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                type: object
+      tags:
+        - workshops
+  /api/workshops/me:
+    get:
+      operationId: WorkshopsController_findMine
+      parameters: []
+      responses:
+        '200':
+          description: Thành công
+        '401':
+          description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
+        '403':
+          description: Không có quyền thực hiện thao tác
+      security:
+        - bearer: []
+      tags:
+        - workshops
+      x-roles:
+        - ARTISAN
+    post:
+      operationId: WorkshopsController_createMine
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateWorkshopDto'
+      responses:
+        '201':
+          description: Đã tạo
+        '400':
+          description: Tham số hoặc dữ liệu không hợp lệ
+        '401':
+          description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
+        '403':
+          description: Không có quyền thực hiện thao tác
+        '409':
+          description: Xung đột trạng thái hoặc dữ liệu
+      security:
+        - bearer: []
+      tags:
+        - workshops
+      x-roles:
+        - ARTISAN
+    patch:
+      operationId: WorkshopsController_updateMine
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateWorkshopDto'
+      responses:
+        '200':
+          description: Thành công
+        '400':
+          description: Tham số hoặc dữ liệu không hợp lệ
+        '401':
+          description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
+        '403':
+          description: Không có quyền thực hiện thao tác
+        '409':
+          description: Xung đột trạng thái hoặc dữ liệu
+      security:
+        - bearer: []
+      tags:
+        - workshops
+      x-roles:
+        - ARTISAN
+  /api/workshops/me/images:
+    post:
+      operationId: WorkshopsController_addImages
+      parameters: []
+      requestBody:
+        required: true
+        description: >-
+          JPEG, PNG hoặc WebP tĩnh, tối đa 10 MiB mỗi ảnh, 400–6000 px mỗi chiều
+          và tối đa 20 MP.
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - images
+              additionalProperties: false
+              properties:
+                images:
+                  type: array
+                  items:
+                    type: string
+                    format: binary
+                  minItems: 1
+                  maxItems: 10
+      responses:
+        '201':
+          description: Đã tạo
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          description: Tham số hoặc dữ liệu không hợp lệ
+        '401':
+          description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
+        '403':
+          description: Không có quyền thực hiện thao tác
+        '409':
+          description: Xung đột trạng thái hoặc dữ liệu
+        '413':
+          description: Ảnh vượt giới hạn dung lượng
+        '415':
+          description: Định dạng hoặc MIME không hợp lệ
+        '422':
+          description: Không giải mã được ảnh
+        '502':
+          description: Cloudinary từ chối upload
+        '503':
+          description: Chưa cấu hình kho ảnh riêng tư
+      security:
+        - bearer: []
+      tags:
+        - workshops
+      x-roles:
+        - ARTISAN
+  /api/workshops/me/images/{imageId}:
+    delete:
+      operationId: WorkshopsController_removeImage
+      parameters:
+        - name: imageId
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '204':
+          description: Thành công, không có nội dung
+        '400':
+          description: Tham số hoặc dữ liệu không hợp lệ
+        '401':
+          description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
+        '403':
+          description: Không có quyền thực hiện thao tác
+        '404':
+          description: Không tìm thấy tài nguyên trong phạm vi được phép
+        '409':
+          description: Xung đột trạng thái hoặc dữ liệu
+      security:
+        - bearer: []
+      tags:
+        - workshops
+      x-roles:
+        - ARTISAN
+  /api/workshops/{slug}:
+    get:
+      operationId: WorkshopsController_findBySlug
+      parameters:
+        - name: slug
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          description: Tham số hoặc dữ liệu không hợp lệ
+        '404':
+          description: Không tìm thấy tài nguyên trong phạm vi được phép
+      tags:
+        - workshops
+  /api/admin/workshops:
+    get:
+      operationId: AdminWorkshopsController_list
+      parameters:
+        - name: page
+          required: false
+          in: query
+          schema:
+            minimum: 1
+            default: 1
+            type: integer
+        - name: limit
+          required: false
+          in: query
+          schema:
+            minimum: 1
+            maximum: 100
+            default: 12
+            type: integer
+        - name: q
+          required: false
+          in: query
+          description: Từ khóa tìm kiếm
+          schema:
+            type: string
+        - name: approvalStatus
+          required: false
+          in: query
+          schema:
+            type: string
+            enum:
+              - PENDING
+              - APPROVED
+              - REJECTED
+      responses:
+        '200':
+          description: Thành công
+        '400':
+          description: Tham số hoặc dữ liệu không hợp lệ
+        '401':
+          description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
+        '403':
+          description: Không có quyền thực hiện thao tác
+      security:
+        - bearer: []
+      tags:
+        - admin / workshops
+      x-roles:
+        - ADMIN
+  /api/admin/workshops/{id}/images:
+    post:
+      operationId: AdminWorkshopsController_addImages
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        description: >-
+          JPEG, PNG hoặc WebP tĩnh, tối đa 10 MiB mỗi ảnh, 400–6000 px mỗi chiều
+          và tối đa 20 MP.
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - images
+              additionalProperties: false
+              properties:
+                images:
+                  type: array
+                  items:
+                    type: string
+                    format: binary
+                  minItems: 1
+                  maxItems: 10
+      responses:
+        '201':
+          description: Đã tạo
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          description: Tham số hoặc dữ liệu không hợp lệ
+        '401':
+          description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
+        '403':
+          description: Không có quyền thực hiện thao tác
+        '404':
+          description: Không tìm thấy tài nguyên trong phạm vi được phép
+        '409':
+          description: Xung đột trạng thái hoặc dữ liệu
+        '413':
+          description: Ảnh vượt giới hạn dung lượng
+        '415':
+          description: Định dạng hoặc MIME không hợp lệ
+        '422':
+          description: Không giải mã được ảnh
+        '502':
+          description: Cloudinary từ chối upload
+        '503':
+          description: Chưa cấu hình kho ảnh riêng tư
+      security:
+        - bearer: []
+      tags:
+        - admin / workshops
+      x-roles:
+        - ADMIN
+  /api/admin/workshops/{id}/review:
+    patch:
+      operationId: AdminWorkshopsController_review
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReviewWorkshopDto'
+      responses:
+        '200':
+          description: Thành công
+        '400':
+          description: Tham số hoặc dữ liệu không hợp lệ
+        '401':
+          description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
+        '403':
+          description: Không có quyền thực hiện thao tác
+        '404':
+          description: Không tìm thấy tài nguyên trong phạm vi được phép
+        '409':
+          description: Xung đột trạng thái hoặc dữ liệu
+      security:
+        - bearer: []
+      tags:
+        - admin / workshops
+      x-roles:
+        - ADMIN
+  /api/artworks:
+    get:
+      operationId: ArtworksController_list
+      parameters:
+        - name: page
+          required: false
+          in: query
+          schema:
+            minimum: 1
+            default: 1
+            type: integer
+        - name: limit
+          required: false
+          in: query
+          schema:
+            minimum: 1
+            maximum: 100
+            default: 12
+            type: integer
+        - name: q
+          required: false
+          in: query
+          description: Từ khóa tìm kiếm
+          schema:
+            type: string
+        - name: workshopId
+          required: false
+          in: query
+          schema:
+            format: uuid
+            type: string
+        - name: theme
+          required: false
+          in: query
+          schema:
+            type: string
+        - name: ids
+          required: false
+          in: query
+          schema:
+            maxItems: 50
+            type: array
+            items:
+              type: string
+              format: uuid
+      responses:
+        '200':
+          description: Thành công
+        '400':
+          description: Tham số hoặc dữ liệu không hợp lệ
+      tags:
+        - artworks
+    post:
+      operationId: ArtworksController_create
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateArtworkDto'
+      responses:
+        '201':
+          description: Đã tạo
+        '400':
+          description: Tham số hoặc dữ liệu không hợp lệ
+        '401':
+          description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
+        '403':
+          description: Không có quyền thực hiện thao tác
+        '409':
+          description: Xung đột trạng thái hoặc dữ liệu
+      security:
+        - bearer: []
+      tags:
+        - artworks
+      x-roles:
+        - ARTISAN
+  /api/artworks/mine:
+    get:
+      operationId: ArtworksController_listMine
+      parameters: []
+      responses:
+        '200':
+          description: Thành công
+        '401':
+          description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
+        '403':
+          description: Không có quyền thực hiện thao tác
+      security:
+        - bearer: []
+      tags:
+        - artworks
+      x-roles:
+        - ARTISAN
+  /api/artworks/{idOrSlug}:
+    get:
+      operationId: ArtworksController_findOne
+      parameters:
+        - name: idOrSlug
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          description: Tham số hoặc dữ liệu không hợp lệ
+        '404':
+          description: Không tìm thấy tài nguyên trong phạm vi được phép
+      tags:
+        - artworks
+  /api/artworks/{id}:
+    patch:
+      operationId: ArtworksController_update
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateArtworkDto'
+      responses:
+        '200':
+          description: Thành công
+        '400':
+          description: Tham số hoặc dữ liệu không hợp lệ
+        '401':
+          description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
+        '403':
+          description: Không có quyền thực hiện thao tác
+        '404':
+          description: Không tìm thấy tài nguyên trong phạm vi được phép
+        '409':
+          description: Xung đột trạng thái hoặc dữ liệu
+      security:
+        - bearer: []
+      tags:
+        - artworks
+      x-roles:
+        - ARTISAN
+    delete:
+      operationId: ArtworksController_remove
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '204':
+          description: Thành công, không có nội dung
+        '400':
+          description: Tham số hoặc dữ liệu không hợp lệ
+        '401':
+          description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
+        '403':
+          description: Không có quyền thực hiện thao tác
+        '404':
+          description: Không tìm thấy tài nguyên trong phạm vi được phép
+        '409':
+          description: Xung đột trạng thái hoặc dữ liệu
+      security:
+        - bearer: []
+      tags:
+        - artworks
+      x-roles:
+        - ARTISAN
+  /api/artworks/{id}/inventory:
+    patch:
+      operationId: ArtworksController_adjustInventory
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdjustArtworkInventoryDto'
+      responses:
+        '200':
+          description: Thành công
+        '400':
+          description: Tham số hoặc dữ liệu không hợp lệ
+        '401':
+          description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
+        '403':
+          description: Không có quyền thực hiện thao tác
+        '404':
+          description: Không tìm thấy tài nguyên trong phạm vi được phép
+        '409':
+          description: Xung đột trạng thái hoặc dữ liệu
+      security:
+        - bearer: []
+      tags:
+        - artworks
+      x-roles:
+        - ARTISAN
+  /api/artworks/{id}/images:
+    post:
+      operationId: ArtworksController_addImages
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        description: >-
+          JPEG, PNG hoặc WebP tĩnh, tối đa 10 MiB mỗi ảnh, 400–6000 px mỗi chiều
+          và tối đa 20 MP.
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - images
+              additionalProperties: false
+              properties:
+                images:
+                  type: array
+                  items:
+                    type: string
+                    format: binary
+                  minItems: 1
+                  maxItems: 10
+      responses:
+        '201':
+          description: Đã tạo
+        '400':
+          description: Tham số hoặc dữ liệu không hợp lệ
+        '401':
+          description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
+        '403':
+          description: Không có quyền thực hiện thao tác
+        '404':
+          description: Không tìm thấy tài nguyên trong phạm vi được phép
+        '409':
+          description: Xung đột trạng thái hoặc dữ liệu
+        '413':
+          description: Ảnh vượt giới hạn dung lượng
+        '415':
+          description: Định dạng hoặc MIME không hợp lệ
+        '422':
+          description: Không giải mã được ảnh
+        '502':
+          description: Cloudinary từ chối upload
+        '503':
+          description: Chưa cấu hình kho ảnh riêng tư
+      security:
+        - bearer: []
+      tags:
+        - artworks
+      x-roles:
+        - ARTISAN
+        - ADMIN
+  /api/artworks/{id}/images/{imageId}:
+    delete:
+      operationId: ArtworksController_removeImage
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+        - name: imageId
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '204':
+          description: Thành công, không có nội dung
+        '400':
+          description: Tham số hoặc dữ liệu không hợp lệ
+        '401':
+          description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
+        '403':
+          description: Không có quyền thực hiện thao tác
+        '404':
+          description: Không tìm thấy tài nguyên trong phạm vi được phép
+        '409':
+          description: Xung đột trạng thái hoặc dữ liệu
+      security:
+        - bearer: []
+      tags:
+        - artworks
+      x-roles:
+        - ARTISAN
+  /api/admin/artworks/{id}/inventory:
+    patch:
+      operationId: AdminArtworksController_adjust
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdjustArtworkInventoryDto'
+      responses:
+        '200':
+          description: Thành công
+        '400':
+          description: Tham số hoặc dữ liệu không hợp lệ
+        '401':
+          description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
+        '403':
+          description: Không có quyền thực hiện thao tác
+        '404':
+          description: Không tìm thấy tài nguyên trong phạm vi được phép
+        '409':
+          description: Xung đột trạng thái hoặc dữ liệu
+      security:
+        - bearer: []
+      tags:
+        - admin / artworks
+      x-roles:
+        - ADMIN
+  /api/batches:
+    get:
+      operationId: ProductionBatchesController_listMine
+      parameters: []
+      responses:
+        '200':
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+        '401':
+          description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
+        '403':
+          description: Không có quyền thực hiện thao tác
+      security:
+        - bearer: []
+      tags:
+        - production batches
+      x-roles:
+        - ARTISAN
+    post:
+      operationId: ProductionBatchesController_create
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateBatchDto'
+      responses:
+        '201':
+          description: Đã tạo
+        '400':
+          description: Tham số hoặc dữ liệu không hợp lệ
+        '401':
+          description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
+        '403':
+          description: Không có quyền thực hiện thao tác
+        '409':
+          description: Xung đột trạng thái hoặc dữ liệu
+      security:
+        - bearer: []
+      tags:
+        - production batches
+      x-roles:
+        - ARTISAN
+  /api/batches/{id}:
+    get:
+      operationId: ProductionBatchesController_findOne
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          description: Tham số hoặc dữ liệu không hợp lệ
+        '401':
+          description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
+        '403':
+          description: Không có quyền thực hiện thao tác
+        '404':
+          description: Không tìm thấy tài nguyên trong phạm vi được phép
+      security:
+        - bearer: []
+      tags:
+        - production batches
+      x-roles:
+        - ARTISAN
+    patch:
+      operationId: ProductionBatchesController_update
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateBatchDto'
+      responses:
+        '200':
+          description: Thành công
+        '400':
+          description: Tham số hoặc dữ liệu không hợp lệ
+        '401':
+          description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
+        '403':
+          description: Không có quyền thực hiện thao tác
+        '404':
+          description: Không tìm thấy tài nguyên trong phạm vi được phép
+        '409':
+          description: Xung đột trạng thái hoặc dữ liệu
+      security:
+        - bearer: []
+      tags:
+        - production batches
+      x-roles:
+        - ARTISAN
+  /api/batches/{id}/qr:
+    get:
+      operationId: ProductionBatchesController_qrCode
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Nội dung ảnh
+          content:
+            image/png:
+              schema:
+                type: string
+                format: binary
+        '400':
+          description: Tham số hoặc dữ liệu không hợp lệ
+        '401':
+          description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
+        '403':
+          description: Không có quyền thực hiện thao tác
+        '404':
+          description: Không tìm thấy tài nguyên trong phạm vi được phép
+      security:
+        - bearer: []
+      summary: Ảnh PNG mã QR của lô, để in dán lên sản phẩm.
+      tags:
+        - production batches
+      x-roles:
+        - ARTISAN
+  /api/batches/{id}/steps:
+    post:
+      operationId: ProductionBatchesController_addStep
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateStepDto'
+      responses:
+        '201':
+          description: Đã tạo
+        '400':
+          description: Tham số hoặc dữ liệu không hợp lệ
+        '401':
+          description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
+        '403':
+          description: Không có quyền thực hiện thao tác
+        '404':
+          description: Không tìm thấy tài nguyên trong phạm vi được phép
+        '409':
+          description: Xung đột trạng thái hoặc dữ liệu
+      security:
+        - bearer: []
+      tags:
+        - production batches
+      x-roles:
+        - ARTISAN
+  /api/batches/{id}/steps/{stepId}:
+    patch:
+      operationId: ProductionBatchesController_updateStep
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+        - name: stepId
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateStepDto'
+      responses:
+        '200':
+          description: Thành công
+        '400':
+          description: Tham số hoặc dữ liệu không hợp lệ
+        '401':
+          description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
+        '403':
+          description: Không có quyền thực hiện thao tác
+        '404':
+          description: Không tìm thấy tài nguyên trong phạm vi được phép
+        '409':
+          description: Xung đột trạng thái hoặc dữ liệu
+      security:
+        - bearer: []
+      tags:
+        - production batches
+      x-roles:
+        - ARTISAN
+    delete:
+      operationId: ProductionBatchesController_removeStep
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+        - name: stepId
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '204':
+          description: Thành công, không có nội dung
+        '400':
+          description: Tham số hoặc dữ liệu không hợp lệ
+        '401':
+          description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
+        '403':
+          description: Không có quyền thực hiện thao tác
+        '404':
+          description: Không tìm thấy tài nguyên trong phạm vi được phép
+        '409':
+          description: Xung đột trạng thái hoặc dữ liệu
+      security:
+        - bearer: []
+      tags:
+        - production batches
+      x-roles:
+        - ARTISAN
+  /api/batches/{id}/steps/{stepId}/images:
+    post:
+      operationId: ProductionBatchesController_addStepImages
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+        - name: stepId
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        description: >-
+          JPEG, PNG hoặc WebP tĩnh, tối đa 10 MiB mỗi ảnh, 400–6000 px mỗi chiều
+          và tối đa 20 MP.
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - images
+              additionalProperties: false
+              properties:
+                images:
+                  type: array
+                  items:
+                    type: string
+                    format: binary
+                  minItems: 1
+                  maxItems: 6
+      responses:
+        '201':
+          description: Đã tạo
+        '400':
+          description: Tham số hoặc dữ liệu không hợp lệ
+        '401':
+          description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
+        '403':
+          description: Không có quyền thực hiện thao tác
+        '404':
+          description: Không tìm thấy tài nguyên trong phạm vi được phép
+        '409':
+          description: Xung đột trạng thái hoặc dữ liệu
+        '413':
+          description: Ảnh vượt giới hạn dung lượng
+        '415':
+          description: Định dạng hoặc MIME không hợp lệ
+        '422':
+          description: Không giải mã được ảnh
+        '502':
+          description: Cloudinary từ chối upload
+        '503':
+          description: Chưa cấu hình kho ảnh riêng tư
+      security:
+        - bearer: []
+      tags:
+        - production batches
+      x-roles:
+        - ARTISAN
+        - ADMIN
+  /api/public/trace/{batchCode}:
+    get:
+      operationId: TraceController_trace
+      parameters:
+        - name: batchCode
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          description: Tham số hoặc dữ liệu không hợp lệ
+        '404':
+          description: Không tìm thấy tài nguyên trong phạm vi được phép
+      tags:
+        - public / trace
+  /api/v1/trace/images/{imageId}:
+    get:
+      operationId: TraceImagesController_image
+      parameters:
+        - name: imageId
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Nội dung ảnh
+          content:
+            image/webp:
+              schema:
+                type: string
+                format: binary
+        '400':
+          description: Tham số hoặc dữ liệu không hợp lệ
+        '404':
+          description: Không tìm thấy tài nguyên trong phạm vi được phép
+        '502':
+          description: Không đọc được ảnh từ Cloudinary
+        '503':
+          description: Chưa cấu hình kho ảnh riêng tư
+      tags:
+        - public / trace
+  /api/rfqs:
+    post:
+      operationId: RfqsController_create
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateRfqDto'
+      responses:
+        '201':
+          description: Đã tạo
+        '400':
+          description: Tham số hoặc dữ liệu không hợp lệ
+        '401':
+          description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
+        '403':
+          description: Không có quyền thực hiện thao tác
+        '409':
+          description: Xung đột trạng thái hoặc dữ liệu
+      security:
+        - bearer: []
+      tags:
+        - rfqs (yêu cầu báo giá)
+      x-roles:
+        - BUYER
+  /api/rfqs/mine:
+    get:
+      operationId: RfqsController_listMine
+      parameters:
+        - name: page
+          required: false
+          in: query
+          schema:
+            minimum: 1
+            default: 1
+            type: integer
+        - name: limit
+          required: false
+          in: query
+          schema:
+            minimum: 1
+            maximum: 100
+            default: 12
+            type: integer
+        - name: q
+          required: false
+          in: query
+          description: Từ khóa tìm kiếm
+          schema:
+            type: string
+        - name: status
+          required: false
+          in: query
+          schema:
+            type: string
+            enum:
+              - DRAFT
+              - SENT
+              - BIDDING
+              - ACCEPTED
+              - IN_PRODUCTION
+              - DELIVERED
+              - CANCELLED
+      responses:
+        '200':
+          description: Thành công
+        '400':
+          description: Tham số hoặc dữ liệu không hợp lệ
+        '401':
+          description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
+        '403':
+          description: Không có quyền thực hiện thao tác
+      security:
+        - bearer: []
+      tags:
+        - rfqs (yêu cầu báo giá)
+      x-roles:
+        - BUYER
+  /api/rfqs/invited:
+    get:
+      operationId: RfqsController_listInvited
+      parameters:
+        - name: page
+          required: false
+          in: query
+          schema:
+            minimum: 1
+            default: 1
+            type: integer
+        - name: limit
+          required: false
+          in: query
+          schema:
+            minimum: 1
+            maximum: 100
+            default: 12
+            type: integer
+        - name: q
+          required: false
+          in: query
+          description: Từ khóa tìm kiếm
+          schema:
+            type: string
+        - name: status
+          required: false
+          in: query
+          schema:
+            type: string
+            enum:
+              - DRAFT
+              - SENT
+              - BIDDING
+              - ACCEPTED
+              - IN_PRODUCTION
+              - DELIVERED
+              - CANCELLED
+      responses:
+        '200':
+          description: Thành công
+        '400':
+          description: Tham số hoặc dữ liệu không hợp lệ
+        '401':
+          description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
+        '403':
+          description: Không có quyền thực hiện thao tác
+      security:
+        - bearer: []
+      tags:
+        - rfqs (yêu cầu báo giá)
+      x-roles:
+        - ARTISAN
+  /api/rfqs/{id}:
+    get:
+      operationId: RfqsController_findOne
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          description: Tham số hoặc dữ liệu không hợp lệ
+        '401':
+          description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
+        '403':
+          description: Không có quyền thực hiện thao tác
+        '404':
+          description: Không tìm thấy tài nguyên trong phạm vi được phép
+      security:
+        - bearer: []
+      tags:
+        - rfqs (yêu cầu báo giá)
+    patch:
+      operationId: RfqsController_update
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateRfqDto'
+      responses:
+        '200':
+          description: Thành công
+        '400':
+          description: Tham số hoặc dữ liệu không hợp lệ
+        '401':
+          description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
+        '403':
+          description: Không có quyền thực hiện thao tác
+        '404':
+          description: Không tìm thấy tài nguyên trong phạm vi được phép
+        '409':
+          description: Xung đột trạng thái hoặc dữ liệu
+      security:
+        - bearer: []
+      tags:
+        - rfqs (yêu cầu báo giá)
+      x-roles:
+        - BUYER
+  /api/rfqs/{id}/reference-image:
+    get:
+      operationId: RfqsController_referenceImage
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Nội dung ảnh
+          content:
+            image/webp:
+              schema:
+                type: string
+                format: binary
+        '400':
+          description: Tham số hoặc dữ liệu không hợp lệ
+        '401':
+          description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
+        '403':
+          description: Không có quyền thực hiện thao tác
+        '404':
+          description: Không tìm thấy tài nguyên trong phạm vi được phép
+        '502':
+          description: Không đọc được ảnh từ Cloudinary
+        '503':
+          description: Chưa cấu hình kho ảnh riêng tư
+      security:
+        - bearer: []
+      tags:
+        - rfqs (yêu cầu báo giá)
+      x-roles:
+        - BUYER
+        - ADMIN
+        - ARTISAN
+    post:
+      operationId: RfqsController_addReference
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        description: >-
+          JPEG, PNG hoặc WebP tĩnh, tối đa 10 MiB mỗi ảnh, 400–6000 px mỗi chiều
+          và tối đa 20 MP.
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - image
+              additionalProperties: false
+              properties:
+                image:
+                  type: string
+                  format: binary
+      responses:
+        '201':
+          description: Đã tạo
+        '400':
+          description: Tham số hoặc dữ liệu không hợp lệ
+        '401':
+          description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
+        '403':
+          description: Không có quyền thực hiện thao tác
+        '404':
+          description: Không tìm thấy tài nguyên trong phạm vi được phép
+        '409':
+          description: Xung đột trạng thái hoặc dữ liệu
+        '413':
+          description: Ảnh vượt giới hạn dung lượng
+        '415':
+          description: Định dạng hoặc MIME không hợp lệ
+        '422':
+          description: Không giải mã được ảnh
+        '502':
+          description: Cloudinary từ chối upload
+        '503':
+          description: Chưa cấu hình kho ảnh riêng tư
+      security:
+        - bearer: []
+      tags:
+        - rfqs (yêu cầu báo giá)
+      x-roles:
+        - BUYER
+    put:
+      operationId: RfqsController_replaceReference
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        description: >-
+          JPEG, PNG hoặc WebP tĩnh, tối đa 10 MiB mỗi ảnh, 400–6000 px mỗi chiều
+          và tối đa 20 MP.
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - image
+              additionalProperties: false
+              properties:
+                image:
+                  type: string
+                  format: binary
+      responses:
+        '200':
+          description: Thành công
+        '400':
+          description: Tham số hoặc dữ liệu không hợp lệ
+        '401':
+          description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
+        '403':
+          description: Không có quyền thực hiện thao tác
+        '404':
+          description: Không tìm thấy tài nguyên trong phạm vi được phép
+        '409':
+          description: Xung đột trạng thái hoặc dữ liệu
+        '413':
+          description: Ảnh vượt giới hạn dung lượng
+        '415':
+          description: Định dạng hoặc MIME không hợp lệ
+        '422':
+          description: Không giải mã được ảnh
+        '502':
+          description: Cloudinary từ chối upload
+        '503':
+          description: Chưa cấu hình kho ảnh riêng tư
+      security:
+        - bearer: []
+      tags:
+        - rfqs (yêu cầu báo giá)
+      x-roles:
+        - BUYER
+    delete:
+      operationId: RfqsController_removeReference
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Thành công
+        '400':
+          description: Tham số hoặc dữ liệu không hợp lệ
+        '401':
+          description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
+        '403':
+          description: Không có quyền thực hiện thao tác
+        '404':
+          description: Không tìm thấy tài nguyên trong phạm vi được phép
+        '409':
+          description: Xung đột trạng thái hoặc dữ liệu
+      security:
+        - bearer: []
+      tags:
+        - rfqs (yêu cầu báo giá)
+      x-roles:
+        - BUYER
+  /api/rfqs/{id}/send:
+    post:
+      operationId: RfqsController_send
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SendRfqDto'
+      responses:
+        '201':
+          description: Đã tạo
+        '400':
+          description: Tham số hoặc dữ liệu không hợp lệ
+        '401':
+          description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
+        '403':
+          description: Không có quyền thực hiện thao tác
+        '404':
+          description: Không tìm thấy tài nguyên trong phạm vi được phép
+        '409':
+          description: Xung đột trạng thái hoặc dữ liệu
+      security:
+        - bearer: []
+      tags:
+        - rfqs (yêu cầu báo giá)
+      x-roles:
+        - BUYER
+  /api/rfqs/{id}/status:
+    patch:
+      operationId: RfqsController_changeStatus
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChangeRfqStatusDto'
+      responses:
+        '200':
+          description: Thành công
+        '400':
+          description: Tham số hoặc dữ liệu không hợp lệ
+        '401':
+          description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
+        '403':
+          description: Không có quyền thực hiện thao tác
+        '404':
+          description: Không tìm thấy tài nguyên trong phạm vi được phép
+        '409':
+          description: Xung đột trạng thái hoặc dữ liệu
+      security:
+        - bearer: []
+      tags:
+        - rfqs (yêu cầu báo giá)
+      x-roles:
+        - BUYER
+        - ADMIN
+  /api/rfqs/{rfqId}/bids:
+    post:
+      operationId: BidsController_submit
+      parameters:
+        - name: rfqId
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateBidDto'
+      responses:
+        '201':
+          description: Đã tạo
+        '400':
+          description: Tham số hoặc dữ liệu không hợp lệ
+        '401':
+          description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
+        '403':
+          description: Không có quyền thực hiện thao tác
+        '404':
+          description: Không tìm thấy tài nguyên trong phạm vi được phép
+        '409':
+          description: Xung đột trạng thái hoặc dữ liệu
+      security:
+        - bearer: []
+      tags:
+        - bids (chào giá)
+      x-roles:
+        - ARTISAN
+    get:
+      operationId: BidsController_listForRfq
+      parameters:
+        - name: rfqId
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+        '400':
+          description: Tham số hoặc dữ liệu không hợp lệ
+        '401':
+          description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
+        '403':
+          description: Không có quyền thực hiện thao tác
+        '404':
+          description: Không tìm thấy tài nguyên trong phạm vi được phép
+      security:
+        - bearer: []
+      tags:
+        - bids (chào giá)
+      x-roles:
+        - BUYER
+  /api/bids/mine:
+    get:
+      operationId: BidsController_listMine
+      parameters: []
+      responses:
+        '200':
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+        '401':
+          description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
+        '403':
+          description: Không có quyền thực hiện thao tác
+      security:
+        - bearer: []
+      tags:
+        - bids (chào giá)
+      x-roles:
+        - ARTISAN
+  /api/bids/{id}/withdraw:
+    patch:
+      operationId: BidsController_withdraw
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Thành công
+        '400':
+          description: Tham số hoặc dữ liệu không hợp lệ
+        '401':
+          description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
+        '403':
+          description: Không có quyền thực hiện thao tác
+        '404':
+          description: Không tìm thấy tài nguyên trong phạm vi được phép
+        '409':
+          description: Xung đột trạng thái hoặc dữ liệu
+      security:
+        - bearer: []
+      tags:
+        - bids (chào giá)
+      x-roles:
+        - ARTISAN
+  /api/rfqs/{rfqId}/accept:
+    post:
+      operationId: AllocationsController_accept
+      parameters:
+        - name: rfqId
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AcceptBidsDto'
+      responses:
+        '201':
+          description: Đã tạo
+        '400':
+          description: Tham số hoặc dữ liệu không hợp lệ
+        '401':
+          description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
+        '403':
+          description: Không có quyền thực hiện thao tác
+        '404':
+          description: Không tìm thấy tài nguyên trong phạm vi được phép
+        '409':
+          description: Xung đột trạng thái hoặc dữ liệu
+      security:
+        - bearer: []
+      tags:
+        - allocations (điều phối đơn)
+      x-roles:
+        - BUYER
+  /api/admin/rfqs/{rfqId}/accepted-bids:
+    get:
+      operationId: AllocationsController_acceptedBids
+      parameters:
+        - name: rfqId
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Thành công
+        '400':
+          description: Tham số hoặc dữ liệu không hợp lệ
+        '401':
+          description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
+        '403':
+          description: Không có quyền thực hiện thao tác
+        '404':
+          description: Không tìm thấy tài nguyên trong phạm vi được phép
+      security:
+        - bearer: []
+      tags:
+        - allocations (điều phối đơn)
+      x-roles:
+        - ADMIN
+  /api/admin/rfqs/{rfqId}/allocations:
+    post:
+      operationId: AllocationsController_allocate
+      parameters:
+        - name: rfqId
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AllocateBidsDto'
+      responses:
+        '201':
+          description: Đã tạo
+        '400':
+          description: Tham số hoặc dữ liệu không hợp lệ
+        '401':
+          description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
+        '403':
+          description: Không có quyền thực hiện thao tác
+        '404':
+          description: Không tìm thấy tài nguyên trong phạm vi được phép
+        '409':
+          description: Xung đột trạng thái hoặc dữ liệu
+      security:
+        - bearer: []
+      tags:
+        - allocations (điều phối đơn)
+      x-roles:
+        - ADMIN
+  /api/rfqs/{rfqId}/allocations:
+    get:
+      operationId: AllocationsController_listForRfq
+      parameters:
+        - name: rfqId
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+        '400':
+          description: Tham số hoặc dữ liệu không hợp lệ
+        '401':
+          description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
+        '403':
+          description: Không có quyền thực hiện thao tác
+        '404':
+          description: Không tìm thấy tài nguyên trong phạm vi được phép
+      security:
+        - bearer: []
+      tags:
+        - allocations (điều phối đơn)
+  /api/allocations/{id}/status:
+    patch:
+      operationId: AllocationsController_updateStatus
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateAllocationStatusDto'
+      responses:
+        '200':
+          description: Thành công
+        '400':
+          description: Tham số hoặc dữ liệu không hợp lệ
+        '401':
+          description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
+        '403':
+          description: Không có quyền thực hiện thao tác
+        '404':
+          description: Không tìm thấy tài nguyên trong phạm vi được phép
+        '409':
+          description: Xung đột trạng thái hoặc dữ liệu
+      security:
+        - bearer: []
+      tags:
+        - allocations (điều phối đơn)
+      x-roles:
+        - ARTISAN
+  /api/news:
+    get:
+      operationId: NewsController_list
+      parameters:
+        - name: page
+          required: false
+          in: query
+          schema:
+            minimum: 1
+            default: 1
+            type: integer
+        - name: limit
+          required: false
+          in: query
+          schema:
+            minimum: 1
+            maximum: 100
+            default: 12
+            type: integer
+        - name: q
+          required: false
+          in: query
+          description: Từ khóa tìm kiếm
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Thành công
+        '400':
+          description: Tham số hoặc dữ liệu không hợp lệ
+      tags:
+        - news
+  /api/news/{slug}:
+    get:
+      operationId: NewsController_findBySlug
+      parameters:
+        - name: slug
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          description: Tham số hoặc dữ liệu không hợp lệ
+        '404':
+          description: Không tìm thấy tài nguyên trong phạm vi được phép
+      tags:
+        - news
+  /api/admin/news:
+    get:
+      operationId: AdminNewsController_list
+      parameters:
+        - name: page
+          required: false
+          in: query
+          schema:
+            minimum: 1
+            default: 1
+            type: integer
+        - name: limit
+          required: false
+          in: query
+          schema:
+            minimum: 1
+            maximum: 100
+            default: 12
+            type: integer
+        - name: q
+          required: false
+          in: query
+          description: Từ khóa tìm kiếm
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Thành công
+        '400':
+          description: Tham số hoặc dữ liệu không hợp lệ
+        '401':
+          description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
+        '403':
+          description: Không có quyền thực hiện thao tác
+      security:
+        - bearer: []
+      tags:
+        - admin / news
+      x-roles:
+        - ADMIN
+    post:
+      operationId: AdminNewsController_create
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateNewsDto'
+      responses:
+        '201':
+          description: Đã tạo
+        '400':
+          description: Tham số hoặc dữ liệu không hợp lệ
+        '401':
+          description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
+        '403':
+          description: Không có quyền thực hiện thao tác
+        '409':
+          description: Xung đột trạng thái hoặc dữ liệu
+      security:
+        - bearer: []
+      tags:
+        - admin / news
+      x-roles:
+        - ADMIN
+  /api/admin/news/{id}:
+    patch:
+      operationId: AdminNewsController_update
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateNewsDto'
+      responses:
+        '200':
+          description: Thành công
+        '400':
+          description: Tham số hoặc dữ liệu không hợp lệ
+        '401':
+          description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
+        '403':
+          description: Không có quyền thực hiện thao tác
+        '404':
+          description: Không tìm thấy tài nguyên trong phạm vi được phép
+        '409':
+          description: Xung đột trạng thái hoặc dữ liệu
+      security:
+        - bearer: []
+      tags:
+        - admin / news
+      x-roles:
+        - ADMIN
+    delete:
+      operationId: AdminNewsController_remove
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '204':
+          description: Thành công, không có nội dung
+        '400':
+          description: Tham số hoặc dữ liệu không hợp lệ
+        '401':
+          description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
+        '403':
+          description: Không có quyền thực hiện thao tác
+        '404':
+          description: Không tìm thấy tài nguyên trong phạm vi được phép
+        '409':
+          description: Xung đột trạng thái hoặc dữ liệu
+      security:
+        - bearer: []
+      tags:
+        - admin / news
+      x-roles:
+        - ADMIN
+  /api/orders/mine:
+    get:
+      operationId: OrdersController_listMine
+      parameters:
+        - name: page
+          required: false
+          in: query
+          schema:
+            minimum: 1
+            maximum: 9007199254740991
+            default: 1
+            type: integer
+        - name: limit
+          required: false
+          in: query
+          schema:
+            minimum: 1
+            maximum: 100
+            default: 12
+            type: integer
+        - name: status
+          required: false
+          in: query
+          schema:
+            type: string
+            enum:
+              - PENDING
+              - CONFIRMED
+              - PROCESSING
+              - SHIPPING
+              - DELIVERED
+              - CANCELLED
+      responses:
+        '200':
+          description: Thành công
+        '400':
+          description: Tham số hoặc dữ liệu không hợp lệ
+        '401':
+          description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
+        '403':
+          description: Không có quyền thực hiện thao tác
+      security:
+        - bearer: []
+      tags:
+        - orders
+      x-roles:
+        - BUYER
+  /api/artisan/orders:
+    get:
+      operationId: OrdersController_listWorkshop
+      parameters:
+        - name: page
+          required: false
+          in: query
+          schema:
+            minimum: 1
+            maximum: 9007199254740991
+            default: 1
+            type: integer
+        - name: limit
+          required: false
+          in: query
+          schema:
+            minimum: 1
+            maximum: 100
+            default: 12
+            type: integer
+        - name: status
+          required: false
+          in: query
+          schema:
+            type: string
+            enum:
+              - PENDING
+              - CONFIRMED
+              - PROCESSING
+              - SHIPPING
+              - DELIVERED
+              - CANCELLED
+      responses:
+        '200':
+          description: Thành công
+        '400':
+          description: Tham số hoặc dữ liệu không hợp lệ
+        '401':
+          description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
+        '403':
+          description: Không có quyền thực hiện thao tác
+      security:
+        - bearer: []
+      tags:
+        - orders
+      x-roles:
+        - ARTISAN
+  /api/orders/{id}:
+    get:
+      operationId: OrdersController_detail
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Thành công
+        '400':
+          description: Tham số hoặc dữ liệu không hợp lệ
+        '401':
+          description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
+        '403':
+          description: Không có quyền thực hiện thao tác
+        '404':
+          description: Không tìm thấy tài nguyên trong phạm vi được phép
+      security:
+        - bearer: []
+      tags:
+        - orders
+      x-roles:
+        - BUYER
+        - ARTISAN
+        - ADMIN
+  /api/artisan/orders/{id}/payment:
+    post:
+      operationId: OrdersController_payment
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConfirmPaymentDto'
+      responses:
+        '200':
+          description: Thành công
+        '400':
+          description: Tham số hoặc dữ liệu không hợp lệ
+        '401':
+          description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
+        '403':
+          description: Không có quyền thực hiện thao tác
+        '404':
+          description: Không tìm thấy tài nguyên trong phạm vi được phép
+        '409':
+          description: Xung đột trạng thái hoặc dữ liệu
+      security:
+        - bearer: []
+      tags:
+        - orders
+      x-roles:
+        - ARTISAN
+  /api/artisan/orders/{id}/confirm:
+    post:
+      operationId: OrdersController_confirm
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Thành công
+        '400':
+          description: Tham số hoặc dữ liệu không hợp lệ
+        '401':
+          description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
+        '403':
+          description: Không có quyền thực hiện thao tác
+        '404':
+          description: Không tìm thấy tài nguyên trong phạm vi được phép
+        '409':
+          description: Xung đột trạng thái hoặc dữ liệu
+      security:
+        - bearer: []
+      tags:
+        - orders
+      x-roles:
+        - ARTISAN
+  /api/artisan/orders/{id}/process:
+    post:
+      operationId: OrdersController_process
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Thành công
+        '400':
+          description: Tham số hoặc dữ liệu không hợp lệ
+        '401':
+          description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
+        '403':
+          description: Không có quyền thực hiện thao tác
+        '404':
+          description: Không tìm thấy tài nguyên trong phạm vi được phép
+        '409':
+          description: Xung đột trạng thái hoặc dữ liệu
+      security:
+        - bearer: []
+      tags:
+        - orders
+      x-roles:
+        - ARTISAN
+  /api/artisan/orders/{id}/ship:
+    post:
+      operationId: OrdersController_ship
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Thành công
+        '400':
+          description: Tham số hoặc dữ liệu không hợp lệ
+        '401':
+          description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
+        '403':
+          description: Không có quyền thực hiện thao tác
+        '404':
+          description: Không tìm thấy tài nguyên trong phạm vi được phép
+        '409':
+          description: Xung đột trạng thái hoặc dữ liệu
+      security:
+        - bearer: []
+      tags:
+        - orders
+      x-roles:
+        - ARTISAN
+  /api/artisan/orders/{id}/deliver:
+    post:
+      operationId: OrdersController_deliver
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Thành công
+        '400':
+          description: Tham số hoặc dữ liệu không hợp lệ
+        '401':
+          description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
+        '403':
+          description: Không có quyền thực hiện thao tác
+        '404':
+          description: Không tìm thấy tài nguyên trong phạm vi được phép
+        '409':
+          description: Xung đột trạng thái hoặc dữ liệu
+      security:
+        - bearer: []
+      tags:
+        - orders
+      x-roles:
+        - ARTISAN
+  /api/orders:
+    post:
+      operationId: OrdersController_create
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          description: Giữ nguyên key khi gửi lại cùng một ý định checkout.
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 128
+            pattern: ^[A-Za-z0-9._:-]+$
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateOrderDto'
+      responses:
+        '200':
+          description: Trả đơn đã tạo khi gửi lại cùng khóa và nội dung
+        '201':
+          description: Tạo đơn và trừ tồn kho một lần
+        '400':
+          description: Tham số hoặc dữ liệu không hợp lệ
+        '401':
+          description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
+        '403':
+          description: Không có quyền thực hiện thao tác
+        '409':
+          description: >-
+            Không đủ tồn, không đủ điều kiện bán hoặc khóa đã dùng cho nội dung
+            khác
+        '503':
+          description: Đã hết lượt thử, gửi lại cùng Idempotency-Key
+      security:
+        - bearer: []
+      tags:
+        - orders
+      x-roles:
+        - BUYER
+  /api/orders/preview:
+    post:
+      operationId: OrdersController_preview
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PreviewCartDto'
+      responses:
+        '200':
+          description: >-
+            Nhóm tranh mua trực tiếp theo xưởng, tách mẫu RFQ và tranh không còn
+            đủ hàng. Không giữ kho.
+        '400':
+          description: Tham số hoặc dữ liệu không hợp lệ
+        '401':
+          description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
+        '403':
+          description: Không có quyền thực hiện thao tác
+        '409':
+          description: Xung đột trạng thái hoặc dữ liệu
+      security:
+        - bearer: []
+      tags:
+        - orders
+      x-roles:
+        - BUYER
+  /api/orders/{id}/refunds:
+    post:
+      operationId: OrdersController_requestRefund
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefundReasonDto'
+      responses:
+        '201':
+          description: Đã tạo
+        '400':
+          description: Tham số hoặc dữ liệu không hợp lệ
+        '401':
+          description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
+        '403':
+          description: Không có quyền thực hiện thao tác
+        '404':
+          description: Không tìm thấy tài nguyên trong phạm vi được phép
+        '409':
+          description: Xung đột trạng thái hoặc dữ liệu
+      security:
+        - bearer: []
+      tags:
+        - orders
+      x-roles:
+        - BUYER
+        - ADMIN
+  /api/admin/orders/refunds:
+    get:
+      operationId: OrdersController_pendingRefunds
+      parameters:
+        - name: page
+          required: false
+          in: query
+          schema:
+            minimum: 1
+            maximum: 9007199254740991
+            default: 1
+            type: integer
+        - name: limit
+          required: false
+          in: query
+          schema:
+            minimum: 1
+            maximum: 100
+            default: 12
+            type: integer
+        - name: status
+          required: false
+          in: query
+          schema:
+            type: string
+            enum:
+              - PENDING
+              - CONFIRMED
+              - PROCESSING
+              - SHIPPING
+              - DELIVERED
+              - CANCELLED
+      responses:
+        '200':
+          description: Thành công
+        '400':
+          description: Tham số hoặc dữ liệu không hợp lệ
+        '401':
+          description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
+        '403':
+          description: Không có quyền thực hiện thao tác
+      security:
+        - bearer: []
+      tags:
+        - orders
+      x-roles:
+        - ADMIN
+  /api/admin/orders/{id}/refunds/{refundId}/confirm:
+    post:
+      operationId: OrdersController_confirmRefund
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+        - name: refundId
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConfirmRefundDto'
+      responses:
+        '200':
+          description: Ghi nhận hoàn tiền đã đối soát, hủy đơn và trả tồn kho một lần.
+        '400':
+          description: Tham số hoặc dữ liệu không hợp lệ
+        '401':
+          description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
+        '403':
+          description: Không có quyền thực hiện thao tác
+        '404':
+          description: Không tìm thấy tài nguyên trong phạm vi được phép
+        '409':
+          description: Xung đột trạng thái hoặc dữ liệu
+      security:
+        - bearer: []
+      tags:
+        - orders
+      x-roles:
+        - ADMIN
+  /api/admin/orders/{id}/refunds/{refundId}/reject:
+    post:
+      operationId: OrdersController_rejectRefund
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+        - name: refundId
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefundReasonDto'
+      responses:
+        '200':
+          description: Thành công
+        '400':
+          description: Tham số hoặc dữ liệu không hợp lệ
+        '401':
+          description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
+        '403':
+          description: Không có quyền thực hiện thao tác
+        '404':
+          description: Không tìm thấy tài nguyên trong phạm vi được phép
+        '409':
+          description: Xung đột trạng thái hoặc dữ liệu
+      security:
+        - bearer: []
+      tags:
+        - orders
+      x-roles:
+        - ADMIN
+  /api/orders/{id}/cancel:
+    post:
+      operationId: OrdersController_cancel
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CancelOrderDto'
+      responses:
+        '200':
+          description: Thành công
+        '400':
+          description: Tham số hoặc dữ liệu không hợp lệ
+        '401':
+          description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
+        '403':
+          description: Không có quyền thực hiện thao tác
+        '404':
+          description: Không tìm thấy tài nguyên trong phạm vi được phép
+        '409':
+          description: Xung đột trạng thái hoặc dữ liệu
+      security:
+        - bearer: []
+      tags:
+        - orders
+      x-roles:
+        - BUYER
+  /api/artisan/orders/{id}/cancel:
+    post:
+      operationId: OrdersController_cancelAsArtisan
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CancelOrderDto'
+      responses:
+        '200':
+          description: Thành công
+        '400':
+          description: Tham số hoặc dữ liệu không hợp lệ
+        '401':
+          description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
+        '403':
+          description: Không có quyền thực hiện thao tác
+        '404':
+          description: Không tìm thấy tài nguyên trong phạm vi được phép
+        '409':
+          description: Xung đột trạng thái hoặc dữ liệu
+      security:
+        - bearer: []
+      tags:
+        - orders
+      x-roles:
+        - ARTISAN
+  /api/admin/orders/{id}/cancel:
+    post:
+      operationId: OrdersController_cancelAsAdmin
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CancelOrderDto'
+      responses:
+        '200':
+          description: Thành công
+        '400':
+          description: Tham số hoặc dữ liệu không hợp lệ
+        '401':
+          description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
+        '403':
+          description: Không có quyền thực hiện thao tác
+        '404':
+          description: Không tìm thấy tài nguyên trong phạm vi được phép
+        '409':
+          description: Xung đột trạng thái hoặc dữ liệu
+      security:
+        - bearer: []
+      tags:
+        - orders
+      x-roles:
+        - ADMIN
+info:
+  title: vCraft Dong Ho API
+  description: API làng tranh Đông Hồ. Gửi Bearer JWT cho các thao tác có biểu tượng khóa.
+  version: '1.0'
+  contact: {}
+tags: []
+servers: []
+components:
+  securitySchemes:
+    bearer:
+      scheme: bearer
+      bearerFormat: JWT
+      type: http
+  schemas:
+    RegisterDto:
+      type: object
+      properties:
+        email:
+          type: string
+          maxLength: 255
+          format: email
+        password:
+          type: string
+          minLength: 8
+          maxLength: 72
+        fullName:
+          type: string
+          minLength: 2
+          maxLength: 160
+        role:
+          type: string
+          enum:
+            - BUYER
+            - ARTISAN
+      required:
+        - email
+        - password
+        - fullName
+        - role
+      additionalProperties: false
+    LoginDto:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+        deviceLabel:
+          type: string
+          description: >-
+            Tên thiết bị hiển thị trong danh sách phiên, ví dụ "Chrome trên
+            Windows"
+          maxLength: 160
+      required:
+        - email
+        - password
+      additionalProperties: false
+    RefreshTokenDto:
+      type: object
+      properties:
+        refreshToken:
+          type: string
+      required:
+        - refreshToken
+      additionalProperties: false
+    CreateUserDto:
+      type: object
+      properties:
+        email:
+          type: string
+          maxLength: 255
+          format: email
+        fullName:
+          type: string
+          minLength: 2
+          maxLength: 160
+        role:
+          type: string
+          enum:
+            - ADMIN
+            - ARTISAN
+            - BUYER
+        temporaryPassword:
+          type: string
+          minLength: 8
+      required:
+        - email
+        - fullName
+        - role
+        - temporaryPassword
+      additionalProperties: false
+    UpdateUserStatusDto:
+      type: object
+      properties:
+        status:
+          type: string
+          enum:
+            - PENDING
+            - ACTIVE
+            - LOCKED
+      required:
+        - status
+      additionalProperties: false
+    CreateWorkshopDto:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 2
+          maxLength: 200
+        story:
+          type: string
+          description: Lịch sử gia đình, câu chuyện làm nghề
+        address:
+          type: string
+          maxLength: 400
+        latitude:
+          type: number
+        longitude:
+          type: number
+        visitingEnabled:
+          type: boolean
+          description: Xưởng có mở cửa đón khách tham quan/trải nghiệm không
+        visitingHours:
+          type: string
+          maxLength: 200
+      required:
+        - name
+      additionalProperties: false
+    UpdateWorkshopDto:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 2
+          maxLength: 200
+        story:
+          type: string
+          description: Lịch sử gia đình, câu chuyện làm nghề
+        address:
+          type: string
+          maxLength: 400
+        latitude:
+          type: number
+        longitude:
+          type: number
+        visitingEnabled:
+          type: boolean
+          description: Xưởng có mở cửa đón khách tham quan/trải nghiệm không
+        visitingHours:
+          type: string
+          maxLength: 200
+      additionalProperties: false
+    ReviewWorkshopDto:
+      type: object
+      properties:
+        approvalStatus:
+          type: string
+          enum:
+            - APPROVED
+            - REJECTED
+      required:
+        - approvalStatus
+      additionalProperties: false
+    CreateArtworkDto:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 2
+          maxLength: 240
+        theme:
+          type: string
+          description: 'Chủ đề: tranh chúc tụng, sinh hoạt, lịch sử, thờ...'
+          maxLength: 120
+        story:
+          type: string
+        paperType:
+          type: string
+          description: Loại giấy, ví dụ "giấy dó quét điệp"
+          maxLength: 120
+        technique:
+          type: string
+          maxLength: 160
+        displayPrice:
+          type: number
+          nullable: true
+          minimum: 0
+          maximum: 999999999999.99
+        saleEnabled:
+          type: boolean
+          description: >-
+            Bật bán trực tiếp; tồn kho được điều chỉnh bằng endpoint inventory
+            riêng.
+        status:
+          type: string
+          enum:
+            - DRAFT
+            - PUBLISHED
+            - ARCHIVED
+      required:
+        - title
+      additionalProperties: false
+    UpdateArtworkDto:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 2
+          maxLength: 240
+        theme:
+          type: string
+          description: 'Chủ đề: tranh chúc tụng, sinh hoạt, lịch sử, thờ...'
+          maxLength: 120
+        story:
+          type: string
+        paperType:
+          type: string
+          description: Loại giấy, ví dụ "giấy dó quét điệp"
+          maxLength: 120
+        technique:
+          type: string
+          maxLength: 160
+        displayPrice:
+          type: number
+          nullable: true
+          minimum: 0
+          maximum: 999999999999.99
+        saleEnabled:
+          type: boolean
+          description: >-
+            Bật bán trực tiếp; tồn kho được điều chỉnh bằng endpoint inventory
+            riêng.
+        status:
+          enum:
+            - DRAFT
+            - PUBLISHED
+            - ARCHIVED
+          type: string
+      additionalProperties: false
+    AdjustArtworkInventoryDto:
+      type: object
+      properties:
+        delta:
+          type: integer
+          description: >-
+            Số lượng nhập thêm (>0) hoặc xuất bớt (<0), không nhận tồn tuyệt
+            đối.
+          minimum: -2147483647
+          maximum: 2147483647
+      required:
+        - delta
+      additionalProperties: false
+    CreateBatchDto:
+      type: object
+      properties:
+        artworkId:
+          type: string
+          format: uuid
+        quantity:
+          type: integer
+          minimum: 1
+        batchCode:
+          type: string
+          description: Để trống thì hệ thống tự sinh, ví dụ "DH-20261201-7F3A"
+          maxLength: 50
+          pattern: ^[A-Z0-9-]+$
+        publicVisible:
+          type: boolean
+      required:
+        - artworkId
+        - quantity
+      additionalProperties: false
+    UpdateBatchDto:
+      type: object
+      properties:
+        quantity:
+          type: integer
+          minimum: 1
+        status:
+          type: string
+          enum:
+            - PLANNED
+            - IN_PROGRESS
+            - COMPLETED
+        publicVisible:
+          type: boolean
+      additionalProperties: false
+    CreateStepDto:
+      type: object
+      properties:
+        kind:
+          type: string
+          enum:
+            - WOODBLOCK_CARVING
+            - PAPER_COATING
+            - COLOR_PREPARATION
+            - PRINTING
+            - DRYING
+            - FINISHING
+            - OTHER
+        title:
+          type: string
+          maxLength: 200
+        description:
+          type: string
+        occurredAt:
+          format: date-time
+          type: string
+        sortOrder:
+          type: integer
+      required:
+        - kind
+        - title
+        - occurredAt
+      additionalProperties: false
+    UpdateStepDto:
+      type: object
+      properties:
+        kind:
+          enum:
+            - WOODBLOCK_CARVING
+            - PAPER_COATING
+            - COLOR_PREPARATION
+            - PRINTING
+            - DRYING
+            - FINISHING
+            - OTHER
+          type: string
+        title:
+          type: string
+          maxLength: 200
+        description:
+          type: string
+        occurredAt:
+          format: date-time
+          type: string
+        sortOrder:
+          type: integer
+      additionalProperties: false
+    CreateRfqDto:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 5
+          maxLength: 240
+        description:
+          type: string
+        artworkId:
+          type: string
+          description: Mẫu tranh tham chiếu (tùy chọn)
+          format: uuid
+        quantity:
+          type: integer
+          minimum: 1
+        requiredDate:
+          format: date-time
+          type: string
+        deliveryAddress:
+          type: string
+          maxLength: 400
+      required:
+        - title
+        - quantity
+      additionalProperties: false
+    UpdateRfqDto:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 5
+          maxLength: 240
+        description:
+          type: string
+        artworkId:
+          type: string
+          description: Mẫu tranh tham chiếu (tùy chọn)
+          format: uuid
+        quantity:
+          type: integer
+          minimum: 1
+        requiredDate:
+          format: date-time
+          type: string
+        deliveryAddress:
+          type: string
+          maxLength: 400
+        version:
+          type: integer
+          minimum: 0
+      required:
+        - version
+      additionalProperties: false
+    SendRfqDto:
+      type: object
+      properties:
+        workshopIds:
+          description: Chỉ tự chọn khi không truyền workshopIds.
+          uniqueItems: true
+          minItems: 1
+          type: array
+          items:
+            type: string
+            format: uuid
+        version:
+          type: integer
+          minimum: 0
+      required:
+        - version
+      additionalProperties: false
+    ChangeRfqStatusDto:
+      type: object
+      properties:
+        status:
+          type: string
+          enum:
+            - IN_PRODUCTION
+            - DELIVERED
+            - CANCELLED
+        version:
+          type: integer
+          minimum: 0
+      required:
+        - status
+        - version
+      additionalProperties: false
+    CreateBidDto:
+      type: object
+      properties:
+        unitPrice:
+          type: number
+          minimum: 0
+          maximum: 999999999999.99
+        offeredQuantity:
+          type: integer
+          description: Số lượng xưởng nhận làm (có thể ít hơn tổng RFQ)
+          minimum: 1
+          maximum: 2147483647
+        leadDays:
+          type: integer
+          description: Số ngày cần để hoàn thành
+          minimum: 1
+          maximum: 2147483647
+        message:
+          type: string
+      required:
+        - unitPrice
+        - offeredQuantity
+        - leadDays
+      additionalProperties: false
+    AcceptBidsDto:
+      type: object
+      properties:
+        bidIds:
+          uniqueItems: true
+          minItems: 1
+          type: array
+          items:
+            type: string
+            format: uuid
+        version:
+          type: integer
+          minimum: 0
+      required:
+        - bidIds
+        - version
+      additionalProperties: false
+    AllocationItemDto:
+      type: object
+      properties:
+        bidId:
+          type: string
+          format: uuid
+        allocatedQuantity:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+      required:
+        - bidId
+        - allocatedQuantity
+      additionalProperties: false
+    AllocateBidsDto:
+      type: object
+      properties:
+        items:
+          uniqueItems: true
+          minItems: 1
+          type: array
+          items:
+            $ref: '#/components/schemas/AllocationItemDto'
+        version:
+          type: integer
+          minimum: 0
+      required:
+        - items
+        - version
+      additionalProperties: false
+    UpdateAllocationStatusDto:
+      type: object
+      properties:
+        status:
+          type: string
+          enum:
+            - IN_PRODUCTION
+            - COMPLETED
+      required:
+        - status
+      additionalProperties: false
+    CreateNewsDto:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 5
+          maxLength: 240
+        body:
+          type: string
+        isPublished:
+          type: boolean
+      required:
+        - title
+        - body
+      additionalProperties: false
+    UpdateNewsDto:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 5
+          maxLength: 240
+        body:
+          type: string
+        isPublished:
+          type: boolean
+      additionalProperties: false
+    ConfirmPaymentDto:
+      type: object
+      properties:
+        receivedAmount:
+          type: string
+          pattern: ^(0|[1-9][0-9]{0,11})\.[0-9]{2}$
+        reference:
+          type: string
+          minLength: 1
+          maxLength: 160
+      required:
+        - receivedAmount
+      additionalProperties: false
+    CreateOrderItemDto:
+      type: object
+      properties:
+        artworkId:
+          type: string
+          format: uuid
+        quantity:
+          type: integer
+          minimum: 1
+          maximum: 1000
+      required:
+        - artworkId
+        - quantity
+      additionalProperties: false
+    CreateOrderDto:
+      type: object
+      properties:
+        receiverName:
+          type: string
+          maxLength: 160
+        receiverPhone:
+          type: string
+          maxLength: 30
+        deliveryAddress:
+          type: string
+          maxLength: 400
+        note:
+          type: string
+          nullable: true
+          default: null
+          maxLength: 1000
+        paymentMethod:
+          type: string
+          enum:
+            - COD
+            - BANK_TRANSFER
+        items:
+          uniqueItems: true
+          minItems: 1
+          maxItems: 20
+          type: array
+          items:
+            $ref: '#/components/schemas/CreateOrderItemDto'
+      required:
+        - receiverName
+        - receiverPhone
+        - deliveryAddress
+        - note
+        - paymentMethod
+        - items
+      additionalProperties: false
+    CartItemDto:
+      type: object
+      properties:
+        artworkId:
+          type: string
+          pattern: ^(?:art-\d{1,10}|[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12})$
+        quantity:
+          type: integer
+          minimum: 1
+          maximum: 1000
+      required:
+        - artworkId
+        - quantity
+      additionalProperties: false
+    PreviewCartDto:
+      type: object
+      properties:
+        items:
+          uniqueItems: true
+          minItems: 1
+          maxItems: 200
+          type: array
+          items:
+            $ref: '#/components/schemas/CartItemDto'
+      required:
+        - items
+      additionalProperties: false
+    RefundReasonDto:
+      type: object
+      properties:
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 500
+      required:
+        - reason
+      additionalProperties: false
+    ConfirmRefundDto:
+      type: object
+      properties:
+        refundedAmount:
+          type: string
+          pattern: ^(0|[1-9][0-9]{0,11})\.[0-9]{2}$
+        reference:
+          type: string
+          minLength: 1
+          maxLength: 160
+        goodsReturned:
+          type: boolean
+      required:
+        - refundedAmount
+        - reference
+      additionalProperties: false
+    CancelOrderDto:
+      type: object
+      properties:
+        expectedStatus:
+          enum:
+            - PENDING
+            - DELIVERED
+            - CANCELLED
+            - CONFIRMED
+            - PROCESSING
+            - SHIPPING
+          type: string
+        reason:
+          type: string
+          nullable: true
+          maxLength: 500
+      required:
+        - expectedStatus
+      additionalProperties: false

@@ -24,7 +24,7 @@ import { Roles } from '../../common/decorators/roles.decorator.js';
 import { UserRole } from '../../generated/prisma/enums.js';
 import {
   imageUploadOptions,
-  MAX_IMAGES_PER_REQUEST,
+  STEP_IMAGE_LIMIT,
 } from '../../storage/upload.config.js';
 import {
   CreateBatchDto,
@@ -115,9 +115,9 @@ export class ProductionBatchesController {
 
   @Roles(UserRole.ARTISAN, UserRole.ADMIN)
   @Post(':id/steps/:stepId/images')
-  @ApiImageUpload()
+  @ApiImageUpload(false, STEP_IMAGE_LIMIT)
   @UseInterceptors(
-    FilesInterceptor('images', MAX_IMAGES_PER_REQUEST, imageUploadOptions),
+    FilesInterceptor('images', STEP_IMAGE_LIMIT, imageUploadOptions),
   )
   addStepImages(
     @CurrentUser() user: AuthUser,

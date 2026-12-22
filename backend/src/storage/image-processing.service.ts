@@ -46,7 +46,7 @@ export class ImageProcessingService {
 
   async validateImage(file: Express.Multer.File) {
     if (!file?.buffer?.length) throw new BadRequestException('Thiếu ảnh');
-    const maxMb = this.config.get<number>('upload.maxMb') ?? 5;
+    const maxMb = this.config.get<number>('upload.maxMb') ?? 10;
     if (
       Math.max(file.size ?? 0, file.buffer.length) >
       Math.min(MAX_IMAGE_BYTES, maxMb * 1024 * 1024)
