@@ -78,9 +78,9 @@ export function PublicLayout() {
 
       {/* Frosted warm giấy dó sticky header (balanced 2-zone layout, max-w-[1400px]) */}
       <header className="sticky top-0 z-[1000] border-b border-border/80 bg-background/95 backdrop-blur-md">
-        <div className="mx-auto flex h-[74px] max-w-[1400px] items-center justify-between gap-2.5 px-4 sm:gap-4 sm:px-8 lg:gap-8 xl:px-10">
+        <div className="mx-auto flex h-[74px] max-w-[1400px] items-center justify-between gap-2 px-3 sm:gap-4 sm:px-8 lg:gap-8 xl:px-10">
           {/* Left zone: Brand mark + archival divider + 4 primary navigation links */}
-          <div className="flex shrink-0 items-center gap-5 lg:gap-6 xl:gap-8">
+          <div className="flex min-w-0 shrink-0 items-center gap-4 lg:gap-6 xl:gap-8">
             <Logo />
 
             <span aria-hidden="true" className="hidden h-6 w-px bg-border lg:block" />
@@ -308,7 +308,7 @@ export function PublicLayout() {
                   subtitle="Song Hồ · Thuận Thành · Bắc Ninh"
                 />
                 <div className="w-full lg:max-w-xs">
-                  <p className="editorial-eyebrow text-background/65 lg:text-right">
+                  <p className="editorial-eyebrow text-background/80 lg:text-right">
                     Mã lô QR đang công bố
                   </p>
                   <ul className="mt-3 grid grid-cols-2 gap-2 text-xs">
@@ -321,14 +321,14 @@ export function PublicLayout() {
                       <li key={item.code}>
                         <Link
                           to={`/trace/${item.code}`}
-                          className="flex items-center gap-2 rounded-lg border border-white/12 bg-white/[0.03] px-3 py-2 text-background/90 hover:border-hoe hover:text-hoe-light transition-colors"
+                          className="flex items-center gap-2 rounded-lg border border-white/15 bg-white/[0.04] px-3 py-2 text-background/95 hover:border-hoe hover:text-hoe-light transition-colors"
                         >
                           <QrCode className="size-3.5 shrink-0 text-hoe" aria-hidden="true" />
                           <span className="min-w-0 truncate">
                             <strong translate="no" className="block font-mono text-[11px]">
                               {item.code}
                             </strong>
-                            <span className="block truncate font-[family-name:var(--font-artwork)] text-[11.5px] font-semibold text-background/70">
+                            <span className="block truncate font-[family-name:var(--font-artwork)] text-[11.5px] font-semibold text-background/80">
                               {item.title}
                             </span>
                           </span>
@@ -343,7 +343,7 @@ export function PublicLayout() {
             <div className="mt-14 flex flex-col justify-between gap-4 border-t border-white/10 pt-8 sm:flex-row sm:items-center">
               <nav
                 aria-label="Điều hướng chân trang"
-                className="flex flex-wrap gap-x-6 gap-y-2 text-sm text-background/70"
+                className="flex flex-wrap gap-x-6 gap-y-2 text-sm text-background/80"
               >
                 {SECONDARY_LINKS.map((item) => (
                   <Link key={item.to} to={item.to} className="hover:text-hoe-light transition-colors">
@@ -351,7 +351,7 @@ export function PublicLayout() {
                   </Link>
                 ))}
               </nav>
-              <p className="text-xs text-background/55">
+              <p className="text-xs text-background/75">
                 © 2026 vCraft Đông Hồ · Tinh hoa làng nghề, muôn phương lan toả
               </p>
             </div>

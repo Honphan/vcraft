@@ -7,7 +7,15 @@ import type { ImageAsset } from '@/types/api'
 export function ImageGallery({ images, title }: { images: ImageAsset[]; title: string }) {
   const [active, setActive] = useState(0)
   if (images.length === 0) {
-    return <div className="aspect-[4/3] w-full rounded-lg bg-muted" aria-label="Chưa có ảnh" />
+    return (
+      <div
+        role="img"
+        aria-label={`Chưa có ảnh cho ${title}`}
+        className="flex aspect-[4/3] w-full items-center justify-center rounded-lg bg-muted text-sm text-muted-foreground"
+      >
+        Chưa có ảnh trưng bày
+      </div>
+    )
   }
   const current = images[Math.min(active, images.length - 1)]
   return (
@@ -18,19 +26,25 @@ export function ImageGallery({ images, title }: { images: ImageAsset[]; title: s
         className="aspect-[4/3] w-full rounded-lg bg-muted object-cover"
       />
       {images.length > 1 && (
-        <div className="flex gap-2 overflow-x-auto">
+        <div role="group" aria-label={`Thư viện ảnh ${title}`} className="flex gap-2 overflow-x-auto pb-1">
           {images.map((img, i) => (
             <button
               key={img.id}
               type="button"
               onClick={() => setActive(i)}
-              aria-label={`Ảnh ${i + 1}`}
+              aria-pressed={i === active}
+              aria-label={`Xem ảnh ${i + 1} của ${title}`}
               className={cn(
-                'size-16 shrink-0 overflow-hidden rounded-md border-2',
-                i === active ? 'border-primary' : 'border-transparent opacity-70 hover:opacity-100',
+                'size-16 shrink-0 overflow-hidden rounded-md border-2 transition-opacity',
+                i === active ? 'border-primary opacity-100' : 'border-transparent opacity-75 hover:opacity-100',
               )}
             >
-              <img src={imageVariant(img.url, 'thumb')} alt="" loading="lazy" className="size-full object-cover" />
+              <img
+                src={imageVariant(img.url, 'thumb')}
+                alt={img.alt ?? `${title} — ảnh ${i + 1}`}
+                loading="lazy"
+                className="size-full object-cover"
+              />
             </button>
           ))}
         </div>

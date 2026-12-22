@@ -134,7 +134,7 @@ export default function ArtworkListPage() {
                   type="button"
                   onClick={() => updateParams({ q: undefined, page: undefined })}
                   aria-label="Xóa từ khóa"
-                  className="flex size-6 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
+                  className="flex size-8 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
                 >
                   <X className="size-3.5" aria-hidden="true" />
                 </button>
@@ -229,7 +229,7 @@ export default function ArtworkListPage() {
             {totalPages > 1 && (
               <nav
                 aria-label="Phân trang bộ sưu tập"
-                className="mt-12 flex items-center justify-between border-t border-border pt-7"
+                className="mt-12 flex flex-col items-start gap-4 border-t border-border pt-7 sm:flex-row sm:items-center sm:justify-between"
               >
                 <p className="text-xs font-medium text-muted-foreground tabular-nums">
                   Trang <strong>{page}</strong> / {totalPages} · {totalCount} tác phẩm

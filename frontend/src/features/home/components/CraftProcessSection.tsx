@@ -70,13 +70,13 @@ export function CraftProcessSection() {
                     type="button"
                     onClick={() => setActiveStepIdx(index)}
                     aria-current={isActive ? 'step' : undefined}
-                    className={`group flex w-full items-start gap-6 py-7 text-left transition-opacity duration-200 cursor-pointer ${
-                      isActive ? 'opacity-100' : 'opacity-50 hover:opacity-85'
+                    className={`group flex w-full items-start gap-4 py-5 text-left transition-opacity duration-200 sm:gap-6 sm:py-7 cursor-pointer ${
+                      isActive ? 'opacity-100' : 'opacity-75 hover:opacity-100'
                     }`}
                   >
                     <span
-                      className={`font-mono text-3xl font-bold leading-none tabular-nums sm:text-4xl ${
-                        isActive ? 'text-hoe' : 'text-background/50'
+                      className={`font-mono text-2xl font-bold leading-none tabular-nums sm:text-4xl ${
+                        isActive ? 'text-hoe' : 'text-background/75'
                       }`}
                     >
                       {step.num}
@@ -85,7 +85,7 @@ export function CraftProcessSection() {
                       <h3 className="font-serif text-xl font-semibold text-background sm:text-2xl">
                         {step.title}
                       </h3>
-                      <p className="mt-2 font-sans text-base leading-[1.65] text-background/80 sm:text-[17px]">
+                      <p className="mt-2 font-sans text-base leading-[1.65] text-background/85 sm:text-[17px]">
                         {step.desc}
                       </p>
                     </div>

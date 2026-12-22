@@ -48,7 +48,9 @@ export default function NewsDetailPage() {
   if (!post) {
     return (
       <div className="mx-auto max-w-3xl px-5 py-16 text-center">
-        <h1 className="font-serif text-2xl font-semibold">Không tìm thấy bài viết</h1>
+        <h1 id="main-content" tabIndex={-1} className="font-serif text-2xl font-semibold">
+          Không tìm thấy bài viết
+        </h1>
         <p className="mt-2 text-sm text-muted-foreground">
           Bài viết có thể đã được chuyển hoặc đường dẫn chưa chính xác.
         </p>
@@ -79,7 +81,7 @@ export default function NewsDetailPage() {
               </Link>
             </li>
             <li aria-hidden="true">/</li>
-            <li aria-current="page" className="truncate text-foreground">
+            <li aria-current="page" className="max-w-[65vw] truncate text-foreground sm:max-w-md">
               {post.title}
             </li>
           </ol>

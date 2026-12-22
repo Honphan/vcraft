@@ -83,7 +83,7 @@ export default function WorkshopListPage() {
                     type="button"
                     onClick={() => setSearchQuery('')}
                     aria-label="Xoá từ khoá tìm xưởng"
-                    className="flex size-6 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
+                    className="flex size-8 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
                   >
                     <X className="size-3.5" aria-hidden="true" />
                   </button>

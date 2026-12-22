@@ -58,7 +58,17 @@ export default function WorkshopDetailPage() {
             </div>
           </div>
         ) : !workshop ? (
-          <EmptyState>Không tìm thấy thông tin xưởng tranh.</EmptyState>
+          <div className="mx-auto max-w-lg py-10 text-center">
+            <h1 id="main-content" tabIndex={-1} className="font-serif text-2xl font-semibold">
+              Không tìm thấy xưởng tranh
+            </h1>
+            <p className="mt-2 text-sm text-muted-foreground">
+              Hồ sơ xưởng có thể chưa được công bố hoặc đường dẫn không còn tồn tại.
+            </p>
+            <Button asChild variant="outline" className="mt-5">
+              <Link to="/workshops">Xem danh sách các xưởng tranh</Link>
+            </Button>
+          </div>
         ) : (
           <>
             <nav aria-label="Đường dẫn trang" className="text-xs font-medium text-muted-foreground">
@@ -160,14 +170,14 @@ export default function WorkshopDetailPage() {
                   </ul>
                 </section>
 
-                <div className="mt-6 flex flex-wrap gap-3">
-                  <Button asChild variant="outline">
+                <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+                  <Button asChild variant="outline" className="w-full sm:w-auto">
                     <Link to="/map">
                       <Map className="size-4" aria-hidden="true" />
                       Xem vị trí trên bản đồ làng
                     </Link>
                   </Button>
-                  <Button asChild>
+                  <Button asChild className="w-full sm:w-auto">
                     <Link to="/buyer/rfqs/new">Đặt in sỉ / gửi yêu cầu báo giá</Link>
                   </Button>
                 </div>

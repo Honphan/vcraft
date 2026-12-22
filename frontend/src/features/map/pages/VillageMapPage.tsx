@@ -117,11 +117,14 @@ export default function VillageMapPage() {
           <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
             <WorkshopMap pins={pins} />
 
-            <aside className="woodblock-frame flex max-h-[65vh] flex-col overflow-hidden p-4">
+            <aside
+              aria-label="Danh sách xưởng tranh trên bản đồ"
+              className="woodblock-frame flex flex-col overflow-hidden p-4 lg:max-h-[65vh]"
+            >
               <h2 className="border-b border-border pb-3 font-serif text-lg font-semibold">
                 Danh sách xưởng tại làng
               </h2>
-              <ul className="mt-3 space-y-3 overflow-y-auto pr-1">
+              <ul className="mt-3 space-y-3 lg:overflow-y-auto lg:pr-1">
                 {pins.map((p) => (
                   <li key={p.id}>
                     <Link

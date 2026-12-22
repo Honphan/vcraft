@@ -184,6 +184,11 @@ export function HeaderSearch({
           aria-controls={showDropdown ? listId : undefined}
           aria-expanded={showDropdown}
           aria-autocomplete="list"
+          aria-activedescendant={
+            showDropdown && effectiveActiveIndex >= 0
+              ? `${listId}-option-${effectiveActiveIndex}`
+              : undefined
+          }
           className="min-w-0 flex-1 bg-transparent px-2 text-sm text-foreground placeholder:text-muted-foreground/80 focus:outline-none [&::-webkit-search-cancel-button]:hidden"
         />
         {query && (
@@ -195,7 +200,7 @@ export function HeaderSearch({
               inputRef.current?.focus()
             }}
             aria-label="Xóa từ khóa tìm kiếm"
-            className="flex size-6 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
+            className="flex size-8 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
           >
             <X className="size-3.5" aria-hidden="true" />
           </button>
@@ -244,14 +249,19 @@ export function HeaderSearch({
             </div>
           ) : (
             <>
-              <ul className="divide-y divide-border/70">
+              <ul role="listbox" aria-label="Danh sách tranh gợi ý" className="divide-y divide-border/70">
                 {suggestions.map((item, idx) => {
                   const isActive = idx === effectiveActiveIndex
                   const coverSrc =
                     imageVariant(item.coverUrl, 'thumb') ?? getArtworkCoverUrl(item)
                   const dimensions = ARCHIVAL_META[item.slug]?.dimensions ?? '37 × 26 cm'
                   return (
-                    <li key={item.id}>
+                    <li
+                      key={item.id}
+                      id={`${listId}-option-${idx}`}
+                      role="option"
+                      aria-selected={isActive}
+                    >
                       <button
                         type="button"
                         onMouseEnter={() => setActiveIndex(idx)}
