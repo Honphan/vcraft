@@ -762,6 +762,72 @@ describe.skipIf(!databaseUrl)(
               left = (await submit(0, owner, offer).expect(201)).body.id;
               right = (await submit(1, other, offer).expect(201)).body.id;
             });
+            it('allocates by workshop and starts production atomically', async () => {
+              const peer = await clients[0].bid.findUniqueOrThrow({
+                where: { id: right },
+              });
+              const first = {
+                workshopId: fixture.workshopId,
+                allocatedQuantity: 12,
+              };
+              const second = {
+                workshopId: peer.workshopId,
+                allocatedQuantity: 18,
+              };
+              const split = [second, first];
+              const start = (items: unknown, version = 4, token = adminToken) =>
+                api(0)
+                  .post(path + '/allocations')
+                  .set('Authorization', token)
+                  .send({ version, items });
+              await start(split, 3).expect(409);
+              await clients[0].bid.update({
+                where: { id: left },
+                data: { offeredQuantity: 12 },
+              });
+              await accept([item(left), item(right)]).expect(201);
+              await start(split, 4, a).expect(403);
+              await start(split, 3).expect(409);
+              for (const invalid of [
+                [],
+                [first, first],
+                [first, { ...second, workshopId: randomUUID() }],
+                [first, { ...second, allocatedQuantity: 17 }],
+                [
+                  { ...first, allocatedQuantity: 13 },
+                  { ...second, allocatedQuantity: 17 },
+                ],
+                [
+                  { ...first, allocatedQuantity: 0 },
+                  { ...second, allocatedQuantity: 30 },
+                ],
+                [{ ...second, allocatedQuantity: 30 }],
+              ])
+                await start(invalid).expect(400);
+              expect(await assigned()).toEqual([]);
+              expect(await state()).toMatchObject({
+                status: 'ACCEPTED',
+                version: 4,
+              });
+
+              const result = await start(split).expect(201);
+              expect(result.body).toMatchObject({
+                id,
+                version: 5,
+                status: 'IN_PRODUCTION',
+              });
+              expect(await state()).toMatchObject({
+                status: 'IN_PRODUCTION',
+                version: 5,
+              });
+              expect(await assigned()).toEqual(
+                expect.arrayContaining([
+                  { ...item(left, 12), status: 'IN_PRODUCTION' },
+                  { ...item(right, 18), status: 'IN_PRODUCTION' },
+                ]),
+              );
+              await start(split, 5).expect(409);
+            });
             describe('production progress', () => {
               let first: string, second: string;
               const change = (

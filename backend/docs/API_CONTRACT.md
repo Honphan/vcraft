@@ -63,6 +63,7 @@
 | POST | `/api/rfqs/{rfqId}/accept` | BUYER | AcceptBidsDto | 201 |
 | GET | `/api/admin/rfqs/{rfqId}/accepted-bids` | ADMIN | — | 200 |
 | POST | `/api/admin/rfqs/{rfqId}/allocations` | ADMIN | AllocateBidsDto | 201 |
+| POST | `/api/rfqs/{rfqId}/allocations` | ADMIN | AllocateWorkshopsDto | 201 |
 | GET | `/api/rfqs/{rfqId}/allocations` | JWT | — | 200 |
 | PATCH | `/api/allocations/{id}/status` | ARTISAN | UpdateAllocationStatusDto | 200 |
 | GET | `/api/news` | Công khai | — | 200 |

@@ -18,6 +18,7 @@ import { bumpVersion, lockRfq } from '../rfqs/rfq-lock.js';
 import type {
   AcceptBidsDto,
   AllocateBidsDto,
+  AllocateWorkshopsDto,
   UpdateAllocationStatusDto,
 } from './dto/allocations.dto.js';
 
@@ -117,7 +118,19 @@ export class AllocationsService {
     return rfq;
   }
 
-  allocate(rfqId: string, { version, items }: AllocateBidsDto) {
+  allocate(rfqId: string, dto: AllocateBidsDto) {
+    return this.saveAllocations(rfqId, dto, 'bid');
+  }
+
+  allocateWorkshops(rfqId: string, dto: AllocateWorkshopsDto) {
+    return this.saveAllocations(rfqId, dto, 'workshop');
+  }
+
+  private saveAllocations(
+    rfqId: string,
+    { version, items }: AllocateBidsDto | AllocateWorkshopsDto,
+    source: 'bid' | 'workshop',
+  ) {
     return this.prisma.$transaction(async (tx) => {
       const rfq = await lockRfq(tx, rfqId);
       if (rfq.status !== RfqStatus.ACCEPTED || rfq.version !== version)
@@ -125,9 +138,9 @@ export class AllocationsService {
           'Yêu cầu chưa được chấp nhận hoặc đã thay đổi',
         );
       const bids = await tx.$queryRaw<
-        { id: string; offeredQuantity: number }[]
+        { id: string; workshopId: string; offeredQuantity: number }[]
       >`
-        SELECT id, offered_quantity AS "offeredQuantity" FROM bids
+        SELECT id, workshop_id AS "workshopId", offered_quantity AS "offeredQuantity" FROM bids
         WHERE rfq_id=${rfqId}::uuid AND status='ACCEPTED' ORDER BY id FOR UPDATE`;
       if (
         await tx.orderAllocation.findFirst({
@@ -136,30 +149,62 @@ export class AllocationsService {
         })
       )
         throw new ConflictException('Yêu cầu đã có phân bổ');
-      const capacity = new Map(bids.map((b) => [b.id, b.offeredQuantity]));
-      let total = 0;
-      for (const { bidId, allocatedQuantity } of items) {
-        const available = capacity.get(bidId);
-        if (available === undefined || allocatedQuantity > available)
+      const startProduction = source === 'workshop';
+      const remaining = new Map(
+        bids.map((bid) => [startProduction ? bid.workshopId : bid.id, bid]),
+      );
+      const matched = items.map((item) => {
+        const key = 'workshopId' in item ? item.workshopId : item.bidId;
+        const bid = remaining.get(key);
+        if (!bid)
           throw new BadRequestException(
-            'Báo giá không hợp lệ hoặc vượt số lượng xưởng đã chào',
+            'Báo giá chưa được chấp nhận hoặc bị trùng',
           );
-        capacity.delete(bidId);
-        total += allocatedQuantity;
-      }
-      if (capacity.size || total !== rfq.quantity)
+        remaining.delete(key);
+        return { bid, allocatedQuantity: item.allocatedQuantity };
+      });
+      const total = matched.reduce(
+        (sum, item) => sum + item.allocatedQuantity,
+        0,
+      );
+      if (remaining.size || total !== rfq.quantity)
         throw new BadRequestException(
           'Phải phân bổ đủ tổng số lượng cho tất cả báo giá đã chấp nhận',
         );
+      if (
+        matched.some(
+          ({ bid, allocatedQuantity }) =>
+            allocatedQuantity > bid.offeredQuantity,
+        )
+      )
+        throw new BadRequestException('Vượt số lượng xưởng đã chào');
       const created = await tx.orderAllocation.createMany({
-        data: items.map(({ bidId, allocatedQuantity }) => ({
-          bidId,
+        data: matched.map(({ bid, allocatedQuantity }) => ({
+          bidId: bid.id,
           allocatedQuantity,
+          status: startProduction
+            ? AllocationStatus.IN_PRODUCTION
+            : AllocationStatus.ASSIGNED,
         })),
         skipDuplicates: true,
       });
       if (created.count !== items.length)
         throw new ConflictException('Không thể tạo đủ phân bổ');
+      if (startProduction) {
+        const updated = await this.rfqs.transition(
+          tx,
+          rfqId,
+          version,
+          rfq.status,
+          RfqStatus.IN_PRODUCTION,
+        );
+        return {
+          id: rfqId,
+          status: updated.status,
+          version: updated.version,
+          items,
+        };
+      }
       await bumpVersion(tx, rfq);
       return { id: rfqId, version: version + 1, items };
     });
