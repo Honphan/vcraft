@@ -4,7 +4,6 @@ import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 import { artworksApi } from '@/features/artworks/api'
 import { useCartStore } from '@/stores/cart.store'
 import { CartDrawer } from './CartDrawer'
-import { SHOWCASE_ARTWORKS } from '@/data/dongHoShowcase'
 
 const UUID_1 = '11111111-1111-4111-8111-111111111111'
 const UUID_2 = '22222222-2222-4222-8222-222222222222'
@@ -17,7 +16,6 @@ function renderDrawer() {
   const router = createMemoryRouter(
     [
       { path: '/', element: <CartDrawer /> },
-      { path: '/buyer/checkout', element: <p>Checkout</p> },
       { path: '/buyer/rfqs/new', element: <p>RFQ Page</p> },
       { path: '/artworks', element: <p>Artworks</p> },
       { path: '/artworks/:slug', element: <p>Artwork Detail</p> },
@@ -56,8 +54,6 @@ describe('CartDrawer', () => {
           paperType: null,
           technique: null,
           displayPrice: '510000.00',
-          saleEnabled: false,
-          stockQuantity: 0,
           coverUrl: null,
           status: 'PUBLISHED',
           createdAt: '2026-11-01T00:00:00Z',
@@ -73,8 +69,6 @@ describe('CartDrawer', () => {
           paperType: null,
           technique: null,
           displayPrice: '450000.00',
-          saleEnabled: false,
-          stockQuantity: 0,
           coverUrl: null,
           status: 'PUBLISHED',
           createdAt: '2026-11-01T00:00:00Z',
@@ -102,47 +96,12 @@ describe('CartDrawer', () => {
     expect(useCartStore.getState().items.some((i) => i.artworkId === UUID_DELETED)).toBe(false)
 
     // Chuyển sang RFQ giữ cả 2 tranh còn lại
-    fireEvent.click(screen.getByRole('button', { name: /Tạo yêu cầu báo giá \(2 mẫu tranh\)/i }))
+    fireEvent.click(
+      screen.getByRole('button', { name: /Tạo yêu cầu báo giá \(2 mẫu tranh\)/i }),
+    )
     expect(router.state.location.pathname).toBe('/buyer/rfqs/new')
     expect(router.state.location.search).toBe(
       `?items=${encodeURIComponent(`${UUID_1}:2,${UUID_2}:3`)}`,
     )
-  })
-
-  it('không cho mua trực tiếp tranh chưa mở bán nhưng vẫn cho tạo RFQ', async () => {
-    vi.spyOn(artworksApi, 'byIds').mockResolvedValue({
-      items: [{ ...SHOWCASE_ARTWORKS[0], id: UUID_1, saleEnabled: false, stockQuantity: 10 }],
-      meta: { page: 1, limit: 1, total: 1, totalPages: 1 },
-    })
-    useCartStore.getState().addItem(UUID_1, 2)
-    useCartStore.getState().openCart()
-    renderDrawer()
-    expect(await screen.findByText(/Chưa thể mua trực tiếp/)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /Tiến hành đặt mua/ })).toBeDisabled()
-    expect(screen.getByRole('button', { name: /Tạo yêu cầu báo giá/ })).toBeEnabled()
-  })
-
-  it('giữ giỏ và chuyển tới checkout khi tranh đủ điều kiện mua', async () => {
-    vi.spyOn(artworksApi, 'byIds').mockResolvedValue({
-      items: [
-        {
-          ...SHOWCASE_ARTWORKS[0],
-          id: UUID_1,
-          saleEnabled: true,
-          stockQuantity: 10,
-          workshop: { id: 'ws', slug: 'xuong', name: 'Xưởng', approvalStatus: 'APPROVED' },
-        },
-      ],
-      meta: { page: 1, limit: 1, total: 1, totalPages: 1 },
-    })
-    useCartStore.getState().addItem(UUID_1, 2)
-    useCartStore.getState().openCart()
-    renderDrawer()
-    expect(await screen.findByText('Còn 10 tranh')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: /Tiến hành đặt mua/ }))
-    expect(await screen.findByText('Checkout')).toBeInTheDocument()
-    expect(useCartStore.getState().isOpen).toBe(false)
-    expect(useCartStore.getState().items).toEqual([{ artworkId: UUID_1, quantity: 2 }])
-    expect(screen.queryByText(/MÃ ĐƠN/)).not.toBeInTheDocument()
   })
 })

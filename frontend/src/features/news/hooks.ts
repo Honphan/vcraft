@@ -26,6 +26,22 @@ export function useCreateNews() {
   })
 }
 
+export function useUpdateNews() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, body }: { id: string; body: Partial<NewsInput> }) => newsApi.update(id, body),
+    onSuccess: () => qc.invalidateQueries({ queryKey: newsKeys.all }),
+  })
+}
+
+export function useDeleteNews() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (id: string) => newsApi.remove(id),
+    onSuccess: () => qc.invalidateQueries({ queryKey: newsKeys.all }),
+  })
+}
+
 export function useTogglePublishNews() {
   const qc = useQueryClient()
   return useMutation({

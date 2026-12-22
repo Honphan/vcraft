@@ -1,10 +1,8 @@
 # Hồ sơ thiết kế vCraft tuần 1
 
-**TV1 tích hợp giao diện** · [Danh sách API theo 9 màn hình](api/TV1_API_HANDOFF.md) · [OpenAPI hiện tại](api/openapi.yaml) · [Báo cáo kiểm thử backend](testing/BACKEND_TEST_REPORT.md)
-
 Ngày cập nhật: **05/12/2026**. D1 đối chiếu nghiệp vụ và quyền truy cập tại commit `983dfa94b6a997739891508fd32f842c762ca921`; hồ sơ D2–D7 giữ **16 bảng** trên nhánh làm việc `Huyen/db-design`. Nguồn chuẩn là [schema Prisma](../backend/prisma/schema.prisma), [thiết kế database](database/DB_DESIGN.md) và [ERD nguồn](database/ERD-v1.drawio). [Biên bản D7](database/FREEZE_D7.md) ghi snapshot kỹ thuật, kết quả kiểm tra và phần review nhóm còn chờ xác nhận.
 
-Thiết kế tuần 1 giữ generator ESM, enum và hành vi của 14 bảng cũ trong repo, bổ sung `orders`, `order_items`, `saleEnabled` và `stockQuantity` từ ZIP. Backend hiện đã triển khai Orders, gửi RFQ, chào giá và chấp nhận báo giá. Khi tích hợp, dùng tài liệu bàn giao TV1 ở trên.
+Thiết kế giữ generator ESM, enum và hành vi của 14 bảng cũ trong repo; bổ sung `orders`, `order_items`, `saleEnabled` và `stockQuantity` từ ZIP. API Orders chưa được triển khai; ba bước RFQ send/submit/accept vẫn trả 501. Thiết kế dữ liệu không xác nhận các API này đã chạy được.
 
 ## Tài liệu bàn giao
 
@@ -16,7 +14,7 @@ Thiết kế tuần 1 giữ generator ESM, enum và hành vi của 14 bảng cũ
 | [Thiết kế database](database/DB_DESIGN.md) | 16 bảng, 21 khóa ngoại, quan hệ, enum, mặc định và ràng buộc DB/service. |
 | [ERD v1 nguồn](database/ERD-v1.drawio), [PDF](database/ERD-v1.pdf) và [ghi chú đối chiếu](database/ERD_NOTES.md) | Sơ đồ 7 trang, 16 bảng/155 scalar, quy ước nullable/default/FK; Order 22 field sau D6. |
 | [Tích hợp Prisma](database/PRISMA_SETUP.md) | Giữ generator/config hiện có, migration tăng dần và các bước kiểm tra trước khi áp dụng DB. |
-| [API contract](api/API_CONTRACT.md) và [OpenAPI Orders](api/openapi-orders.yaml) | Danh mục endpoint, quyền truy cập, dữ liệu gửi và phản hồi của đơn mua trực tiếp. |
+| [API contract](api/API_CONTRACT.md) và [OpenAPI Orders](api/openapi-orders.yaml) | Tách API đang có, ba handler RFQ 501 và thiết kế Orders chưa có controller. |
 | [Quyết định D6](database/D6_DECISIONS.md) | Phí 30.000 VND, hạn PENDING 24h, đối soát chuyển khoản 48h, thanh toán thủ công, quyền hủy và metadata legacy. |
 | [Upload](api/UPLOAD_SPEC.md) | Giới hạn ảnh, private gate, Cloudinary, quota và cleanup/reconciliation. |
 | [Transaction/locking](database/TRANSACTION_LOCKING.md) | RFQ aggregate CAS, stock, idempotency, cancel/payment/expiry và thứ tự khóa. |
@@ -27,8 +25,6 @@ Thiết kế tuần 1 giữ generator ESM, enum và hành vi của 14 bảng cũ
 [Checklist tuần 1](database/WEEK1_TASKS.md) ghi trạng thái từng đầu ra. Schema D6 giữ 16 bảng và generator của repo. [Migration Orders](../backend/prisma/migrations/20261205000100_add_direct_orders/migration.sql) và [migration chính sách D6](../backend/prisma/migrations/20261205000200_d6_order_policy/migration.sql) nối tiếp init; không sửa lịch sử 14 bảng. Ba SQL đã được replay trên DB tạm trong bộ nhớ, chưa áp lên database dự án.
 
 ## Các quyết định đã chốt cho D1
-
-> Phần còn lại ghi nhận lịch sử tuần 1. Mô tả lỗi 501 và bước phân bổ trong D1 đã được thay thế. Theo [API hiện tại](api/TV1_API_HANDOFF.md#admin), Buyer chọn báo giá rồi Admin phân bổ sản lượng.
 
 | Chủ đề | Quyết định theo repo |
 |---|---|

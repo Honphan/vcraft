@@ -1,12 +1,15 @@
 import { Link } from 'react-router-dom'
-import { ArrowUpRight, BadgeCheck, Palette, Send, ShoppingBag } from 'lucide-react'
+import { ArrowUpRight, BadgeCheck, Palette, ShoppingBag } from 'lucide-react'
 import { toast } from 'sonner'
-import { ARCHIVAL_META, getArtworkCoverUrl, getArtworkSizeClassLabel } from '@/data/dongHoShowcase'
+import {
+  ARCHIVAL_META,
+  getArtworkCoverUrl,
+  getArtworkSizeClassLabel,
+} from '@/data/dongHoShowcase'
 import { formatVndNumber, imageVariant } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { useCartStore } from '@/stores/cart.store'
 import type { Artwork } from '@/types/api'
-import { canBuyArtwork } from '../sale-policy'
 
 export interface ArtworkCardProps {
   artwork: Artwork
@@ -30,7 +33,6 @@ export function ArtworkCard({ artwork, priority = false, className }: ArtworkCar
   const coverSrc = imageVariant(artwork.coverUrl, 'medium') ?? getArtworkCoverUrl(artwork)
   const coverAlt = meta?.coverAlt ?? artwork.images?.[0]?.alt ?? artwork.title
   const priceNumber = formatVndNumber(artwork.displayPrice)
-  const canBuy = canBuyArtwork(artwork)
 
   return (
     <article className={cn('group artwork-archival-card flex flex-col rounded-xl p-5', className)}>
@@ -58,27 +60,15 @@ export function ArtworkCard({ artwork, priority = false, className }: ArtworkCar
           type="button"
           onClick={() => {
             addItem(artwork.id, 1)
-            toast.success(
-              canBuy
-                ? `Đã thêm “${artwork.title}” vào giỏ hàng`
-                : `Đã lưu “${artwork.title}” để yêu cầu báo giá`,
-              {
-                description:
-                  'Nhấn biểu tượng giỏ hàng trên thanh tiêu đề để xem hoặc tạo yêu cầu báo giá.',
-              },
-            )
+            toast.success(`Đã thêm “${artwork.title}” vào giỏ hàng`, {
+              description: 'Nhấn biểu tượng giỏ hàng trên thanh tiêu đề để xem hoặc tạo RFQ.',
+            })
           }}
-          aria-label={
-            canBuy ? `Thêm ${artwork.title} vào giỏ hàng` : `Lưu ${artwork.title} để báo giá`
-          }
-          title={canBuy ? 'Thêm vào giỏ hàng' : 'Lưu mẫu để yêu cầu báo giá'}
+          aria-label={`Thêm ${artwork.title} vào giỏ hàng`}
+          title="Thêm vào giỏ hàng"
           className="absolute top-[21px] right-[21px] z-20 flex h-8 w-8 items-center justify-center rounded-full border border-primary/45 bg-paper-card/95 text-primary shadow-sm backdrop-blur-sm transition-all duration-200 hover:scale-105 hover:bg-primary hover:text-primary-foreground cursor-pointer"
         >
-          {canBuy ? (
-            <ShoppingBag className="size-3.5" aria-hidden="true" />
-          ) : (
-            <Send className="size-3.5" aria-hidden="true" />
-          )}
+          <ShoppingBag className="size-3.5" aria-hidden="true" />
         </button>
 
         <Link
@@ -129,7 +119,10 @@ export function ArtworkCard({ artwork, priority = false, className }: ArtworkCar
           <div className="space-y-1">
             <div className="flex items-center justify-between gap-2">
               <span className="flex min-w-0 items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-primary">
-                <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full bg-primary" />
+                <span
+                  aria-hidden="true"
+                  className="h-1.5 w-1.5 shrink-0 rounded-full bg-primary"
+                />
                 <span className="truncate">{artwork.theme ?? 'Tranh dân gian'}</span>
               </span>
               <span className="shrink-0 rounded-full border border-frame-border bg-paper-chip px-2 py-0.5 text-[11px] font-medium text-ink-muted">

@@ -41,8 +41,6 @@ describe('HeaderSearch', () => {
           paperType: 'Giấy điệp',
           technique: null,
           displayPrice: '550000.00',
-          saleEnabled: false,
-          stockQuantity: 0,
           coverUrl: null,
           status: 'PUBLISHED',
           createdAt: '2026-11-01T00:00:00Z',

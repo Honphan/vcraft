@@ -29,11 +29,11 @@ jobs:
         env:
           POSTGRES_USER: vcraft
           POSTGRES_PASSWORD: vcraft
-          POSTGRES_DB: vcraft_test
+          POSTGRES_DB: vcraft
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U vcraft -d vcraft_test"
+          --health-cmd "pg_isready -U vcraft -d vcraft"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
@@ -41,9 +41,7 @@ jobs:
     # Giá trị chỉ dùng cho CI, không phải secret thật
     env:
       NODE_ENV: test
-      DATABASE_URL: postgresql://vcraft:vcraft@localhost:5432/vcraft_test?schema=public
-      TEST_DATABASE_URL: postgresql://vcraft:vcraft@localhost:5432/vcraft_test
-      ORDERS_TEST_DATABASE_URL: postgresql://vcraft:vcraft@localhost:5432/vcraft_test
+      DATABASE_URL: postgresql://vcraft:vcraft@localhost:5432/vcraft?schema=public
       JWT_ACCESS_SECRET: ci-access-secret-not-for-production-0000
       JWT_REFRESH_SECRET: ci-refresh-secret-not-for-production-000
       CORS_ORIGIN: http://localhost:5173
@@ -67,11 +65,6 @@ jobs:
 
       - name: Build
         run: npm run build
-
-      - name: Kiểm tra Swagger và tài liệu API
-        run: |
-          node scripts/export-openapi.mjs
-          git diff --exit-code -- ../docs/api/API_CONTRACT.md ../docs/api/openapi.yaml
 
       - name: Unit test
         run: npm test
