@@ -14,17 +14,42 @@ import {
 import { AllocationStatus } from '../../../generated/prisma/enums.js';
 import { VersionedDto } from '../../rfqs/dto/rfqs.dto.js';
 
-export class AllocationItemDto {
+class AllocationQuantityDto {
+  @IsInt()
+  @Min(1)
+  @Max(2_147_483_647)
+  allocatedQuantity: number;
+}
+
+export class AllocationItemDto extends AllocationQuantityDto {
   @Transform(({ value }: { value: unknown }) =>
     typeof value === 'string' ? value.toLowerCase() : value,
   )
   @IsUUID()
   bidId: string;
+}
 
-  @IsInt()
-  @Min(1)
-  @Max(2_147_483_647)
-  allocatedQuantity: number;
+export class WorkshopAllocationItemDto extends AllocationQuantityDto {
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.toLowerCase() : value,
+  )
+  @IsUUID()
+  workshopId: string;
+}
+
+export class AllocateWorkshopsDto extends VersionedDto {
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayUnique(
+    (item: WorkshopAllocationItemDto | null | undefined) => item?.workshopId,
+    {
+      message: 'Mỗi xưởng chỉ được phân bổ một lần',
+    },
+  )
+  @IsObject({ each: true })
+  @ValidateNested({ each: true })
+  @Type(() => WorkshopAllocationItemDto)
+  items: WorkshopAllocationItemDto[];
 }
 
 /** Buyer chỉ chọn báo giá. Admin phân bổ riêng sau khi chấp nhận. */

@@ -17,6 +17,7 @@ import { AllocationsService } from './allocations.service.js';
 import {
   AcceptBidsDto,
   AllocateBidsDto,
+  AllocateWorkshopsDto,
   UpdateAllocationStatusDto,
 } from './dto/allocations.dto.js';
 
@@ -52,6 +53,15 @@ export class AllocationsController {
     @Body() dto: AllocateBidsDto,
   ) {
     return this.allocations.allocate(rfqId, dto);
+  }
+
+  @Roles(UserRole.ADMIN)
+  @Post('rfqs/:rfqId/allocations')
+  allocateWorkshops(
+    @Param('rfqId', ParseUUIDPipe) rfqId: string,
+    @Body() dto: AllocateWorkshopsDto,
+  ) {
+    return this.allocations.allocateWorkshops(rfqId, dto);
   }
 
   @Get('rfqs/:rfqId/allocations')
