@@ -104,7 +104,7 @@ export default function NewsListPage() {
                   type="button"
                   onClick={() => setSearchQuery('')}
                   aria-label="Xóa từ khóa lọc tin"
-                  className="flex size-6 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
+                  className="flex size-8 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
                 >
                   <X className="size-3.5" aria-hidden="true" />
                 </button>
@@ -166,7 +166,7 @@ export default function NewsListPage() {
                       className="aspect-[16/10] h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
                     />
                   </div>
-                  <div className="flex flex-col justify-between p-7 sm:p-9 lg:col-span-6">
+                  <div className="flex flex-col justify-between p-5 sm:p-9 lg:col-span-6">
                     <div>
                       <div className="flex flex-wrap items-center gap-3 text-xs font-medium text-muted-foreground">
                         <span className="rounded-full border border-primary/30 bg-primary-soft px-3 py-0.5 font-semibold text-primary">
