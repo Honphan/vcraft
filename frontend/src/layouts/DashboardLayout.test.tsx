@@ -56,14 +56,13 @@ describe('DashboardLayout', () => {
     useAuthStore.getState().clear()
   })
 
-  it('hiển thị nút Về trang chủ rõ ràng và điều hướng về / khi bấm', () => {
+  it('hiển thị thông tin người dùng, menu điều hướng và logo quay về trang chủ', () => {
     const { router } = renderDashboard()
 
     expect(screen.getByText('Khách mua sỉ')).toBeInTheDocument()
-    const homeLink = screen.getByRole('link', { name: /Về trang chủ/i })
-    expect(homeLink).toHaveAttribute('href', '/')
+    expect(screen.queryByRole('link', { name: /Về trang chủ/i })).not.toBeInTheDocument()
 
-    fireEvent.click(homeLink)
+    fireEvent.click(screen.getByRole('link', { name: /Làng Tranh Đông Hồ/i }))
     expect(router.state.location.pathname).toBe('/')
   })
 

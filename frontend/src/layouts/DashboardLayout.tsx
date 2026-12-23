@@ -1,6 +1,6 @@
 import type { LucideIcon } from 'lucide-react'
-import { ArrowLeft, LogOut } from 'lucide-react'
-import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
+import { LogOut } from 'lucide-react'
+import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { useLogout } from '@/features/auth/hooks'
 import { cn } from '@/lib/utils'
@@ -48,32 +48,22 @@ export function DashboardLayout({ nav }: { nav: DashboardNavItem[] }) {
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-16 items-center justify-between gap-3 border-b bg-background/90 px-4">
-          <Button asChild variant="outline" size="sm">
-            <Link to="/">
-              <ArrowLeft className="size-4" aria-hidden="true" />
-              Về trang chủ
-            </Link>
-          </Button>
-
-          <div className="flex items-center gap-3">
-            <div className="text-right text-sm leading-tight">
-              <div className="font-medium">{user?.fullName}</div>
-              <div className="text-xs text-muted-foreground">{user && LABELS[user.role]}</div>
-            </div>
-            <Button
-              variant="ghost"
-              size="sm"
-              aria-label="Đăng xuất"
-              onClick={() => {
-                logout()
-                navigate('/login')
-              }}
-            >
-              <LogOut className="size-4" aria-hidden="true" />
-              <span className="hidden sm:inline">Đăng xuất</span>
-            </Button>
+        <header className="flex h-16 items-center justify-end gap-3 border-b px-4">
+          <div className="text-right text-sm leading-tight">
+            <div className="font-medium">{user?.fullName}</div>
+            <div className="text-muted-foreground">{user && LABELS[user.role]}</div>
           </div>
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label="Đăng xuất"
+            onClick={() => {
+              logout()
+              navigate('/login')
+            }}
+          >
+            <LogOut />
+          </Button>
         </header>
         <main className="flex-1 p-4 md:p-8">
           <Outlet />
