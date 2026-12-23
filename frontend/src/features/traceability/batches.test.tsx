@@ -228,4 +228,63 @@ describe('Lô sản xuất & Nhật ký công đoạn (Artisan)', () => {
       expect(removeStepSpy).toHaveBeenCalledWith(BATCH_ID, STEP_ID)
     })
   })
+
+  it('chặn tải quá 6 ảnh minh chứng cho một công đoạn và trừ đi số ảnh đã có sẵn', async () => {
+    const existingImages = Array.from({ length: 4 }, (_, i) => ({
+      id: `img-${i + 1}`,
+      cloudinaryPublicId: `steps/${STEP_ID}/img-${i + 1}`,
+      url: `/api/v1/trace/images/img-${i + 1}`,
+      alt: null,
+      sortOrder: i,
+    }))
+    vi.spyOn(traceabilityApi, 'byId').mockResolvedValue({
+      ...mockBatch,
+      steps: [{ ...mockStep, images: existingImages }],
+    })
+    vi.spyOn(traceabilityApi, 'qrObjectUrl').mockResolvedValue('blob:mock-qr')
+    const uploadSpy = vi.spyOn(traceabilityApi, 'uploadStepImages').mockResolvedValue([])
+
+    renderBatchesApp(`/artisan/batches/${BATCH_ID}`)
+
+    expect(await screen.findByText('Quét điệp lớp 1')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /Thêm ảnh minh chứng/i }))
+
+    // Đã có 4/6 ảnh -> chỉ cho chọn thêm tối đa 2 ảnh
+    expect(screen.getByText(/4\/6 ảnh/)).toBeInTheDocument()
+    expect(screen.getByText(/Chọn ảnh \(tối đa 2 ảnh\)/)).toBeInTheDocument()
+
+    const fileInput = document.querySelector('input[type="file"]') as HTMLInputElement
+    const threeFiles = [1, 2, 3].map(
+      (n) => new File(['img'], `proof-${n}.webp`, { type: 'image/webp' }),
+    )
+    fireEvent.change(fileInput, { target: { files: threeFiles } })
+
+    expect(await screen.findByText('Tối đa 2 ảnh mỗi lần')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Tải lên/i })).not.toBeInTheDocument()
+    expect(uploadSpy).not.toHaveBeenCalled()
+  })
+
+  it('báo lỗi khi chọn 7 ảnh minh chứng ở công đoạn chưa có ảnh nào', async () => {
+    vi.spyOn(traceabilityApi, 'byId').mockResolvedValue(mockBatch)
+    vi.spyOn(traceabilityApi, 'qrObjectUrl').mockResolvedValue('blob:mock-qr')
+    const uploadSpy = vi.spyOn(traceabilityApi, 'uploadStepImages').mockResolvedValue([])
+
+    renderBatchesApp(`/artisan/batches/${BATCH_ID}`)
+
+    expect(await screen.findByText('Quét điệp lớp 1')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /Thêm ảnh minh chứng/i }))
+
+    expect(screen.getByText(/Chọn ảnh \(tối đa 6 ảnh\)/)).toBeInTheDocument()
+
+    const fileInput = document.querySelector('input[type="file"]') as HTMLInputElement
+    const sevenFiles = Array.from(
+      { length: 7 },
+      (_, i) => new File(['img'], `proof-${i + 1}.jpg`, { type: 'image/jpeg' }),
+    )
+    fireEvent.change(fileInput, { target: { files: sevenFiles } })
+
+    expect(await screen.findByText('Tối đa 6 ảnh mỗi lần')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Tải lên/i })).not.toBeInTheDocument()
+    expect(uploadSpy).not.toHaveBeenCalled()
+  })
 })
