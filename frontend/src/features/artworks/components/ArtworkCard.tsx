@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import { ArrowUpRight, BadgeCheck, Palette, ShoppingBag } from 'lucide-react'
-import { toast } from 'sonner'
+import { showAddToCartToast } from '@/components/common/cartToast'
 import {
   ARCHIVAL_META,
   getArtworkCoverUrl,
@@ -60,9 +60,7 @@ export function ArtworkCard({ artwork, priority = false, className }: ArtworkCar
           type="button"
           onClick={() => {
             addItem(artwork.id, 1)
-            toast.success(`Đã thêm “${artwork.title}” vào giỏ hàng`, {
-              description: 'Nhấn biểu tượng giỏ hàng trên thanh tiêu đề để xem hoặc tạo RFQ.',
-            })
+            showAddToCartToast(artwork.title, 1)
           }}
           aria-label={`Thêm ${artwork.title} vào giỏ hàng`}
           title="Thêm vào giỏ hàng"
