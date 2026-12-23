@@ -47,6 +47,8 @@ export function PublicLayout() {
   const routeKey = `${location.pathname}${location.search}`
   const isHomePage = location.pathname === '/'
   const hideFooter = location.pathname === '/login' || location.pathname === '/register'
+  const loginHref =
+    !isHomePage && !hideFooter ? `/login?redirect=${encodeURIComponent(routeKey)}` : '/login'
   const drawerRef = React.useRef<HTMLDialogElement>(null)
   const user = useAuthStore((s) => s.user)
   const logout = useLogout()
@@ -164,7 +166,7 @@ export function PublicLayout() {
                 </Link>
               ) : (
                 <Link
-                  to="/login"
+                  to={loginHref}
                   aria-label="Đăng nhập hoặc đăng ký tài khoản"
                   title="Đăng nhập / Đăng ký"
                   className="flex size-10 items-center justify-center rounded-full border border-border bg-card text-foreground transition-colors hover:border-primary hover:text-primary"
@@ -268,7 +270,7 @@ export function PublicLayout() {
                 </Button>
               ) : (
                 <Button asChild variant="outline" size="sm">
-                  <Link to="/login" onClick={() => setOpenDrawerAt(null)}>
+                  <Link to={loginHref} onClick={() => setOpenDrawerAt(null)}>
                     <User className="size-3.5" aria-hidden="true" />
                     Đăng nhập
                   </Link>
