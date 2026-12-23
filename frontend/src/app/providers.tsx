@@ -7,7 +7,12 @@ export function AppProviders({ children }: { children: ReactNode }) {
   return (
     <QueryClientProvider client={queryClient}>
       {children}
-      <Toaster richColors position="top-right" />
+      <Toaster
+        richColors
+        position="top-right"
+        offset={{ top: 88, right: 20 }}
+        mobileOffset={{ top: 82, right: 12, left: 12 }}
+      />
     </QueryClientProvider>
   )
 }
