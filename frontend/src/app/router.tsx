@@ -36,6 +36,7 @@ const buyerNav: DashboardNavItem[] = [
 
 const adminNav: DashboardNavItem[] = [
   { to: '/admin', label: 'Duyệt xưởng', icon: ShieldCheck, end: true },
+  { to: '/admin/rfqs', label: 'Điều phối đơn sỉ', icon: ClipboardList },
   { to: '/admin/users', label: 'Tài khoản', icon: Users },
   { to: '/admin/news', label: 'Tin tức', icon: Newspaper },
 ]
@@ -98,6 +99,8 @@ export const router = createBrowserRouter([
         element: <DashboardLayout nav={adminNav} />,
         children: [
           { index: true, lazy: page(() => import('@/features/admin/pages/WorkshopApprovalsPage')) },
+          { path: 'rfqs', lazy: page(() => import('@/features/admin/pages/RfqAllocationsPage')) },
+          { path: 'rfqs/:id', lazy: page(() => import('@/features/admin/pages/RfqAllocationsPage')) },
           { path: 'users', lazy: page(() => import('@/features/admin/pages/UsersPage')) },
           { path: 'news', lazy: page(() => import('@/features/admin/pages/NewsManagePage')) },
         ],
