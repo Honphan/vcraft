@@ -10,6 +10,7 @@ export const rfqKeys = {
   detail: (id: string) => ['rfqs', 'detail', id] as const,
   bids: (id: string) => ['rfqs', 'bids', id] as const,
   allocations: (id: string) => ['rfqs', 'allocations', id] as const,
+  adminAcceptedBids: (id: string) => ['rfqs', 'admin-accepted-bids', id] as const,
 }
 
 export const useMyRfqs = (params: RfqListParams = {}) =>
@@ -18,13 +19,25 @@ export const useMyRfqs = (params: RfqListParams = {}) =>
 export const useInvitedRfqs = (params: RfqListParams = {}) =>
   useQuery({ queryKey: rfqKeys.invited(params), queryFn: () => rfqsApi.invited(params) })
 
-export const useRfq = (id: string) => useQuery({ queryKey: rfqKeys.detail(id), queryFn: () => rfqsApi.byId(id) })
+export const useRfq = (id: string, enabled = true) =>
+  useQuery({ queryKey: rfqKeys.detail(id), queryFn: () => rfqsApi.byId(id), enabled: enabled && Boolean(id) })
 
 export const useRfqBids = (id: string, enabled = true) =>
-  useQuery({ queryKey: rfqKeys.bids(id), queryFn: () => rfqsApi.bids(id), enabled })
+  useQuery({ queryKey: rfqKeys.bids(id), queryFn: () => rfqsApi.bids(id), enabled: enabled && Boolean(id) })
 
 export const useRfqAllocations = (id: string, enabled = true) =>
-  useQuery({ queryKey: rfqKeys.allocations(id), queryFn: () => rfqsApi.allocations(id), enabled })
+  useQuery({
+    queryKey: rfqKeys.allocations(id),
+    queryFn: () => rfqsApi.allocations(id),
+    enabled: enabled && Boolean(id),
+  })
+
+export const useAdminAcceptedBids = (id: string, enabled = true) =>
+  useQuery({
+    queryKey: rfqKeys.adminAcceptedBids(id),
+    queryFn: () => rfqsApi.adminAcceptedBids(id),
+    enabled: enabled && Boolean(id),
+  })
 
 export function useCreateRfq() {
   const qc = useQueryClient()
@@ -46,14 +59,45 @@ export function useSendRfq(id: string) {
 export function useAcceptRfqBids(id: string) {
   const qc = useQueryClient()
   return useMutation({
+    mutationFn: ({ version, bidIds }: { version: number; bidIds: string[] }) =>
+      rfqsApi.accept(id, version, bidIds),
+    // Luôn tải lại để cập nhật version & trạng thái nếu 409 conflict
+    onSettled: () => qc.invalidateQueries({ queryKey: rfqKeys.all }),
+  })
+}
+
+export function useAdminAllocateBids(id: string) {
+  const qc = useQueryClient()
+  return useMutation({
     mutationFn: ({
       version,
       items,
     }: {
       version: number
       items: { bidId: string; allocatedQuantity: number }[]
-    }) => rfqsApi.accept(id, version, items),
-    // Luôn tải lại để cập nhật version & trạng thái nếu 409 conflict
+    }) => rfqsApi.adminAllocateBids(id, version, items),
+    onSettled: () => qc.invalidateQueries({ queryKey: rfqKeys.all }),
+  })
+}
+
+export function useAdminAllocateWorkshops(id: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({
+      version,
+      items,
+    }: {
+      version: number
+      items: { workshopId: string; allocatedQuantity: number }[]
+    }) => rfqsApi.adminAllocateWorkshops(id, version, items),
+    onSettled: () => qc.invalidateQueries({ queryKey: rfqKeys.all }),
+  })
+}
+
+export function useCompleteRfq(id: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ version }: { version: number }) => rfqsApi.complete(id, version),
     onSettled: () => qc.invalidateQueries({ queryKey: rfqKeys.all }),
   })
 }

@@ -3,7 +3,6 @@ import { useState } from 'react'
 import { toast } from 'sonner'
 import { StatusBadge } from '@/components/common/StatusBadge'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import { getErrorMessage } from '@/lib/api-client'
 import { formatVnd } from '@/lib/format'
 import type { Bid, Rfq } from '@/types/api'
@@ -15,56 +14,35 @@ interface BidAllocationPanelProps {
   bids: Bid[]
 }
 
-/** Bảng so sánh báo giá và cho phép Buyer chọn một hoặc nhiều xưởng + chia số lượng sản xuất. */
+/**
+ * Bảng so sánh báo giá cho Buyer chọn một hoặc nhiều xưởng đạt yêu cầu.
+ * Theo hợp đồng API mới: Buyer chỉ gửi `{ version, bidIds }`;
+ * Ban quản lý (Admin) sẽ phân bổ sản lượng cụ thể cho từng xưởng ở bước tiếp theo.
+ */
 export function BidAllocationPanel({ rfq, bids }: BidAllocationPanelProps) {
-  const canAllocate = rfq.status === RfqStatus.BIDDING
+  const canAccept = rfq.status === RfqStatus.BIDDING
   const accept = useAcceptRfqBids(rfq.id)
-  const [allocations, setAllocations] = useState<Record<string, string>>({})
+  const [selectedIds, setSelectedIds] = useState<string[]>([])
 
   const submittedBids = bids.filter((b) => b.status === BidStatus.SUBMITTED)
   const submittedById = new Map(submittedBids.map((b) => [b.id, b]))
+  const activeSelected = selectedIds
+    .filter((id) => submittedById.has(id))
+    .map((id) => submittedById.get(id)!)
 
-  const selectedEntries = Object.entries(allocations)
-    .filter(([bidId]) => submittedById.has(bidId))
-    .map(([bidId, rawQty]) => {
-      const bid = submittedById.get(bidId)!
-      const parsed = Number.parseInt(rawQty, 10)
-      const valid = Number.isInteger(parsed) && parsed >= 1 && parsed <= bid.offeredQuantity
-      return { bid, rawQty, quantity: Number.isNaN(parsed) ? 0 : parsed, valid }
-    })
-
-  const allocatedTotal = selectedEntries.reduce((sum, entry) => sum + Math.max(0, entry.quantity), 0)
-  const remaining = rfq.quantity - allocatedTotal
-  const estimatedCost = selectedEntries.reduce(
-    (sum, entry) => sum + Math.max(0, entry.quantity) * Number(entry.bid.unitPrice),
-    0,
-  )
-  const hasInvalidItem = selectedEntries.some((entry) => !entry.valid)
+  const totalCapacity = activeSelected.reduce((sum, bid) => sum + bid.offeredQuantity, 0)
+  const missingCapacity = Math.max(0, rfq.quantity - totalCapacity)
+  const tooManyBids = activeSelected.length > rfq.quantity
   const canSubmit =
-    canAllocate &&
-    selectedEntries.length > 0 &&
-    !hasInvalidItem &&
-    allocatedTotal === rfq.quantity
+    canAccept &&
+    activeSelected.length > 0 &&
+    !tooManyBids &&
+    totalCapacity >= rfq.quantity
 
-  function toggleBid(bid: Bid) {
-    setAllocations((prev) => {
-      if (bid.id in prev) {
-        const next = { ...prev }
-        delete next[bid.id]
-        return next
-      }
-      const currentTotal = Object.entries(prev).reduce((sum, [id, raw]) => {
-        if (!submittedById.has(id)) return sum
-        const n = Number.parseInt(raw, 10)
-        return sum + (Number.isInteger(n) && n > 0 ? n : 0)
-      }, 0)
-      const suggest = Math.max(1, Math.min(bid.offeredQuantity, Math.max(1, rfq.quantity - currentTotal)))
-      return { ...prev, [bid.id]: String(suggest) }
-    })
-  }
-
-  function updateQuantity(bidId: string, value: string) {
-    setAllocations((prev) => ({ ...prev, [bidId]: value }))
+  function toggleBid(bidId: string) {
+    setSelectedIds((prev) =>
+      prev.includes(bidId) ? prev.filter((item) => item !== bidId) : [...prev, bidId],
+    )
   }
 
   async function handleAccept() {
@@ -72,13 +50,10 @@ export function BidAllocationPanel({ rfq, bids }: BidAllocationPanelProps) {
     try {
       await accept.mutateAsync({
         version: rfq.version,
-        items: selectedEntries.map((entry) => ({
-          bidId: entry.bid.id,
-          allocatedQuantity: entry.quantity,
-        })),
+        bidIds: activeSelected.map((b) => b.id),
       })
-      setAllocations({})
-      toast.success('Đã chấp nhận báo giá và phân bổ sản lượng cho các xưởng')
+      setSelectedIds([])
+      toast.success('Đã chấp nhận báo giá. Ban quản lý sẽ phân bổ sản lượng tới các xưởng đã chọn.')
     } catch (err) {
       toast.error(getErrorMessage(err))
     }
@@ -90,34 +65,29 @@ export function BidAllocationPanel({ rfq, bids }: BidAllocationPanelProps) {
         <table className="w-full text-sm">
           <thead className="bg-muted/50 text-left">
             <tr>
-              {canAllocate && <th className="w-10 p-3">Chọn</th>}
+              {canAccept && <th className="w-10 p-3">Chọn</th>}
               <th className="p-3">Xưởng</th>
               <th className="p-3">Đơn giá</th>
-              <th className="p-3">Nhận tối đa</th>
+              <th className="p-3">Năng lực nhận tối đa</th>
               <th className="p-3">Thời gian</th>
               <th className="p-3">Trạng thái</th>
-              {canAllocate && <th className="w-40 p-3">Phân bổ (bản)</th>}
             </tr>
           </thead>
           <tbody className="divide-y">
             {bids.map((b) => {
-              const selectable = canAllocate && b.status === BidStatus.SUBMITTED
-              const isSelected = selectable && b.id in allocations
-              const rawQty = allocations[b.id] ?? ''
-              const parsed = Number.parseInt(rawQty, 10)
-              const qtyError =
-                isSelected && (!Number.isInteger(parsed) || parsed < 1 || parsed > b.offeredQuantity)
+              const selectable = canAccept && b.status === BidStatus.SUBMITTED
+              const isSelected = selectable && selectedIds.includes(b.id)
 
               return (
                 <tr key={b.id} className={isSelected ? 'bg-primary-soft/35' : undefined}>
-                  {canAllocate && (
+                  {canAccept && (
                     <td className="p-3">
                       <input
                         type="checkbox"
                         aria-label={`Chọn báo giá của ${b.workshop?.name ?? 'xưởng'}`}
                         disabled={!selectable}
                         checked={isSelected}
-                        onChange={() => toggleBid(b)}
+                        onChange={() => toggleBid(b.id)}
                         className="accent-primary"
                       />
                     </td>
@@ -127,36 +97,11 @@ export function BidAllocationPanel({ rfq, bids }: BidAllocationPanelProps) {
                     {b.message && <p className="mt-0.5 text-xs text-muted-foreground">{b.message}</p>}
                   </td>
                   <td className="p-3 tabular-nums">{formatVnd(b.unitPrice)}</td>
-                  <td className="p-3 tabular-nums">{b.offeredQuantity.toLocaleString('vi-VN')}</td>
+                  <td className="p-3 tabular-nums">{b.offeredQuantity.toLocaleString('vi-VN')} bản</td>
                   <td className="p-3">{b.leadDays} ngày</td>
                   <td className="p-3">
                     <StatusBadge status={b.status} />
                   </td>
-                  {canAllocate && (
-                    <td className="p-3">
-                      {isSelected ? (
-                        <div>
-                          <Input
-                            type="number"
-                            min={1}
-                            max={b.offeredQuantity}
-                            inputMode="numeric"
-                            aria-label={`Số lượng phân bổ cho ${b.workshop?.name ?? 'xưởng'}`}
-                            value={rawQty}
-                            onChange={(e) => updateQuantity(b.id, e.target.value)}
-                            className="h-8 w-28 tabular-nums"
-                          />
-                          {qtyError && (
-                            <p className="mt-1 text-xs text-destructive">
-                              Nhập từ 1 đến {b.offeredQuantity.toLocaleString('vi-VN')}
-                            </p>
-                          )}
-                        </div>
-                      ) : (
-                        <span className="text-xs text-muted-foreground">—</span>
-                      )}
-                    </td>
-                  )}
                 </tr>
               )
             })}
@@ -164,30 +109,29 @@ export function BidAllocationPanel({ rfq, bids }: BidAllocationPanelProps) {
         </table>
       </div>
 
-      {canAllocate && submittedBids.length > 0 && (
+      {canAccept && submittedBids.length > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-frame-border bg-paper-card p-4">
           <div className="space-y-1 text-sm">
             <p>
-              Đã phân bổ:{' '}
+              Đã chọn <strong>{activeSelected.length}</strong> xưởng · Tổng năng lực:{' '}
               <strong className="tabular-nums">
-                {allocatedTotal.toLocaleString('vi-VN')} / {rfq.quantity.toLocaleString('vi-VN')}
+                {totalCapacity.toLocaleString('vi-VN')} / {rfq.quantity.toLocaleString('vi-VN')}
               </strong>{' '}
               bản{' '}
-              {remaining === 0 ? (
-                <span className="font-medium text-cham">(Khớp số lượng yêu cầu)</span>
-              ) : remaining > 0 ? (
-                <span className="text-muted-foreground">
-                  (Còn thiếu {remaining.toLocaleString('vi-VN')} bản)
-                </span>
-              ) : (
+              {tooManyBids ? (
                 <span className="font-medium text-destructive">
-                  (Vượt {Math.abs(remaining).toLocaleString('vi-VN')} bản)
+                  (Số xưởng chọn vượt quá số lượng đơn hàng)
+                </span>
+              ) : missingCapacity === 0 && activeSelected.length > 0 ? (
+                <span className="font-medium text-cham">(Đủ năng lực đáp ứng)</span>
+              ) : (
+                <span className="text-muted-foreground">
+                  (Cần thêm tối thiểu {missingCapacity.toLocaleString('vi-VN')} bản năng lực)
                 </span>
               )}
             </p>
             <p className="text-xs text-muted-foreground">
-              Ước tính tổng chi phí:{' '}
-              <strong className="text-foreground tabular-nums">{formatVnd(estimatedCost)}</strong>
+              Sau khi bạn chấp nhận, Ban quản lý làng nghề sẽ chia số lượng sản xuất cụ thể cho từng xưởng đã chọn.
             </p>
           </div>
 
@@ -197,7 +141,7 @@ export function BidAllocationPanel({ rfq, bids }: BidAllocationPanelProps) {
             onClick={() => void handleAccept()}
           >
             <CheckCircle2 className="size-4" aria-hidden="true" />
-            {accept.isPending ? 'Đang xác nhận…' : 'Chấp nhận & phân bổ đơn'}
+            {accept.isPending ? 'Đang xác nhận…' : 'Chấp nhận báo giá đã chọn'}
           </Button>
         </div>
       )}
