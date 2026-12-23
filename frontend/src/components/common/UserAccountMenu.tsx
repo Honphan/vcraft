@@ -1,7 +1,6 @@
 import * as React from 'react'
 import {
   Building2,
-  ChevronDown,
   ClipboardList,
   FilePlus2,
   Image,
@@ -29,12 +28,6 @@ function getUserInitials(fullName: string): string {
   if (parts.length === 0) return 'ĐH'
   if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase()
   return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase()
-}
-
-function getShortDisplayName(fullName: string): string {
-  const parts = fullName.trim().split(/\s+/).filter(Boolean)
-  if (parts.length <= 2) return fullName.trim()
-  return parts.slice(-2).join(' ')
 }
 
 function getMenuItems(role: UserRole): AccountLinkItem[] {
@@ -99,21 +92,15 @@ export function UserAccountMenu({ user }: { user: User }) {
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label={`Mở menu tài khoản ${user.fullName}`}
-        className="flex h-10 items-center gap-2 rounded-full border border-border bg-card p-1 text-foreground transition-colors hover:border-primary sm:pr-3 cursor-pointer"
+        title={user.fullName}
+        className="relative flex size-10 items-center justify-center rounded-full border border-border bg-card text-foreground transition-colors hover:border-primary cursor-pointer"
       >
-        <span className="relative flex size-8 shrink-0 items-center justify-center rounded-full bg-primary font-serif text-xs font-bold text-primary-foreground">
+        <span className="flex size-full items-center justify-center rounded-full bg-primary font-serif text-xs font-bold text-primary-foreground">
           {getUserInitials(user.fullName)}
-          <span
-            aria-hidden="true"
-            className="absolute right-0 bottom-0 size-2 rounded-full border-2 border-card bg-cham"
-          />
         </span>
-        <span className="hidden max-w-[110px] truncate text-xs font-medium text-foreground sm:inline">
-          {getShortDisplayName(user.fullName)}
-        </span>
-        <ChevronDown
-          className={`hidden size-3.5 text-muted-foreground transition-transform sm:inline ${open ? 'rotate-180' : ''}`}
+        <span
           aria-hidden="true"
+          className="absolute right-0 bottom-0 size-2.5 rounded-full border-2 border-background bg-cham"
         />
       </button>
 
