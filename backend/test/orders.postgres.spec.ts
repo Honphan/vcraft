@@ -1997,12 +1997,12 @@ describe.skipIf(!databaseUrl)(
           [
             () =>
               mode === 'both-workers'
-                ? services[0].expirePending(id)
+                ? services[0].expireOverdue(id)
                 : services[0].cancel(buyer(), id, cancelDto),
             () =>
               mode === 'manual'
                 ? services[1].cancel(buyer(), id, cancelDto)
-                : services[1].expirePending(id),
+                : services[1].expireOverdue(id),
           ],
           id,
         );
@@ -2086,7 +2086,9 @@ describe.skipIf(!databaseUrl)(
       expect(await stock()).toEqual([4, 5]);
       await clients[0].order.update({
         where: { id },
-        data: { expiresAt: new Date(Date.now() - 1000) },
+        data: {
+          expiresAt: new Date(Date.now() - 48 * 60 * 60 * 1000 - 1000),
+        },
       });
       expect((await services[0].detail(buyer(), id)).bankTransfer).toBeNull();
       await expect(
@@ -2099,6 +2101,28 @@ describe.skipIf(!databaseUrl)(
       ).toMatchObject({ status: 'CANCELLED', paymentStatus: 'UNPAID' });
       expect(await stock()).toEqual([5, 5]);
     });
+    it('accepts a transfer confirmation during the grace period', async () => {
+      const id = await fresh(true);
+      await services[0].advance(fixture.artisanId, id, 'confirm');
+      await clients[0].order.update({
+        where: { id },
+        data: { expiresAt: new Date(Date.now() - 1000) },
+      });
+
+      await expect(
+        services[0].confirmPayment(fixture.artisanId, id, payment),
+      ).resolves.toMatchObject({ paymentStatus: 'PAID' });
+      await new OrderExpiryService(
+        clients[0] as PrismaService,
+        services[0],
+        receipts,
+      ).run();
+
+      expect(
+        await clients[0].order.findUniqueOrThrow({ where: { id } }),
+      ).toMatchObject({ status: 'CONFIRMED', paymentStatus: 'PAID' });
+      expect(await stock()).toEqual([4, 5]);
+    });
     it('keeps a confirmed transfer paid before expiry', async () => {
       const id = await fresh(true);
       await services[0].advance(fixture.artisanId, id, 'confirm');
@@ -2107,7 +2131,7 @@ describe.skipIf(!databaseUrl)(
         where: { id },
         data: { expiresAt: new Date(Date.now() - 1000) },
       });
-      expect(await services[0].expirePending(id)).toBe(false);
+      expect(await services[0].expireOverdue(id)).toBe(false);
       expect(await stock()).toEqual([4, 5]);
     });
     it('scans overdue orders only, including after downtime', async () => {
@@ -2130,7 +2154,7 @@ describe.skipIf(!databaseUrl)(
     ])('rechecks expiry after state changes %j', async (data) => {
       const { id } = await dueOrder();
       await clients[0].order.update({ where: { id }, data });
-      expect(await services[0].expirePending(id)).toBe(false);
+      expect(await services[0].expireOverdue(id)).toBe(false);
       if (!('expiresAt' in data))
         await expect(
           services[0].cancel(buyer(), id, cancelDto),

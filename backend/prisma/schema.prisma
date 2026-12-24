@@ -232,21 +232,22 @@ model WorkshopImage {
 }
 
 model Artwork {
-  id            String        @id @default(uuid()) @db.Uuid
-  workshopId    String        @map("workshop_id") @db.Uuid
-  slug          String        @unique @db.VarChar(180)
-  title         String        @db.VarChar(240)
-  theme         String?       @db.VarChar(120)
-  story         String?       @db.Text
-  paperType     String?       @map("paper_type") @db.VarChar(120)
-  technique     String?       @db.VarChar(160)
-  displayPrice  Decimal?      @map("display_price") @db.Decimal(14, 2)
-  saleEnabled   Boolean       @default(false) @map("sale_enabled")
-  stockQuantity Int           @default(0) @map("stock_quantity")
-  coverUrl      String?       @map("cover_url") @db.Text
-  status        ArtworkStatus @default(DRAFT)
-  createdAt     DateTime      @default(now()) @map("created_at")
-  updatedAt     DateTime      @updatedAt @map("updated_at")
+  id               String        @id @default(uuid()) @db.Uuid
+  workshopId       String        @map("workshop_id") @db.Uuid
+  slug             String        @unique @db.VarChar(180)
+  title            String        @db.VarChar(240)
+  theme            String?       @db.VarChar(120)
+  story            String?       @db.Text
+  paperType        String?       @map("paper_type") @db.VarChar(120)
+  technique        String?       @db.VarChar(160)
+  displayPrice     Decimal?      @map("display_price") @db.Decimal(14, 2)
+  saleEnabled      Boolean       @default(false) @map("sale_enabled")
+  stockQuantity    Int           @default(0) @map("stock_quantity")
+  coverUrl         String?       @map("cover_url") @db.Text
+  status           ArtworkStatus @default(DRAFT)
+  firstPublishedAt DateTime?     @map("first_published_at")
+  createdAt        DateTime      @default(now()) @map("created_at")
+  updatedAt        DateTime      @updatedAt @map("updated_at")
 
   workshop   Workshop          @relation(fields: [workshopId], references: [id], onDelete: Cascade)
   images     ArtworkImage[]

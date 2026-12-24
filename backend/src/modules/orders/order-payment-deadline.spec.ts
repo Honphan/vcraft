@@ -1,0 +1,149 @@
+import { ConflictException } from '@nestjs/common';
+import { vi } from 'vitest';
+import { PrismaService } from '../../prisma/prisma.service.js';
+import {
+  OrderStatus,
+  PaymentMethod,
+  PaymentStatus,
+} from '../../generated/prisma/enums.js';
+import { Prisma } from '../../generated/prisma/client.js';
+import { PaymentReceipts } from './payment-receipts.js';
+import { OrdersService } from './orders.service.js';
+
+const ownerId = '7058a6fc-d227-4d82-86de-160c7d5d5b0f';
+const orderId = 'd3376bb8-2607-447d-8693-b42e51fa2cf8';
+const paymentDeadline = new Date('2026-12-19T00:00:00.000Z');
+
+function setup(overrides: Record<string, unknown> = {}) {
+  let currentOrder: Record<string, unknown> = {
+    id: orderId,
+    orderCode: 'VC-TEST-001',
+    buyerId: 'buyer',
+    workshopId: 'workshop',
+    receiverName: 'Nguyễn Văn A',
+    receiverPhone: '0900000000',
+    deliveryAddress: 'Hà Nội',
+    note: null,
+    shippingFee: new Prisma.Decimal('30000.00'),
+    totalAmount: new Prisma.Decimal('530000.00'),
+    status: OrderStatus.PENDING,
+    paymentMethod: PaymentMethod.BANK_TRANSFER,
+    paymentStatus: PaymentStatus.UNPAID,
+    paymentReference: null,
+    expiresAt: paymentDeadline,
+    confirmedAt: null,
+    paidAt: null,
+    cancelledAt: null,
+    cancelReason: null,
+    createdAt: new Date('2026-12-18T00:00:00.000Z'),
+    updatedAt: new Date('2026-12-18T00:00:00.000Z'),
+    refunds: [],
+    items: [],
+    ...overrides,
+  };
+  const tx = {
+    $queryRaw: vi.fn().mockResolvedValue([{ id: orderId }]),
+    order: {
+      findUniqueOrThrow: vi.fn(async () => currentOrder),
+      updateMany: vi.fn(
+        async ({ data }: { data: Record<string, unknown> }) => {
+          currentOrder = { ...currentOrder, ...data };
+          return { count: 1 };
+        },
+      ),
+    },
+  };
+  const prisma = {
+    $transaction: vi.fn(
+      async (operation: (client: typeof tx) => Promise<unknown>) =>
+        operation(tx),
+    ),
+  };
+  const receipts = {
+    prepare: vi.fn().mockResolvedValue(undefined),
+    finalize: vi.fn().mockResolvedValue(undefined),
+  };
+  const service = new OrdersService(
+    prisma as unknown as PrismaService,
+    receipts as unknown as PaymentReceipts,
+  );
+  return { service, tx, receipts };
+}
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+it('starts the 24-hour bank-transfer payment window when the workshop confirms the order', async () => {
+  const confirmedAt = new Date('2026-12-18T20:00:00.000Z');
+  vi.useFakeTimers();
+  vi.setSystemTime(confirmedAt);
+  const { service, tx } = setup();
+
+  await service.advance(ownerId, orderId, 'confirm');
+
+  expect(tx.order.updateMany).toHaveBeenCalledWith({
+    where: {
+      id: orderId,
+      status: OrderStatus.PENDING,
+      paymentStatus: PaymentStatus.UNPAID,
+    },
+    data: {
+      status: OrderStatus.CONFIRMED,
+      confirmedAt,
+      expiresAt: new Date(confirmedAt.getTime() + 24 * 60 * 60 * 1000),
+    },
+  });
+});
+
+it('lets the workshop record an on-time transfer during the 48-hour grace period', async () => {
+  vi.useFakeTimers();
+  vi.setSystemTime(
+    new Date(paymentDeadline.getTime() + 47 * 60 * 60 * 1000),
+  );
+  const { service, receipts, tx } = setup({
+    status: OrderStatus.CONFIRMED,
+  });
+
+  await expect(
+    service.confirmPayment(ownerId, orderId, {
+      receivedAmount: '530000.00',
+      reference: 'bank-ref-1',
+    }),
+  ).resolves.toMatchObject({ paymentStatus: PaymentStatus.PAID });
+
+  expect(receipts.prepare).toHaveBeenCalledOnce();
+  expect(tx.order.updateMany).toHaveBeenCalledWith(
+    expect.objectContaining({
+      where: {
+        id: orderId,
+        status: OrderStatus.CONFIRMED,
+        paymentStatus: PaymentStatus.UNPAID,
+      },
+      data: expect.objectContaining({
+        paymentStatus: PaymentStatus.PAID,
+        paymentReference: 'bank-ref-1',
+      }),
+    }),
+  );
+});
+
+it('rejects payment confirmation at or after the end of the grace period', async () => {
+  vi.useFakeTimers();
+  vi.setSystemTime(
+    new Date(paymentDeadline.getTime() + 48 * 60 * 60 * 1000),
+  );
+  const { service, receipts, tx } = setup({
+    status: OrderStatus.CONFIRMED,
+  });
+
+  await expect(
+    service.confirmPayment(ownerId, orderId, {
+      receivedAmount: '530000.00',
+      reference: 'bank-ref-1',
+    }),
+  ).rejects.toBeInstanceOf(ConflictException);
+
+  expect(receipts.prepare).not.toHaveBeenCalled();
+  expect(tx.order.updateMany).not.toHaveBeenCalled();
+});

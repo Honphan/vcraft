@@ -18,7 +18,10 @@ import type {
 const publicBatch = {
   publicVisible: true,
   artwork: {
-    status: { in: ['PUBLISHED', 'ARCHIVED'] },
+    OR: [
+      { status: 'PUBLISHED' },
+      { status: 'ARCHIVED', firstPublishedAt: { not: null } },
+    ],
     workshop: { approvalStatus: 'APPROVED' },
   },
 } satisfies Prisma.ProductionBatchWhereInput;

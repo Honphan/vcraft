@@ -61,7 +61,7 @@ export class OrderExpiryService
       for (const { id } of batch) {
         if (this.stopping) return;
         try {
-          await this.orders.expirePending(id);
+          await this.orders.expireOverdue(id);
         } catch {
           this.logger.error(
             `Không thể tự hủy đơn ${id}, sẽ thử lại ở lần quét sau`,

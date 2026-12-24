@@ -148,15 +148,15 @@ Luồng chính: `PENDING → CONFIRMED → PROCESSING → SHIPPING → DELIVERED
 
 | Action planned | Actor và điều kiện trong khóa Order | Ghi/response |
 |---|---|---|
-| Confirm | ARTISAN chủ xưởng, PENDING; nếu UNPAID thì đơn mới chưa hết expiresAt. PAID không bị chặn chỉ vì mốc hết hạn 24 giờ. | CONFIRMED, confirmedAt=serverNow; 200. Không giảm kho thêm. |
+| Confirm | ARTISAN chủ xưởng, PENDING; nếu UNPAID thì đơn mới chưa hết expiresAt. PAID không bị chặn chỉ vì mốc hết hạn 24 giờ. | CONFIRMED, confirmedAt=serverNow; BANK_TRANSFER + UNPAID đặt expiresAt=confirmedAt+24h làm hạn thanh toán; 200. Không giảm kho thêm. |
 | Process | ARTISAN chủ xưởng, CONFIRMED; BANK_TRANSFER bắt buộc PAID. COD có thể UNPAID. | PROCESSING; 200. Chưa thanh toán chuyển khoản →409. |
 | Ship | ARTISAN chủ xưởng, PROCESSING. | SHIPPING; 200. Không tự ghi PAID. |
 | Deliver | ARTISAN chủ xưởng, SHIPPING. | DELIVERED; 200. Không tự ghi PAID hoặc tự sinh hoàn tiền. |
 | Buyer cancel | BUYER chủ đơn; expectedStatus=PENDING, paymentStatus=UNPAID. | CANCELLED + hoàn kho đúng một lần; 200. |
 | Artisan cancel | ARTISAN chủ xưởng; expectedStatus=PENDING hoặc CONFIRMED, paymentStatus=UNPAID. | CANCELLED + hoàn kho đúng một lần; 200. |
 | Admin cancel | Chỉ ADMIN qua **route riêng được khai báo**, expectedStatus=PENDING/CONFIRMED/PROCESSING/SHIPPING và UNPAID; reason bắt buộc, không trắng, 1–500 ký tự sau trim. | CANCELLED + hoàn kho đúng một lần; 200. Không có override ngầm trên route artisan/buyer. |
-| Ghi nhận tiền | ARTISAN chủ xưởng qua POST `/api/artisan/orders/:id/payment`; amount khớp total, BANK reference bắt buộc; fresh BANK chỉ CONFIRMED, COD chỉ DELIVERED. | UNPAID→PAID và paidAt server; 200. PAID replay hợp lệ giữ nguyên bản ghi, không áp source cũ hoặc tạo receipt lần nữa. |
-| Expiry worker | Tác vụ server; chỉ PENDING + UNPAID + expiresAt khác null và đã tới hạn. | CANCELLED + hoàn kho, cancelledAt/reason; không có actor HTTP giả. |
+| Ghi nhận tiền | ARTISAN chủ xưởng qua POST `/api/artisan/orders/:id/payment`; amount khớp total, BANK reference bắt buộc; fresh BANK chỉ CONFIRMED trước expiresAt+48h, COD chỉ DELIVERED. | UNPAID→PAID và paidAt server; 200. PAID replay hợp lệ giữ nguyên bản ghi, không áp source cũ hoặc tạo receipt lần nữa. |
+| Expiry worker | Tác vụ server; PENDING + UNPAID hết hạn ban đầu, hoặc CONFIRMED + BANK_TRANSFER + UNPAID sau expiresAt+48h. | CANCELLED + hoàn kho, cancelledAt/reason; không có actor HTTP giả. |
 
 Cancel body bắt buộc `expectedStatus`. BUYER/ARTISAN gửi `{expectedStatus,reason?}`: reason optional, tối đa 500 ký tự sau trim, thiếu/rỗng chuẩn hóa null. ADMIN gửi `{expectedStatus,reason}`: reason **bắt buộc**, không trắng và dài **1–500** sau trim; thiếu/trắng/quá dài →400. Source expectedStatus phải nằm trong tập được phép của actor. Một đơn chưa CANCELLED mà source DB khác expectedStatus →409; không tự thay token bằng status mới. Nếu cần hủy sau khi người khác đã confirm, actor phải tải lại, xem CONFIRMED và gửi một yêu cầu mới hợp lệ.
 
@@ -189,7 +189,7 @@ tx(ReadCommitted):
   if order.status == CANCELLED: return current Order, 200; no stock writes
   require order.status == expectedStatus
   require order.paymentStatus == UNPAID
-  if expiry: require PENDING && expiresAt != null && expiresAt <= serverNow
+  if expiry: require overdueUnpaid(serverNow) still matches the locked order
   require actor/source policy
   CAS Order(id, expectedStatus, UNPAID [, expiry predicate])
     -> CANCELLED, cancelledAt=serverNow, cancelReason=normalized/system reason
@@ -208,12 +208,13 @@ Cancel-vs-confirm cùng quan sát PENDING: khóa/CAS chỉ cho một action tiê
 
 ## 9. Đơn treo và mốc thời gian
 
-Order mới lưu `expiresAt = createdAt + 24 giờ` từ thời gian server UTC, không lấy từ client. Worker tìm theo `(status,expiresAt)`, xử lý từng đơn trong transaction ngắn và kiểm lại toàn bộ predicate sau khi khóa; có thể chạy nhiều worker, CAS bảo đảm chỉ hoàn một lần. Batch có thể dùng `FOR UPDATE SKIP LOCKED`, nhưng không giữ nhiều Order trong khi xử lý artwork theo thứ tự tùy ý. Không lấy danh sách cũ rồi hủy hàng loạt theo ID không kiểm lại payment/status.
+Order mới bắt đầu với `expiresAt = createdAt + 24 giờ` để xưởng xác nhận PENDING. Khi ARTISAN xác nhận đơn BANK_TRANSFER còn UNPAID, server đặt `confirmedAt=serverNow` và `expiresAt=confirmedAt+24 giờ`, là hạn chuyển khoản của buyer. ARTISAN có thêm 48 giờ sau hạn thanh toán để ghi nhận khoản đã đối chiếu. Worker tìm theo `(status,expiresAt)`, xử lý từng đơn trong transaction ngắn và kiểm lại toàn bộ predicate sau khi khóa; CONFIRMED BANK_TRANSFER UNPAID chỉ bị hủy khi `expiresAt+48 giờ` đã tới. Hủy đồng thời restock; nhiều worker dùng CAS để chỉ hoàn một lần. Batch có thể dùng `FOR UPDATE SKIP LOCKED`, nhưng không giữ nhiều Order trong khi xử lý artwork theo thứ tự tùy ý. Không lấy danh sách cũ rồi hủy hàng loạt theo ID không kiểm lại payment/status.
 
 - Chỉ PENDING **UNPAID** tự hết hạn. PENDING đã PAID bỏ qua worker và chuyển đối soát; confirm/expiry/payment đồng thời dùng cùng khóa Order.
 - Confirm từ PENDING UNPAID mới phải xảy ra trước expiresAt; worker chậm không kéo dài hiệu lực confirm. Expired UNPAID confirm →409, worker/hủy hợp lệ xử lý hoàn kho sau đó. PENDING PAID vẫn được confirm theo source/policy và không bị deadline dành cho UNPAID chặn.
-- CONFIRMED bỏ khỏi expiry PENDING. Giữ expiresAt làm dấu vết, không đổi thành mốc 48 giờ. `confirmedAt` là mốc riêng để xác định **48 giờ sau xác nhận**.
-- CONFIRMED **BANK_TRANSFER + UNPAID** quá 48 giờ chỉ đưa vào danh sách đối soát/nhắc xử lý thủ công; **không tự hủy**. Không dùng createdAt/updatedAt thay confirmedAt vì các cập nhật sau có thể đổi updatedAt. Đây không phải hạn tự hủy chung cho COD.
+- Sau khi xưởng xác nhận BANK_TRANSFER, `expiresAt` được đặt thành `confirmedAt+24 giờ` để giới hạn thời gian buyer thanh toán.
+- CONFIRMED **BANK_TRANSFER + UNPAID** được ARTISAN xác nhận PAID trong 48 giờ sau expiresAt; hết grace, expiry worker hủy đơn và hoàn kho. Worker và endpoint payment dùng cùng deadline; đúng hoặc sau mốc deadline, payment trả 409.
+- `confirmedAt` là mốc bắt đầu 24 giờ thanh toán, không dùng createdAt/updatedAt thay thế vì cập nhật khác có thể đổi updatedAt. Đây không phải hạn chuyển khoản cho COD.
 - Dữ liệu legacy thiếu expiresAt/confirmedAt hoặc key/fingerprint không được tự suy mốc, tự hết hạn hay tạo fingerprint giả. Đưa vào rà soát thủ công; không dùng nullability legacy làm lý do bỏ field bắt buộc của đơn mới.
 
 ## 10. Field, index và trách nhiệm service
@@ -225,12 +226,12 @@ Không thêm bảng hoặc thay generator/14 model nền. Phần mở rộng Ord
 | shippingFee Decimal(14,2), default 30000 cho đơn mới | Server ghi snapshot 30000.00; total cộng cả shippingFee. Migration giữ shippingFee=0 cho đơn legacy để không thay tổng tiền lịch sử, rồi đặt default 30000 cho đơn tạo sau. |
 | idempotencyKey nullable varchar(128) | Header bắt buộc với đơn mới; không cho client ghi thẳng field body. |
 | requestFingerprint nullable char(64) | Server SHA-256 canonical payload; không nhận hash client. |
-| expiresAt nullable DateTime | Server bắt buộc ghi deadline 24 giờ cho đơn mới; legacy null không tự hết hạn. |
-| confirmedAt nullable DateTime | Ghi khi PENDING→CONFIRMED; dùng mốc đối soát BANK_TRANSFER UNPAID 48 giờ. |
+| expiresAt nullable DateTime | Server ghi hạn xác nhận PENDING 24 giờ cho đơn mới; với BANK_TRANSFER UNPAID, đặt lại thành hạn thanh toán 24 giờ từ confirmedAt. Legacy null không tự hết hạn. |
+| confirmedAt nullable DateTime | Ghi khi PENDING→CONFIRMED; làm mốc bắt đầu hạn BANK_TRANSFER 24 giờ, sau đó là grace 48 giờ cho xưởng xác nhận tiền. |
 | paidAt nullable DateTime | Ghi khi ARTISAN owner xác nhận thực thu hợp lệ; PAID replay giữ nguyên; enum không tự ghi timestamp. |
 | cancelledAt nullable DateTime; cancelReason nullable varchar(500) | Ghi một lần khi hủy; replay không sửa dấu vết. |
 | unique `(buyerId,idempotencyKey)` | PostgreSQL cho phép nhiều null legacy; đơn mới có key nên được bảo vệ unique theo buyer. |
-| index `(status,expiresAt)` | Tìm PENDING tới hạn; không tự thực thi expiry. |
+| index `(status,expiresAt)` | Tìm PENDING tới hạn và CONFIRMED BANK_TRANSFER hết grace; service vẫn kiểm predicate khi cập nhật. |
 
 Source hiện có [migration CHECK ngày 07/12](../../backend/prisma/migrations/20261207000100_numeric_constraints/migration.sql): stockQuantity ≥0; quantity của batch/RFQ/bid/allocation/item >0; displayPrice nếu có và mọi cột giá/tiền ≥0, không NaN. CHECK áp cho mọi INSERT/UPDATE sau khi migration được áp thành công, kể cả SQL trực tiếp. Migration bao trong một transaction; dữ liệu cũ vi phạm làm rollback toàn bộ, không tự sửa giá/lượng lịch sử. Quy trình kiểm dữ liệu cũ và regression nằm tại [NUMERIC_CONSTRAINTS](NUMERIC_CONSTRAINTS.md).
 
@@ -276,8 +277,8 @@ Tất cả ca bên dưới **Chưa chạy**. Khi triển khai cần PostgreSQL t
 | TX-ORD-07 | Hai cancel và expiry cùng đụng một PENDING UNPAID | Một lần CANCELLED, một lần hoàn kho; cancel replay 200, giữ cancelledAt/reason. | Chưa chạy |
 | TX-ORD-08 | Cancel expectedStatus=PENDING-vs-confirm | Chỉ một action tiêu thụ PENDING. Confirm thắng→cancel cũ 409; artisan/admin chỉ hủy CONFIRMED bằng request mới; buyer không hủy CONFIRMED. | Chưa chạy |
 | TX-ORD-09 | Lỗi sau ghi CANCELLED hoặc sau hoàn một item | Rollback status và toàn bộ kho; retry sau đó hoàn đúng một lần. | Chưa chạy |
-| TX-ORD-10 | Expiry trước/tại/sau 24 giờ; legacy expiresAt null | Chỉ PENDING UNPAID có deadline tới hạn bị hủy; confirm UNPAID hết hạn 409; PAID không bị deadline chặn confirm; legacy null không tự hủy. | Chưa chạy |
-| TX-ORD-11 | PENDING PAID hoặc CONFIRMED BANK_TRANSFER UNPAID quá 48 giờ | Không auto-cancel/hoàn kho; mốc BANK tính từ confirmedAt; đưa đối soát thủ công. | Chưa chạy |
+| TX-ORD-10 | Expiry trước/tại/sau 24 giờ của PENDING; legacy expiresAt null | Chỉ PENDING UNPAID có deadline tới hạn bị hủy; confirm UNPAID hết hạn 409; PAID không bị deadline chặn confirm; legacy null không tự hủy. | Chưa chạy |
+| TX-ORD-11 | BANK_TRANSFER: hạn thanh toán 24h, grace 48h; payment và worker trước/tại/sau ranh giới | Buyer deadline bắt đầu từ confirmedAt; payment được xưởng ghi nhận trước expiresAt+48h, bị từ chối tại/sau mốc đó; worker hủy và restock CONFIRMED UNPAID từ đúng mốc. PAID không bị hủy. | Chưa chạy |
 | TX-ORD-12 | BANK payment tại CONFIRMED/process sau PAID; COD payment tại DELIVERED; request amount/reference/source sai | Payment hợp lệ 200 + paidAt; amount không khớp/thiếu BANK reference400, source/payment sai409. BANK chưa PAID process409; COD đi tiếp theo source; deliver không tự PAID. | Chưa chạy |
 | TX-ORD-13 | BANK payment-vs-cancel trên CONFIRMED; expiry gặp PENDING PAID | Tuần tự bằng Order lock; PAID thắng thì cancel409, cancel thắng thì payment409; không vừa PAID vừa hoàn kho. Worker không hủy PENDING PAID; payment mới không được ghi từ PENDING. | Chưa chạy |
 | TX-ORD-14 | Buyer/artisan/admin hủy sai owner/source; hủy DELIVERED/PAID/REFUNDED; ADMIN thiếu/trắng/quá dài reason | 404/403/400/409 đúng contract; reason ADMIN không hợp lệ400; không kho/timestamp đổi; ADMIN chỉ có quyền qua route riêng. | Chưa chạy |

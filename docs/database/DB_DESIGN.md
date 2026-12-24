@@ -66,17 +66,17 @@ Artwork thêm `saleEnabled Boolean @default(false)` và `stockQuantity Int @defa
 | status | OrderStatus, default PENDING. |
 | paymentMethod | PaymentMethod, default COD. |
 | paymentStatus | PaymentStatus, default UNPAID. |
-| expiresAt | DateTime nullable cho legacy; service tạo mới bắt buộc cấp hạn PENDING 24 giờ. |
+| expiresAt | DateTime nullable cho legacy; service cấp hạn PENDING 24 giờ, rồi đặt lại thành hạn thanh toán BANK_TRANSFER 24 giờ từ lúc xưởng xác nhận. |
 | idempotencyKey | varchar(128) nullable cho legacy; checkout mới bắt buộc có key, unique theo buyerId. |
 | requestFingerprint | char(64) nullable cho legacy; SHA-256 canonical request, metadata nội bộ. |
-| confirmedAt | DateTime nullable; mốc xác nhận để kiểm tra thủ công chuyển khoản sau 48 giờ. |
+| confirmedAt | DateTime nullable; mốc xưởng xác nhận đơn và bắt đầu hạn chuyển khoản 24 giờ; grace ghi nhận tiền kéo dài 48 giờ sau expiresAt. |
 | paidAt | DateTime nullable; ghi khi ARTISAN xác nhận đủ tiền, giữ nguyên khi replay. |
 | cancelledAt, cancelReason | DateTime/varchar(500) nullable; ghi một lần khi hủy, không sửa khi replay. |
 | createdAt, updatedAt | DateTime theo quy ước repo. |
 
 Relation fields buyer/workshop/items không tính vào 22 scalar field. Index: `(buyerId, createdAt)`, `(workshopId, status)`, `(status, expiresAt)`; unique orderCode và `(buyerId, idempotencyKey)`. PostgreSQL cho phép nhiều NULL key của legacy; service checkout mới bắt buộc key/fingerprint, không coi nullability phục vụ migration là quyền bỏ qua idempotency.
 
-Order response không trả idempotencyKey/requestFingerprint: có 20 scalar công khai và items. `confirmedAt` là trường bổ sung ngoài bảy field được hướng dẫn liệt kê, để mốc 48 giờ không phụ thuộc updatedAt. Không thêm model; OrderItem vẫn giữ 6 scalar field.
+Order response không trả idempotencyKey/requestFingerprint: có 20 scalar công khai và items. `confirmedAt` là trường bổ sung ngoài bảy field được hướng dẫn liệt kê, để hạn thanh toán không phụ thuộc updatedAt. Không thêm model; OrderItem vẫn giữ 6 scalar field.
 
 ### OrderItem — 6 scalar field
 
@@ -186,9 +186,9 @@ Giữ index nền repo, gồm Bid.workshopId và NewsPost.authorId; không thay 
 
 **Mua trực tiếp mới có thiết kế dữ liệu:** tranh niêm yết → Order/OrderItem theo một xưởng. Thay đổi này chưa thêm module orders, checkout API/service, state machine đơn, thanh toán hay UI đặt đơn. Kiểm tra dự kiến khi triển khai gồm PUBLISHED + APPROVED + saleEnabled, displayPrice dương, đủ tồn, tính giá tại server và transaction giảm tồn. Đây là yêu cầu tiếp theo, không phải bảo đảm runtime hiện có.
 
-D6 đã chốt trừ kho khi tạo PENDING, hết hạn PENDING UNPAID sau 24 giờ, giỏ một xưởng/đơn, shippingFee snapshot 30.000 VND và totalAmount gồm phí. BUYER hủy PENDING; ARTISAN hủy PENDING/CONFIRMED chưa trả tiền; ADMIN có action hủy riêng trước DELIVERED khi chưa trả tiền và phải ghi lý do. Hủy lặp trả đơn hiện tại, hoàn kho đúng một lần. BANK_TRANSFER chỉ PROCESSING sau PAID; ARTISAN xác minh chuyển khoản/COD thủ công, server ghi paidAt. Đơn PAID/REFUNDED không tự hủy/hoàn tiền. Xem chính xác điều kiện và CAS trong [TRANSACTION_LOCKING](TRANSACTION_LOCKING.md).
+D6 chốt trừ kho khi tạo PENDING, hạn xác nhận PENDING 24 giờ, giỏ một xưởng/đơn, shippingFee snapshot 30.000 VND và totalAmount gồm phí. Khi xưởng xác nhận BANK_TRANSFER, buyer có 24 giờ để thanh toán và ARTISAN thêm 48 giờ để ghi nhận khoản đã đối chiếu; hết grace, worker tự hủy đơn CONFIRMED còn UNPAID và hoàn kho. BUYER hủy PENDING; ARTISAN hủy PENDING/CONFIRMED chưa trả tiền; ADMIN có action hủy riêng trước DELIVERED khi chưa trả tiền và phải ghi lý do. Hủy lặp trả đơn hiện tại, hoàn kho đúng một lần. BANK_TRANSFER chỉ PROCESSING sau PAID; ARTISAN xác minh chuyển khoản/COD thủ công, server ghi paidAt. Đơn PAID/REFUNDED không tự hủy/hoàn tiền. Xem chính xác điều kiện và CAS trong [TRANSACTION_LOCKING](TRANSACTION_LOCKING.md).
 
-ADMIN phải kiểm tra thực tế trước khi hủy; riêng SHIPPING cần xác minh khả năng thu hồi hàng/hoàn tồn trước khi gọi action. Mốc 48 giờ sau confirmedAt chỉ yêu cầu kiểm tra chuyển khoản thủ công, không auto-cancel CONFIRMED. Thuế, khuyến mãi, tính phí theo địa lý, cổng thanh toán, tracking/carrier và hoàn tiền tự động ngoài MVP. OrderAllocation vẫn là phần việc RFQ, không phải Order mua trực tiếp.
+ADMIN phải kiểm tra thực tế trước khi hủy; riêng SHIPPING cần xác minh khả năng thu hồi hàng/hoàn tồn trước khi gọi action. Backend không tự xác minh thời điểm ngân hàng nhận tiền; ARTISAN xác nhận thủ công trong hạn thanh toán cộng grace. Thuế, khuyến mãi, tính phí theo địa lý, cổng thanh toán, tracking/carrier và hoàn tiền tự động ngoài MVP. OrderAllocation vẫn là phần việc RFQ, không phải Order mua trực tiếp.
 
 ## 7. Migration và bàn giao D7
 
