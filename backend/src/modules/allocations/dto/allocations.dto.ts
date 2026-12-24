@@ -52,7 +52,7 @@ export class AllocateWorkshopsDto extends VersionedDto {
   items: WorkshopAllocationItemDto[];
 }
 
-/** Buyer chỉ chọn báo giá. Admin phân bổ riêng sau khi chấp nhận. */
+/** Chọn báo giá trước khi người mua phân bổ số lượng. */
 export class AcceptBidsDto extends VersionedDto {
   @IsArray()
   @ArrayMinSize(1)

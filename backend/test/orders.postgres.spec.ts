@@ -737,14 +737,9 @@ describe.skipIf(!databaseUrl)(
                 .post(path + '/accept')
                 .set('Authorization', token)
                 .send({ version, bidIds: items.map((x) => x.bidId) });
-            const allocate = (
-              items: unknown,
-              version = 4,
-              token = adminToken,
-              i = 0,
-            ) =>
+            const allocate = (items: unknown, version = 4, token = a, i = 0) =>
               api(i)
-                .post('/api/admin/rfqs/' + id + '/allocations')
+                .post(path + '/assignments')
                 .set('Authorization', token)
                 .send({ version, items });
             const assigned = () =>
@@ -762,11 +757,56 @@ describe.skipIf(!databaseUrl)(
               left = (await submit(0, owner, offer).expect(201)).body.id;
               right = (await submit(1, other, offer).expect(201)).body.id;
             });
-            const start = (items: unknown, version = 4, token = adminToken) =>
+            const start = (items: unknown, version = 4, token = a) =>
               api(0)
                 .post(path + '/allocations')
                 .set('Authorization', token)
                 .send({ version, items });
+            it('lets only the buyer revise the selection and checks eligibility again at production', async () => {
+              const select = (version: number, bidId: string, token = a) =>
+                api(0)
+                  .put(path + '/selection')
+                  .set('Authorization', token)
+                  .send({ version, items: [item(bidId)] });
+              await select(3, left, adminToken).expect(403);
+              await select(3, left, b).expect(403);
+              await select(3, left).expect(200);
+              await select(3, right).expect(409);
+              await select(4, right).expect(200);
+              expect(await assigned()).toMatchObject([item(right)]);
+              const workshop = (
+                await clients[0].bid.findUniqueOrThrow({ where: { id: right } })
+              ).workshopId;
+              await clients[0].workshop.update({
+                where: { id: workshop },
+                data: { approvalStatus: 'REJECTED' },
+              });
+              await api(0)
+                .patch(path + '/status')
+                .set('Authorization', a)
+                .send({ version: 5, status: 'IN_PRODUCTION' })
+                .expect(409);
+              await select(5, right).expect(409);
+              await select(5, left).expect(200);
+              await api(0)
+                .patch(path + '/status')
+                .set('Authorization', a)
+                .send({ version: 6, status: 'IN_PRODUCTION' })
+                .expect(200);
+              await select(7, left).expect(409);
+            });
+            it('blocks assignment after an accepted artisan is locked', async () => {
+              await accept([item(left)]).expect(201);
+              await clients[0].user.update({
+                where: { id: fixture.artisanId },
+                data: { status: 'LOCKED' },
+              });
+              await allocate([item(left)]).expect(409);
+              await start([
+                { workshopId: fixture.workshopId, allocatedQuantity: 30 },
+              ]).expect(409);
+              expect(await assigned()).toEqual([]);
+            });
             it('rejects a workshop whose quotation was rejected for this RFQ', async () => {
               await accept([item(left)]).expect(201);
               const rejected = await clients[0].bid.findUniqueOrThrow({
@@ -831,7 +871,8 @@ describe.skipIf(!databaseUrl)(
                 data: { offeredQuantity: 12 },
               });
               await accept([item(left), item(right)]).expect(201);
-              await start(split, 4, a).expect(403);
+              await start(split, 4, adminToken).expect(403);
+              await start(split, 4, b).expect(403);
               await start(split, 3).expect(409);
               for (const invalid of [
                 [],
@@ -931,13 +972,12 @@ describe.skipIf(!databaseUrl)(
                 await check('IN_PRODUCTION', 7, 'COMPLETED', 'IN_PRODUCTION');
                 await progress(second, other).expect(200);
                 await complete(8, owner).expect(403);
+                await complete(8, adminToken).expect(403);
                 await complete(8, b).expect(403);
                 await complete(7).expect(409);
-                const results = await race(
-                  complete(8),
-                  complete(8, adminToken, 1),
-                  { rfqId: id },
-                );
+                const results = await race(complete(8), complete(8, a, 1), {
+                  rfqId: id,
+                });
                 expect(statuses(results)).toEqual([200, 409]);
                 await check('DELIVERED', 9, 'COMPLETED');
                 const delivered = await state();
@@ -1143,9 +1183,11 @@ describe.skipIf(!databaseUrl)(
               });
               await accept([item(left)]).expect(400);
               await accept([item(left), item(right)]).expect(201);
-              await allocate([item(left, 10), item(right, 20)], 4, a).expect(
-                403,
-              );
+              await allocate(
+                [item(left, 10), item(right, 20)],
+                4,
+                adminToken,
+              ).expect(403);
               await allocate([item(left, 10), item(right, 20)], 3).expect(409);
               for (const bad of [
                 [],
@@ -1220,7 +1262,7 @@ describe.skipIf(!databaseUrl)(
                 expect(await assigned()).toEqual([]);
                 const plans = await race(
                   allocate([item(winner)]),
-                  allocate([item(winner)], 4, adminToken, 1),
+                  allocate([item(winner)], 4, a, 1),
                   { rfqId: id },
                 );
                 expect(statuses(plans)).toEqual([201, 409]);

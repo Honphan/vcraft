@@ -25,7 +25,7 @@ it('RFQ-02 bản đã gửi không cho phép sửa', async () => {
     version: 1,
   });
 });
-it('RFQ-06 chỉ admin phân bổ đủ tổng và không vượt năng lực xưởng', async () => {
+it('RFQ-06 chỉ chủ RFQ phân bổ đủ tổng và không vượt năng lực xưởng', async () => {
   const { id, bidId } = await c.bidding();
   await c
     .api()
@@ -45,14 +45,14 @@ it('RFQ-06 chỉ admin phân bổ đủ tổng và không vượt năng lực x�
     .patch('/api/rfqs/' + id + '/status')
     .set('Authorization', c.auth.admin)
     .send({ version: 3, status: 'IN_PRODUCTION' })
-    .expect(409);
-  const allocate = (allocatedQuantity: number, token = c.auth.admin) =>
+    .expect(403);
+  const allocate = (allocatedQuantity: number, token = c.auth.buyer) =>
     c
       .api()
-      .post('/api/admin/rfqs/' + id + '/allocations')
+      .post('/api/rfqs/' + id + '/assignments')
       .set('Authorization', token)
       .send({ version: 3, items: [{ bidId, allocatedQuantity }] });
-  for (const actor of [c.auth.buyer, c.auth.owner])
+  for (const actor of [c.auth.admin, c.auth.owner, c.auth.other])
     await allocate(10, actor).expect(403);
   for (const quantity of [9, 11]) await allocate(quantity).expect(400);
   expect(await c.state(id)).toMatchObject({
@@ -62,8 +62,8 @@ it('RFQ-06 chỉ admin phân bổ đủ tổng và không vượt năng lực x�
   });
   await c
     .api()
-    .get('/api/admin/rfqs/' + id + '/accepted-bids')
-    .set('Authorization', c.auth.admin)
+    .get('/api/rfqs/' + id + '/accepted-bids')
+    .set('Authorization', c.auth.buyer)
     .expect(200);
   await allocate(10).expect(201);
   expect(await c.state(id)).toMatchObject({
@@ -107,7 +107,7 @@ it('Chia 10 sản phẩm cho hai xưởng và chỉ xác nhận giao một lần
   await c
     .api()
     .post(path + '/allocations')
-    .set('Authorization', c.auth.admin)
+    .set('Authorization', c.auth.buyer)
     .send({ version: 4, items })
     .expect(201);
   const rfq = await c.state(id);
