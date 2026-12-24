@@ -1,3 +1,4 @@
+import L from 'leaflet'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
@@ -180,5 +181,53 @@ describe('Xưởng tranh, Chọn tọa độ bản đồ & Trang truy xuất QR'
     expect(screen.getByText(/Chứng thực nguồn gốc/i)).toBeInTheDocument()
     expect(screen.getByText('DH-2026-001')).toBeInTheDocument()
     expect(screen.getByText('Quét điệp 2 nước')).toBeInTheDocument()
+  })
+
+  it('tự cập nhật tâm bản đồ LocationPickerMap khi hồ sơ xưởng tải xong và khi sửa tọa độ', async () => {
+    let resolveWorkshop!: (w: Workshop) => void
+    vi.spyOn(workshopsApi, 'mine').mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveWorkshop = resolve
+        }),
+    )
+    const setViewSpy = vi.spyOn(L.Map.prototype, 'setView')
+
+    renderRoutes('/artisan/profile')
+
+    // Bản đồ khởi tạo ban đầu ở tâm làng Đông Hồ khi hồ sơ chưa tải xong
+    await waitFor(() => {
+      expect(setViewSpy).toHaveBeenCalled()
+    })
+    setViewSpy.mockClear()
+
+    // Hồ sơ xưởng tải về với tọa độ nằm xa làng Đông Hồ
+    resolveWorkshop({
+      ...mockWorkshop,
+      latitude: '21.0285',
+      longitude: '105.8542',
+    })
+
+    expect(await screen.findByDisplayValue('21.0285')).toBeInTheDocument()
+    await waitFor(() => {
+      expect(setViewSpy).toHaveBeenCalledWith(
+        [21.0285, 105.8542],
+        expect.any(Number),
+        expect.objectContaining({ animate: true }),
+      )
+    })
+
+    // Khi nghệ nhân nhập tọa độ mới vào form, bản đồ tiếp tục di chuyển tâm theo
+    setViewSpy.mockClear()
+    fireEvent.change(screen.getByLabelText(/Vĩ độ/i), { target: { value: '16.0544' } })
+    fireEvent.change(screen.getByLabelText(/Kinh độ/i), { target: { value: '108.2022' } })
+
+    await waitFor(() => {
+      expect(setViewSpy).toHaveBeenCalledWith(
+        [16.0544, 108.2022],
+        expect.any(Number),
+        expect.objectContaining({ animate: true }),
+      )
+    })
   })
 })
