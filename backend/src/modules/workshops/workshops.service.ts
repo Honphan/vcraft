@@ -1,3 +1,5 @@
+import type { AuthUser } from '../../common/types/auth-user.js';
+import { uploadGallery, workshopAccess } from '../../storage/gallery-upload.js';
 import {
   ConflictException,
   Injectable,
@@ -5,7 +7,7 @@ import {
 } from '@nestjs/common';
 import { paginate } from '../../common/dto/paginated-response.js';
 import { uniqueSlug } from '../../common/utils/slugify.js';
-import type { Prisma } from '../../generated/prisma/client.js';
+import { Prisma } from '../../generated/prisma/client.js';
 import { UserStatus, WorkshopApproval } from '../../generated/prisma/enums.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { ImageProcessingService } from '../../storage/image-processing.service.js';
@@ -124,30 +126,36 @@ export class WorkshopsService {
     });
   }
 
-  async addImages(ownerId: string, files: Express.Multer.File[]) {
-    const workshop = await this.requireOwnWorkshop(ownerId);
-    const start = await this.prisma.workshopImage.count({
-      where: { workshopId: workshop.id },
+  async addImages(
+    user: AuthUser,
+    files: Express.Multer.File[],
+    workshopId?: string,
+  ) {
+    const id = workshopId ?? (await this.requireOwnWorkshop(user.id)).id;
+    const where = { workshopId: id };
+    return uploadGallery(this.prisma, this.images, files, {
+      parent: Prisma.sql`SELECT w.id FROM workshops w WHERE w.id=${id}::uuid AND ${workshopAccess(user)}`,
+      folder: `workshops/${id}`,
+      limit: 10,
+      orders: (db) =>
+        db.workshopImage.findMany({ where, select: { sortOrder: true } }),
+      save: async (tx, rows) => {
+        await tx.workshopImage.createMany({
+          data: rows.map((row) => ({ ...row, ...where })),
+        });
+
+        return tx.workshop.findUniqueOrThrow({
+          where: { id },
+          include: { images: { orderBy: { sortOrder: 'asc' } } },
+        });
+      },
     });
-    const processed = await Promise.all(
-      files.map((f) =>
-        this.images.processAndStore(f, `workshops/${workshop.id}`),
-      ),
-    );
-    await this.prisma.workshopImage.createMany({
-      data: processed.map((img, i) => ({
-        workshopId: workshop.id,
-        cloudinaryPublicId: img.key,
-        url: img.url,
-        sortOrder: start + i,
-      })),
-    });
-    return this.findMine(ownerId);
   }
 
   async removeImage(ownerId: string, imageId: string) {
     const workshop = await this.requireOwnWorkshop(ownerId);
     const image = await this.prisma.workshopImage.findFirst({
+      select: { id: true, cloudinaryPublicId: true },
       where: { id: imageId, workshopId: workshop.id },
     });
     if (!image) throw new NotFoundException('Không tìm thấy ảnh');
@@ -166,7 +174,9 @@ export class WorkshopsService {
       this.prisma.workshop.findMany({
         where,
         include: {
-          owner: { select: { id: true, email: true, fullName: true, status: true } },
+          owner: {
+            select: { id: true, email: true, fullName: true, status: true },
+          },
         },
         orderBy: { createdAt: 'desc' },
         skip: query.skip,
@@ -177,7 +187,7 @@ export class WorkshopsService {
     return paginate(items, total, query.page, query.limit);
   }
 
-  /** Duyệt xưởng; khi APPROVED thì kích hoạt luôn tài khoản chủ xưởng. */
+  /** Chỉ kích hoạt chủ xưởng đang chờ duyệt, giữ nguyên tài khoản bị khóa. */
   review(id: string, adminId: string, dto: ReviewWorkshopDto) {
     return this.prisma.$transaction(async (tx) => {
       const workshop = await tx.workshop.update({
@@ -189,8 +199,8 @@ export class WorkshopsService {
         },
       });
       if (dto.approvalStatus === WorkshopApproval.APPROVED) {
-        await tx.user.update({
-          where: { id: workshop.ownerId },
+        await tx.user.updateMany({
+          where: { id: workshop.ownerId, status: UserStatus.PENDING },
           data: { status: UserStatus.ACTIVE },
         });
       }

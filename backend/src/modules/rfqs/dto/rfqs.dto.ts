@@ -1,6 +1,7 @@
-import { PartialType } from '@nestjs/swagger';
+import { IntersectionType, PartialType } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
+  ArrayMinSize,
   ArrayUnique,
   IsArray,
   IsDate,
@@ -9,11 +10,11 @@ import {
   IsInt,
   IsOptional,
   IsString,
-  IsUrl,
   IsUUID,
   MaxLength,
   Min,
   MinLength,
+  ValidateIf,
 } from 'class-validator';
 import { PaginationQueryDto } from '../../../common/dto/pagination-query.dto.js';
 import { RfqStatus } from '../../../generated/prisma/enums.js';
@@ -48,27 +49,28 @@ export class CreateRfqDto {
   @IsString()
   @MaxLength(400)
   deliveryAddress?: string;
-
-  @IsOptional()
-  @IsUrl({ require_tld: false })
-  referenceImageUrl?: string;
 }
-
-export class UpdateRfqDto extends PartialType(CreateRfqDto) {}
 
 /** Mọi thao tác đổi trạng thái đều gửi kèm version đang thấy (optimistic lock). */
 export class VersionedDto {
-  @Type(() => Number)
   @IsInt()
   @Min(0)
   version: number;
 }
 
+export class UpdateRfqDto extends IntersectionType(
+  PartialType(CreateRfqDto),
+  VersionedDto,
+) {}
+
 export class SendRfqDto extends VersionedDto {
-  /** Xưởng được mời. Để trống = hệ thống tự chọn xưởng phù hợp. */
-  @IsOptional()
+  /** Chỉ tự chọn khi không truyền workshopIds. */
+  @ValidateIf((_object, value: unknown) => value !== undefined)
   @IsArray()
-  @ArrayUnique()
+  @ArrayMinSize(1)
+  @ArrayUnique((id: unknown) =>
+    typeof id === 'string' ? id.toLowerCase() : id,
+  )
   @IsUUID('all', { each: true })
   workshopIds?: string[];
 }

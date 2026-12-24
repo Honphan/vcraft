@@ -1,4 +1,10 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Readable } from 'node:stream';
+import { CloudinaryCleanup } from './cloudinary-cleanup.js';
+import {
+  Injectable,
+  BadGatewayException,
+  NotFoundException,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { v2 as cloudinary } from 'cloudinary';
 import type { StorageProvider, StoredFile } from './storage.provider.js';
@@ -13,6 +19,7 @@ export interface CloudinaryClientLike {
   uploader: {
     upload_stream: (
       options: {
+        type?: 'authenticated';
         public_id?: string;
         resource_type?: 'image' | 'auto' | 'raw' | 'video';
         format?: string;
@@ -26,13 +33,19 @@ export interface CloudinaryClientLike {
     ) => NodeJS.WritableStream;
     destroy: (
       publicId: string,
-      options?: { resource_type?: 'image' | 'raw' | 'video'; invalidate?: boolean },
+      options?: {
+        type?: 'authenticated';
+        resource_type?: 'image' | 'raw' | 'video';
+        invalidate?: boolean;
+      },
     ) => Promise<{ result?: string }>;
   };
   url: (
     publicId: string,
     options?: {
       secure?: boolean;
+      type?: 'authenticated';
+      sign_url?: boolean;
       resource_type?: 'image' | 'raw' | 'video';
       format?: string;
     },
@@ -65,13 +78,14 @@ export function toCloudinaryPublicId(key: string, folder = ''): string {
 /** Lưu ảnh lên Cloudinary thông qua StorageProvider interface. */
 @Injectable()
 export class CloudinaryStorageProvider implements StorageProvider {
-  private readonly logger = new Logger(CloudinaryStorageProvider.name);
+  private readonly cleanup: CloudinaryCleanup;
   private readonly folder: string;
   private readonly client: CloudinaryClientLike;
 
   constructor(
     config: ConfigService,
     client: CloudinaryClientLike = cloudinary as unknown as CloudinaryClientLike,
+    cleanupDirectory?: string,
   ) {
     this.client = client;
     const cloudName = config.get<string>('storage.cloudinary.cloudName') ?? '';
@@ -85,6 +99,16 @@ export class CloudinaryStorageProvider implements StorageProvider {
       );
     }
 
+    this.cleanup = new CloudinaryCleanup(
+      cloudName,
+      (publicId, authenticated) =>
+        this.client.uploader.destroy(publicId, {
+          ...(authenticated ? { type: 'authenticated' as const } : {}),
+          resource_type: 'image',
+          invalidate: true,
+        }),
+      cleanupDirectory,
+    );
     this.client.config({
       cloud_name: cloudName,
       api_key: apiKey,
@@ -93,53 +117,102 @@ export class CloudinaryStorageProvider implements StorageProvider {
     });
   }
 
-  async put(key: string, data: Buffer, _contentType: string): Promise<StoredFile> {
-    const publicId = toCloudinaryPublicId(key, this.folder);
-    const result = await new Promise<{ secure_url?: string; url?: string }>(
-      (resolve, reject) => {
-        const stream = this.client.uploader.upload_stream(
-          {
-            public_id: publicId,
-            resource_type: 'image',
-            format: 'webp',
-            overwrite: true,
-            invalidate: true,
-          },
-          (error, uploadResult) => {
-            if (error) {
-              const message =
-                error instanceof Error
-                  ? error.message
-                  : typeof error === 'string'
-                    ? error
-                    : JSON.stringify(error);
-              reject(error instanceof Error ? error : new Error(message));
-              return;
-            }
-            if (!uploadResult) {
-              reject(new Error(`Cloudinary không trả về kết quả cho ${publicId}`));
-              return;
-            }
-            resolve(uploadResult);
-          },
-        );
-        stream.end(data);
-      },
-    );
-
-    const url = result.secure_url ?? result.url ?? this.publicUrl(key);
-    return { key, url };
+  onModuleInit() {
+    return this.cleanup.onModuleInit();
+  }
+  onModuleDestroy() {
+    return this.cleanup.onModuleDestroy();
   }
 
-  async delete(key: string): Promise<void> {
+  async put(
+    key: string,
+    data: Buffer,
+    _contentType: string,
+  ): Promise<StoredFile> {
+    const result = await this.upload(key, data, false);
+    return {
+      key,
+      publicId: result.public_id,
+      url: result.secure_url ?? this.publicUrl(key),
+    };
+  }
+
+  async putPrivate(key: string, data: Buffer) {
+    const result = await this.upload(key, data, true);
+    return { key, publicId: result.public_id };
+  }
+
+  private async upload(key: string, data: Buffer, authenticated: boolean) {
+    const publicId = toCloudinaryPublicId(key, this.folder);
+    const result = await new Promise<{
+      public_id: string;
+      secure_url?: string;
+      url?: string;
+    }>((resolve, reject) => {
+      const stream = this.client.uploader.upload_stream(
+        {
+          ...(authenticated ? { type: 'authenticated' as const } : {}),
+          public_id: publicId,
+          resource_type: 'image',
+          format: 'webp',
+          overwrite: true,
+          invalidate: true,
+        },
+        (error, uploadResult) => {
+          if (error || !uploadResult) {
+            reject(new BadGatewayException('Cloudinary không nhận được ảnh'));
+            return;
+          }
+          resolve(uploadResult);
+        },
+      );
+      stream.once('error', () =>
+        reject(new BadGatewayException('Cloudinary không nhận được ảnh')),
+      );
+      stream.end(data);
+    });
+
+    return result;
+  }
+
+  delete(key: string, authenticated = false) {
+    return this.cleanup.enqueue(
+      toCloudinaryPublicId(key, this.folder),
+      authenticated,
+    );
+  }
+
+  async readPrivate(key: string) {
+    const publicId = toCloudinaryPublicId(key, this.folder);
     try {
-      const publicId = toCloudinaryPublicId(key, this.folder);
-      await this.client.uploader.destroy(publicId, {
+      const url = this.client.url(publicId, {
+        type: 'authenticated',
+        sign_url: true,
+        secure: true,
+        format: 'webp',
         resource_type: 'image',
-        invalidate: true,
       });
-    } catch (err) {
-      this.logger.warn(`Không xoá được ảnh Cloudinary ${key}: ${String(err)}`);
+      const response = await fetch(url, {
+        redirect: 'error',
+        headers: { Accept: 'image/webp' },
+        signal: AbortSignal.timeout(20_000),
+      });
+      if (
+        !response.ok ||
+        !response.body ||
+        response.headers.get('content-type')?.split(';')[0] !== 'image/webp'
+      ) {
+        await response.body?.cancel();
+        if ([401, 403, 404].includes(response.status))
+          throw new NotFoundException('Không tìm thấy ảnh');
+        throw new BadGatewayException();
+      }
+      return Readable.fromWeb(
+        response.body as import('node:stream/web').ReadableStream<Uint8Array>,
+      );
+    } catch (error) {
+      if (error instanceof NotFoundException) throw error;
+      throw new BadGatewayException('Không đọc được ảnh từ Cloudinary');
     }
   }
 
