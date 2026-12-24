@@ -1,4 +1,12 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+} from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
 import { Roles } from '../../common/decorators/roles.decorator.js';
@@ -6,7 +14,11 @@ import type { AuthUser } from '../../common/types/auth-user.js';
 import { UserRole } from '../../generated/prisma/enums.js';
 import { RfqsService } from '../rfqs/rfqs.service.js';
 import { AllocationsService } from './allocations.service.js';
-import { AcceptBidsDto, UpdateAllocationStatusDto } from './dto/allocations.dto.js';
+import {
+  AcceptBidsDto,
+  AllocateBidsDto,
+  UpdateAllocationStatusDto,
+} from './dto/allocations.dto.js';
 
 @ApiTags('allocations (điều phối đơn)')
 @ApiBearerAuth()
@@ -27,13 +39,28 @@ export class AllocationsController {
     return this.allocations.accept(userId, rfqId, dto);
   }
 
+  @Roles(UserRole.ADMIN)
+  @Get('admin/rfqs/:rfqId/accepted-bids')
+  acceptedBids(@Param('rfqId', ParseUUIDPipe) rfqId: string) {
+    return this.allocations.acceptedBids(rfqId);
+  }
+
+  @Roles(UserRole.ADMIN)
+  @Post('admin/rfqs/:rfqId/allocations')
+  allocate(
+    @Param('rfqId', ParseUUIDPipe) rfqId: string,
+    @Body() dto: AllocateBidsDto,
+  ) {
+    return this.allocations.allocate(rfqId, dto);
+  }
+
   @Get('rfqs/:rfqId/allocations')
   async listForRfq(
     @CurrentUser() user: AuthUser,
     @Param('rfqId', ParseUUIDPipe) rfqId: string,
   ) {
     await this.rfqs.findOne(user, rfqId); // kiểm tra quyền xem RFQ
-    return this.allocations.listForRfq(rfqId);
+    return this.allocations.listForRfq(rfqId, user);
   }
 
   @Roles(UserRole.ARTISAN)

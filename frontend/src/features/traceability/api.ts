@@ -1,11 +1,18 @@
 import { api } from '@/lib/api-client'
-import type { ProductionBatch, ProductionStep, TraceData } from '@/types/api'
-import type { StepKind } from '@/types/enums'
+import type { ImageAsset, ProductionBatch, ProductionStep, TraceData } from '@/types/api'
+import type { BatchStatus, StepKind } from '@/types/enums'
 
 export interface CreateBatchInput {
   artworkId: string
   quantity: number
   batchCode?: string
+  publicVisible?: boolean
+}
+
+export interface UpdateBatchInput {
+  quantity?: number
+  status?: BatchStatus
+  publicVisible?: boolean
 }
 
 export interface CreateStepInput {
@@ -24,12 +31,16 @@ export const traceabilityApi = {
   mine: () => api.get<ProductionBatch[]>('/batches').then((r) => r.data),
   byId: (id: string) => api.get<ProductionBatch>(`/batches/${id}`).then((r) => r.data),
   create: (body: CreateBatchInput) => api.post<ProductionBatch>('/batches', body).then((r) => r.data),
+  update: (id: string, body: UpdateBatchInput) =>
+    api.patch<ProductionBatch>(`/batches/${id}`, body).then((r) => r.data),
   addStep: (batchId: string, body: CreateStepInput) =>
     api.post<ProductionStep>(`/batches/${batchId}/steps`, body).then((r) => r.data),
+  removeStep: (batchId: string, stepId: string) =>
+    api.delete(`/batches/${batchId}/steps/${stepId}`),
   uploadStepImages: (batchId: string, stepId: string, files: File[]) => {
     const form = new FormData()
     files.forEach((f) => form.append('images', f))
-    return api.post(`/batches/${batchId}/steps/${stepId}/images`, form).then((r) => r.data)
+    return api.post<ImageAsset[]>(`/batches/${batchId}/steps/${stepId}/images`, form).then((r) => r.data)
   },
   /** Ảnh QR (PNG) — trả về object URL để hiển thị / tải về */
   qrObjectUrl: async (batchId: string) => {

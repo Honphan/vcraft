@@ -311,6 +311,7 @@ model ProductionStep {
 }
 
 model ProductionStepImage {
+  legacyUrl         String? @map("legacy_url") @db.Text @ignore
   id                 String  @id @default(uuid()) @db.Uuid
   stepId             String  @map("step_id") @db.Uuid
   cloudinaryPublicId String  @unique @map("cloudinary_public_id") @db.VarChar(220)
@@ -335,6 +336,8 @@ model Rfq {
   quantity          Int
   requiredDate      DateTime? @map("required_date") @db.Date
   deliveryAddress   String?   @map("delivery_address") @db.VarChar(400)
+  legacyReferenceImageUrl String? @map("legacy_reference_image_url") @db.Text @ignore
+  referenceImagePublicId String? @map("reference_image_public_id") @db.VarChar(220)
   referenceImageUrl String?   @map("reference_image_url") @db.Text
   status            RfqStatus @default(DRAFT)
   /// Optimistic lock: mọi lần đổi trạng thái phải kèm version hiện tại
@@ -438,12 +441,33 @@ model Order {
   buyer    User        @relation(fields: [buyerId], references: [id], onDelete: Restrict)
   workshop Workshop    @relation(fields: [workshopId], references: [id], onDelete: Restrict)
   items    OrderItem[]
+  refunds  OrderRefund[]
 
   @@unique([buyerId, idempotencyKey])
   @@index([buyerId, createdAt])
   @@index([workshopId, status])
   @@index([status, expiresAt])
   @@map("orders")
+}
+
+/// Nhật ký hoàn toàn bộ tiền. Mỗi đơn chỉ có một yêu cầu đang chờ.
+model OrderRefund {
+  id             String    @id @default(uuid()) @db.Uuid
+  orderId        String    @map("order_id") @db.Uuid
+  requestedBy    String    @map("requested_by") @db.Uuid
+  requestedAt    DateTime  @default(now()) @map("requested_at")
+  reason         String    @db.VarChar(500)
+  resolvedBy     String?   @map("resolved_by") @db.Uuid
+  resolvedAt     DateTime? @map("resolved_at")
+  rejection      String?   @db.VarChar(500)
+  reference      String?   @unique @db.VarChar(160)
+  amount         Decimal?  @db.Decimal(14, 2)
+  goodsReturned  Boolean   @default(false) @map("goods_returned")
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Restrict)
+
+  @@index([orderId, requestedAt])
+  @@map("order_refunds")
 }
 
 /// Snapshot đơn giá/thành tiền; service gộp hoặc từ chối artwork trùng trong request.
