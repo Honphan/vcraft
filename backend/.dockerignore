@@ -12,3 +12,5 @@ uploads
 CLAUDE.md
 Dockerfile
 .dockerignore
+payment-receipts
+cloudinary-cleanup
