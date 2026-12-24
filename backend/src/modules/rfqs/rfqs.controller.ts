@@ -135,7 +135,7 @@ export class RfqsController {
     return this.rfqs.send(userId, id, dto);
   }
 
-  @Roles(UserRole.BUYER, UserRole.ADMIN)
+  @Roles(UserRole.BUYER)
   @Post(':id/complete')
   @HttpCode(HttpStatus.OK)
   complete(

@@ -1745,7 +1745,6 @@ paths:
         - rfqs (yêu cầu báo giá)
       x-roles:
         - BUYER
-        - ADMIN
   /api/rfqs/{id}/status:
     patch:
       operationId: RfqsController_changeStatus
@@ -1931,7 +1930,45 @@ paths:
         - allocations (điều phối đơn)
       x-roles:
         - BUYER
-  /api/admin/rfqs/{rfqId}/accepted-bids:
+  /api/rfqs/{rfqId}/selection:
+    put:
+      operationId: AllocationsController_select
+      parameters:
+        - name: rfqId
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AllocateBidsDto'
+      responses:
+        '200':
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          description: Tham số hoặc dữ liệu không hợp lệ
+        '401':
+          description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
+        '403':
+          description: Không có quyền thực hiện thao tác
+        '404':
+          description: Không tìm thấy tài nguyên trong phạm vi được phép
+        '409':
+          description: Xung đột trạng thái hoặc dữ liệu
+      security:
+        - bearer: []
+      tags:
+        - allocations (điều phối đơn)
+      x-roles:
+        - BUYER
+  /api/rfqs/{rfqId}/accepted-bids:
     get:
       operationId: AllocationsController_acceptedBids
       parameters:
@@ -1956,8 +1993,8 @@ paths:
       tags:
         - allocations (điều phối đơn)
       x-roles:
-        - ADMIN
-  /api/admin/rfqs/{rfqId}/allocations:
+        - BUYER
+  /api/rfqs/{rfqId}/assignments:
     post:
       operationId: AllocationsController_allocate
       parameters:
@@ -1994,7 +2031,7 @@ paths:
       tags:
         - allocations (điều phối đơn)
       x-roles:
-        - ADMIN
+        - BUYER
   /api/rfqs/{rfqId}/allocations:
     post:
       operationId: AllocationsController_allocateWorkshops
@@ -2032,7 +2069,7 @@ paths:
       tags:
         - allocations (điều phối đơn)
       x-roles:
-        - ADMIN
+        - BUYER
     get:
       operationId: AllocationsController_listForRfq
       parameters:

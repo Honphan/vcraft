@@ -14,7 +14,11 @@ import {
   RfqStatus,
   UserRole,
 } from '../../generated/prisma/enums.js';
-import { lockRfq, type LockedRfq } from './rfq-lock.js';
+import {
+  lockRfq,
+  requireEligibleWorkshops,
+  type LockedRfq,
+} from './rfq-lock.js';
 import { ImageProcessingService } from '../../storage/image-processing.service.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { WorkshopsService } from '../workshops/workshops.service.js';
@@ -250,7 +254,7 @@ export class RfqsService {
     return this.prisma.$transaction(async (tx) => {
       const rfq = await lockRfq(tx, id);
       if (
-        user.role !== UserRole.ADMIN &&
+        !(user.role === UserRole.ADMIN && dto.status === RfqStatus.CANCELLED) &&
         (user.role !== UserRole.BUYER || rfq.buyerId !== user.id)
       )
         throw new ForbiddenException();
@@ -300,6 +304,7 @@ export class RfqsService {
           );
         return;
       }
+      await requireEligibleWorkshops(tx, [...accepted]);
       if (rows.some((row) => row.status !== AllocationStatus.ASSIGNED))
         throw new ConflictException(
           'Có phần việc không ở trạng thái đã phân bổ',
