@@ -40,21 +40,27 @@ export class BidsService {
           'Xưởng chưa được mời hoặc không đủ điều kiện báo giá',
         );
       this.requireOpen(rfq);
-      const [bid] = await tx.bid.createManyAndReturn({
-        data: [
-          {
-            rfqId,
-            workshopId: workshop.id,
-            unitPrice: dto.unitPrice,
-            offeredQuantity: dto.offeredQuantity,
-            leadDays: dto.leadDays,
-            message: dto.message,
-          },
-        ],
-        skipDuplicates: true,
+      // RFQ đã được khóa. Chỉ mở lại báo giá đã rút, giữ nguyên liên kết và ID.
+      const workshopId = workshop.id;
+      const existing = await tx.bid.findUnique({
+        where: { rfqId_workshopId: { rfqId, workshopId } },
+        select: { id: true, status: true },
       });
-      if (!bid)
+      if (existing && existing.status !== BidStatus.WITHDRAWN)
         throw new ConflictException('Xưởng đã gửi báo giá cho yêu cầu này');
+      const data = {
+        unitPrice: dto.unitPrice,
+        offeredQuantity: dto.offeredQuantity,
+        leadDays: dto.leadDays,
+        message: dto.message ?? null,
+        status: BidStatus.SUBMITTED,
+      };
+      const bid = existing
+        ? await tx.bid.update({
+            where: { id: existing.id, status: BidStatus.WITHDRAWN },
+            data,
+          })
+        : await tx.bid.create({ data: { rfqId, workshopId, ...data } });
       if (rfq.status === RfqStatus.SENT) {
         await this.rfqs.transition(
           tx,

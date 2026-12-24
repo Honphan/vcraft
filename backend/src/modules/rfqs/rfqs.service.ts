@@ -284,7 +284,15 @@ export class RfqsService {
       FROM order_allocations a JOIN bids b ON b.id = a.bid_id
       WHERE b.rfq_id = ${rfq.id}::uuid ORDER BY a.id FOR UPDATE OF a
     `;
-    if (target !== RfqStatus.CANCELLED) {
+    if (target === RfqStatus.CANCELLED) {
+      await tx.bid.updateMany({
+        where: {
+          rfqId: rfq.id,
+          status: { in: [BidStatus.SUBMITTED, BidStatus.ACCEPTED] },
+        },
+        data: { status: BidStatus.CANCELLED },
+      });
+    } else {
       const accepted = new Set(
         bids.filter((b) => b.status === BidStatus.ACCEPTED).map((b) => b.id),
       );
@@ -344,7 +352,10 @@ export class RfqsService {
         where,
         include: {
           artwork: { select: { id: true, title: true, slug: true } },
-          bids: { where: { workshopId: workshop.id } },
+          bids: {
+            where: { workshopId: workshop.id },
+            include: { allocation: true },
+          },
         },
         orderBy: { sentAt: 'desc' },
         skip: query.skip,

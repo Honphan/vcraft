@@ -52,6 +52,7 @@ export const BidStatus = {
   ACCEPTED: 'ACCEPTED',
   REJECTED: 'REJECTED',
   WITHDRAWN: 'WITHDRAWN',
+  CANCELLED: 'CANCELLED',
 } as const
 export type BidStatus = (typeof BidStatus)[keyof typeof BidStatus]
 

@@ -217,7 +217,15 @@ export class OrdersService {
         throw new BadRequestException('Cần mã giao dịch chuyển khoản');
       if (order.status === 'CANCELLED' || order.paymentStatus === 'REFUNDED')
         throw stateConflict();
-      if (order.paymentStatus === 'PAID') return { order, fresh: false };
+      if (order.paymentStatus === 'PAID') {
+        if (
+          bank &&
+          order.paymentReference &&
+          order.paymentReference !== reference
+        )
+          throw new ConflictException('Đơn đã ghi nhận mã giao dịch khác');
+        return { order, fresh: false };
+      }
       const source = bank ? OrderStatus.CONFIRMED : OrderStatus.DELIVERED;
       if (order.status !== source) throw stateConflict();
       const paidAt = new Date();
@@ -231,7 +239,11 @@ export class OrdersService {
       });
       const updated = await tx.order.updateMany({
         where: { id, status: source, paymentStatus: PaymentStatus.UNPAID },
-        data: { paymentStatus: PaymentStatus.PAID, paidAt },
+        data: {
+          paymentStatus: PaymentStatus.PAID,
+          paidAt,
+          paymentReference: bank ? reference : null,
+        },
       });
       if (updated.count !== 1) throw stateConflict();
       return {
