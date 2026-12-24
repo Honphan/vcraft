@@ -168,6 +168,7 @@ export function useApi() {
         displayPrice: 100000,
         saleEnabled: true,
         status: 'PUBLISHED',
+        firstPublishedAt: new Date(),
         stockQuantity,
       },
     });
