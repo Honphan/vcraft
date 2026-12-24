@@ -17,12 +17,17 @@ x-backend-env: &backend-env
   JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-dev-refresh-secret-change-me-when-deploying}
   JWT_ACCESS_TTL: 15m
   JWT_REFRESH_TTL_DAYS: 7
-  CORS_ORIGIN: ${APP_URL:-http://localhost:8080}
+  CORS_ORIGIN: ${CORS_ORIGIN:-${APP_URL:-http://localhost:8080}}
+  TRUST_PROXY_HOPS: ${TRUST_PROXY_HOPS:-1}
+  COOKIE_SAME_SITE: ${COOKIE_SAME_SITE:-lax}
+  RATE_LOGIN: ${RATE_LOGIN:-10}
+  RATE_UPLOAD: ${RATE_UPLOAD:-20}
+  RATE_RFQ: ${RATE_RFQ:-10}
   # Link ảnh và mã QR trỏ về địa chỉ người dùng mở trong trình duyệt
   PUBLIC_BASE_URL: ${APP_URL:-http://localhost:8080}
   FRONTEND_URL: ${APP_URL:-http://localhost:8080}
   UPLOAD_DIR: uploads
-  MAX_UPLOAD_MB: 10
+  MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-10}
   STORAGE_DRIVER: ${STORAGE_DRIVER:-}
   CLOUDINARY_CLOUD_NAME: ${CLOUDINARY_CLOUD_NAME:-}
   CLOUDINARY_API_KEY: ${CLOUDINARY_API_KEY:-}

@@ -11,10 +11,6 @@ async function bootstrap() {
   const config = app.get(ConfigService);
 
   configureApi(app);
-  app.enableCors({
-    origin: config.get<string[]>('corsOrigins'),
-    credentials: true,
-  });
   app.enableShutdownHooks();
 
   // Ảnh do LocalStorageProvider lưu: http://localhost:3000/uploads/...
