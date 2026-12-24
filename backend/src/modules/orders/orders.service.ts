@@ -29,7 +29,12 @@ import { PrismaService } from '../../prisma/prisma.service.js';
 import { CreateOrderDto } from './dto/create-order.dto.js';
 import { CancelOrderDto } from './dto/cancel-order.dto.js';
 import { ConfirmPaymentDto } from './dto/confirm-payment.dto.js';
-import { overdueUnpaid } from './expiry-filter.js';
+import {
+  overdueUnpaid,
+  paymentConfirmationDeadline,
+  PENDING_CONFIRMATION_WINDOW_MS,
+  PAYMENT_WINDOW_MS,
+} from './expiry-filter.js';
 import { PaymentReceipts } from './payment-receipts.js';
 import type { AuthUser } from '../../common/types/auth-user.js';
 import { paginate } from '../../common/dto/paginated-response.js';
@@ -79,7 +84,6 @@ type CheckoutInput = Pick<
 
 const shippingFee = new Prisma.Decimal('30000.00');
 const maxMoney = new Prisma.Decimal('999999999999.99');
-const expiryMilliseconds = 24 * 60 * 60 * 1000;
 const maxAttempts = 3;
 
 @Injectable()
@@ -191,9 +195,19 @@ export class OrdersService {
         order.paymentStatus !== PaymentStatus.PAID
       )
         throw stateConflict();
+      const paymentExpiresAt =
+        action === 'confirm' &&
+        order.paymentMethod === PaymentMethod.BANK_TRANSFER &&
+        order.paymentStatus === PaymentStatus.UNPAID
+          ? new Date(now.getTime() + PAYMENT_WINDOW_MS)
+          : undefined;
       const updated = await tx.order.updateMany({
         where: { id, status: from, paymentStatus: order.paymentStatus },
-        data: { status: to, ...(action === 'confirm' && { confirmedAt: now }) },
+        data: {
+          status: to,
+          ...(action === 'confirm' && { confirmedAt: now }),
+          ...(paymentExpiresAt && { expiresAt: paymentExpiresAt }),
+        },
       });
       if (updated.count !== 1) throw stateConflict();
       return this.toResponse(
@@ -230,8 +244,14 @@ export class OrdersService {
       const source = bank ? OrderStatus.CONFIRMED : OrderStatus.DELIVERED;
       if (order.status !== source) throw stateConflict();
       const paidAt = new Date();
-      if (bank && order.expiresAt && order.expiresAt <= paidAt)
-        throw new ConflictException('Đơn đã hết hạn chuyển khoản');
+      if (
+        bank &&
+        order.expiresAt &&
+        paymentConfirmationDeadline(order.expiresAt) <= paidAt
+      )
+        throw new ConflictException(
+          'Đã quá thời hạn xác nhận giao dịch chuyển khoản',
+        );
       await this.receipts.prepare({
         orderId: order.id,
         actorId: ownerId,
@@ -418,7 +438,7 @@ export class OrdersService {
   }
 
   // Chỉ worker nội bộ được gọi nhánh hết hạn, không lấy actor từ request body.
-  async expirePending(id: string) {
+  async expireOverdue(id: string) {
     return Boolean(
       await this.cancelAndRestore(
         id,
@@ -706,7 +726,9 @@ export class OrdersService {
         shippingFee,
         totalAmount: new Prisma.Decimal(0),
         createdAt,
-        expiresAt: new Date(createdAt.getTime() + expiryMilliseconds),
+        expiresAt: new Date(
+          createdAt.getTime() + PENDING_CONFIRMATION_WINDOW_MS,
+        ),
         idempotencyKey,
         requestFingerprint,
       },

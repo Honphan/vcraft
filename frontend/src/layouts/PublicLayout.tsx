@@ -8,6 +8,7 @@ import { homePathFor, useLogout } from '@/features/auth/hooks'
 import { useModalDialog } from '@/hooks/useModalDialog'
 import { useAuthStore } from '@/stores/auth.store'
 import { useCartStore } from '@/stores/cart.store'
+import { UserRole } from '@/types/enums'
 
 const CartDrawer = React.lazy(() =>
   import('@/components/common/CartDrawer').then((m) => ({ default: m.CartDrawer })),
@@ -49,6 +50,7 @@ export function PublicLayout() {
   const hideFooter = location.pathname === '/login' || location.pathname === '/register'
   const drawerRef = React.useRef<HTMLDialogElement>(null)
   const user = useAuthStore((s) => s.user)
+  const canCreateRfq = !user || user.role === UserRole.BUYER
   const logout = useLogout()
   const items = useCartStore((s) => s.items)
   const isCartOpen = useCartStore((s) => s.isOpen)
@@ -102,6 +104,20 @@ export function PublicLayout() {
                   {item.label}
                 </NavLink>
               ))}
+              {canCreateRfq && (
+                <NavLink
+                  to="/buyer/rfqs/new"
+                  className={({ isActive }) =>
+                    `relative inline-flex min-h-10 items-center whitespace-nowrap text-sm font-medium transition-colors xl:text-[15px] ${
+                      isActive
+                        ? 'text-primary after:absolute after:inset-x-0 after:bottom-1 after:h-[1.5px] after:bg-primary'
+                        : 'text-foreground/85 hover:text-primary'
+                    }`
+                  }
+                >
+                  Đặt in sỉ
+                </NavLink>
+              )}
             </nav>
           </div>
 
@@ -275,11 +291,13 @@ export function PublicLayout() {
                 </Button>
               )}
             </div>
-            <Button asChild className="antique-btn antique-btn-primary h-10 w-full rounded-[3px]">
-              <Link to="/buyer/rfqs/new" onClick={() => setOpenDrawerAt(null)}>
-                Gửi yêu cầu đặt in sỉ (RFQ)
-              </Link>
-            </Button>
+            {canCreateRfq && (
+              <Button asChild className="antique-btn antique-btn-primary h-10 w-full rounded-[3px]">
+                <Link to="/buyer/rfqs/new" onClick={() => setOpenDrawerAt(null)}>
+                  Gửi yêu cầu đặt in sỉ (RFQ)
+                </Link>
+              </Button>
+            )}
           </div>
         </div>
       </dialog>

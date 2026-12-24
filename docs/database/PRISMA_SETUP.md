@@ -84,7 +84,7 @@ Các lệnh kiểm/format schema, sinh client đúng output và build backend; *
 
 Đối chiếu source: 16 model ánh xạ 16 bảng, 21 relation có FK; Order/OrderItem có **22/6 scalar field**; generator/import ESM giữ nguyên; ba migration nối tiếp từ nền 14 bảng. API v0.4/OpenAPI 3.0.3 v0.4.0 có **12 Orders operation planned**; response không echo idempotencyKey/requestFingerprint. Các điều kiện DB/service phân biệt trong [DB_DESIGN.md](DB_DESIGN.md), [API contract](../api/API_CONTRACT.md) và [TRANSACTION_LOCKING](TRANSACTION_LOCKING.md).
 
-Policy D6 phía service: giá snapshot + phí 30000, stock giảm khi tạo PENDING, idempotency theo buyer/key, CAS cancellation/restock một lần; PENDING UNPAID hết hạn 24h, CONFIRMED BANK UNPAID sau confirmedAt+48h chỉ rà soát thủ công. Artisan xác nhận tiền BANK khi CONFIRMED hoặc COD khi DELIVERED; PAID/REFUNDED không auto-cancel/refund. Cột/default/enum trong DB không tự thực thi các điều kiện này.
+Policy D6 phía service: giá snapshot + phí 30000, stock giảm khi tạo PENDING, idempotency theo buyer/key, CAS cancellation/restock một lần; PENDING UNPAID phải được xưởng xác nhận trong 24h. Khi xác nhận BANK_TRANSFER, buyer có 24h để thanh toán; xưởng có thêm 48h để ghi nhận tiền đã đối chiếu. Hết grace, worker tự hủy CONFIRMED BANK UNPAID và hoàn kho. COD chỉ được xác nhận đã thu khi DELIVERED; PAID/REFUNDED không auto-cancel/refund. Cột/default/enum trong DB không tự thực thi các điều kiện này.
 
 ## 5. Áp DB và seed là bước triển khai riêng
 

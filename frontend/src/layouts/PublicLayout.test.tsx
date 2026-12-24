@@ -51,4 +51,9 @@ describe('PublicLayout header', () => {
     const loginLink = screen.getByRole('link', { name: 'Đăng nhập hoặc đăng ký tài khoản' })
     expect(cartBtn.compareDocumentPosition(loginLink) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
+
+  it('có lối vào tạo RFQ trên menu desktop', () => {
+    renderLayoutAt('/')
+    expect(screen.getByRole('link', { name: 'Đặt in sỉ' })).toHaveAttribute('href', '/buyer/rfqs/new')
+  })
 })

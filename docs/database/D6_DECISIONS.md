@@ -13,7 +13,7 @@ Nguồn chuẩn: [schema](../../backend/prisma/schema.prisma), [workflow](WORKFL
 | Đường dẫn xưởng | API hiện có là `/api/workshops/me/images`; không tạo alias `/workshops/mine/images` vì nhầm route. |
 | G1–G5 và phân công | Giữ đúng mã gap đang có trong checklist. TV1 phụ trách frontend, TV3 backend, TV2 database/tài liệu; không thay bằng cách phân nhóm suy đoán của hướng dẫn. |
 | Giới hạn upload mới | Đích D6 là 5 ảnh × 5 MiB/request; runtime baseline vẫn 10 ảnh × 10 MiB và LocalStorageProvider cho tới khi TV3 triển khai. |
-| Mốc 48 giờ | Thêm `confirmedAt` ngoài bảy trường được liệt kê trong hướng dẫn, để tính mốc kiểm tra chuyển khoản từ lúc xác nhận; không dùng updatedAt vì có thể đổi bởi thao tác khác. |
+| Mốc đơn hàng | Giữ `confirmedAt` để ghi thời điểm xưởng xác nhận đơn; với BANK_TRANSFER, `expiresAt` được đặt thành `confirmedAt + 24 giờ` làm hạn thanh toán. Sau hạn này xưởng có 48 giờ để ghi nhận khoản chuyển đã đối chiếu; worker hủy và hoàn kho nếu vẫn UNPAID sau grace period. |
 | Hình thức thanh toán | COD và chuyển khoản được đối soát thủ công; không tích hợp cổng thanh toán hoặc tự xác nhận giao dịch ngân hàng. |
 
 ## 2. Đơn mua trực tiếp
@@ -23,9 +23,9 @@ Nguồn chuẩn: [schema](../../backend/prisma/schema.prisma), [workflow](WORKFL
 | Điều kiện checkout | BUYER; tranh PUBLISHED, saleEnabled=true, displayPrice>0, đủ tồn, xưởng APPROVED. Mọi item cùng xưởng; server lấy giá và tính Decimal, không dùng giá/tổng do client gửi. |
 | Tồn kho | Tạo Order, OrderItems và trừ tồn có điều kiện trong một transaction. Một item thất bại rollback cả đơn và mọi thay đổi tồn. |
 | Phí giao hàng | Đơn mới lưu snapshot **30.000 VND**, không tính theo địa lý. Hiển thị trước checkout; totalAmount=sum(lineTotal)+shippingFee. Thuế/khuyến mãi, carrier/tracking và đổi trả nằm ngoài MVP này. |
-| Đơn PENDING | expiresAt=thời gian server tạo đơn+24 giờ. Worker dự kiến chạy mỗi phút, chỉ hủy PENDING còn UNPAID khi đến hạn; hoàn kho một lần. Không tự hủy PAID hoặc REFUNDED. |
+| Đơn PENDING | `expiresAt` ban đầu là thời gian server tạo đơn+24 giờ để xưởng xác nhận. Worker chạy mỗi phút, chỉ hủy PENDING còn UNPAID khi đến hạn; hoàn kho một lần. Khi xưởng xác nhận BANK_TRANSFER, hạn thanh toán được đặt lại thành `confirmedAt+24 giờ`; sau hạn đó có thêm 48 giờ xác nhận tiền đến, rồi worker tự hủy CONFIRMED+UNPAID và hoàn kho. Không tự hủy PAID hoặc REFUNDED. |
 | Xác nhận | ARTISAN chủ xưởng chuyển PENDING→CONFIRMED và ghi confirmedAt. PENDING UNPAID đã hết hạn trả 409; đơn PAID không bị chặn chỉ vì hạn PENDING cũ. |
-| Chuyển khoản | Khách chuyển sau CONFIRMED. ARTISAN kiểm giao dịch thực tế rồi xác nhận đủ số tiền; chỉ PROCESSING sau PAID. Sau confirmedAt+48 giờ còn UNPAID thì kiểm tra thủ công trước khi hủy, không có auto-cancel CONFIRMED. |
+| Chuyển khoản | Buyer chuyển trong 24 giờ từ lúc CONFIRMED. ARTISAN kiểm giao dịch thực tế rồi xác nhận đủ số tiền trong cửa sổ 24 giờ cộng grace 48 giờ; chỉ PROCESSING sau PAID. Hết grace, CONFIRMED+UNPAID bị worker tự hủy và hoàn kho. Backend không xác minh thời điểm tiền thực vào ngân hàng. |
 | COD | ARTISAN xác nhận đã thu đủ tiền khi DELIVERED. DELIVERED không tự đồng nghĩa PAID. |
 | Ghi nhận tiền | Endpoint ARTISAN owner nhận receivedAmount và reference; reference bắt buộc với BANK_TRANSFER. Số tiền phải khớp totalAmount. Server ghi paidAt, không nhận paymentStatus do BUYER tự đặt. PAID lặp hợp lệ trả 200, giữ paidAt. |
 | Hoàn tiền | Không có endpoint tự động hoàn tiền hoặc ghi REFUNDED trong MVP. Đơn đã trả tiền cần ADMIN đối soát ngoài luồng hủy thường; không tự hoàn kho chỉ vì người mua yêu cầu hoàn tiền. |
@@ -37,7 +37,7 @@ Nguồn chuẩn: [schema](../../backend/prisma/schema.prisma), [workflow](WORKFL
 | BUYER chủ đơn | PENDING và UNPAID. |
 | ARTISAN chủ xưởng | PENDING hoặc CONFIRMED, còn UNPAID. |
 | ADMIN qua endpoint riêng | PENDING, CONFIRMED, PROCESSING hoặc SHIPPING, còn UNPAID; phải ghi lý do và kiểm tra thực tế trước khi xử lý. Không có override chung sang API khác. |
-| Worker hệ thống | PENDING, UNPAID, expiresAt khác null và đã đến hạn. Worker không phải role mới trong UserRole. |
+| Worker hệ thống | PENDING+UNPAID hết hạn xác nhận, hoặc CONFIRMED+BANK_TRANSFER+UNPAID khi expiresAt+48 giờ grace đã tới. Worker không phải role mới trong UserRole. |
 
 Request hủy của người dùng bắt buộc gửi `expectedStatus`; ADMIN bắt buộc có reason. Kiểm tra actor/ownership trước; nếu đơn đã CANCELLED thì trả 200 entity hiện tại, không ghi lại thời gian hoặc cộng tồn lần nữa. Nếu chưa CANCELLED, compare-and-set theo trạng thái quan sát và điều kiện thanh toán; sai trạng thái/đã thanh toán trả 409. Không hủy DELIVERED, PAID hoặc REFUNDED bằng luồng này.
 

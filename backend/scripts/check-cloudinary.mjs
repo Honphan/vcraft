@@ -22,7 +22,7 @@ const data = await sharp({
   .webp()
   .toBuffer();
 
-async function checkImage(privateImage) {
+async function checkImage(privateImage, cleanup = true) {
   const key = 'checks/' + randomUUID() + '.webp';
   const label = privateImage ? 'riêng tư' : 'công khai';
   let uploaded = false;
@@ -67,6 +67,10 @@ async function checkImage(privateImage) {
     );
     process.exitCode = 1;
   } finally {
+    if (!cleanup) {
+      if (uploaded) console.log('Giữ lại ảnh thử ' + label + ': ' + key);
+      return;
+    }
     // Xóa đúng khóa ngẫu nhiên kể cả khi mất phản hồi sau lúc ghi.
     try {
       const publicId = toCloudinaryPublicId(
@@ -92,8 +96,8 @@ async function checkImage(privateImage) {
 try {
   await cloudinary.api.ping();
   console.log('Kết nối Cloudinary thành công');
-  await checkImage(false);
-  await checkImage(true);
+  await checkImage(false, false);
+  await checkImage(true, true);
 } catch (error) {
   console.error(
     'Kiểm tra Cloudinary thất bại',

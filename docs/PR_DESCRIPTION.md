@@ -8,7 +8,7 @@ Repo nền có 14 model và ba bước RFQ còn 501; tài liệu ZIP dùng một
 
 - D1: nghiệp vụ ba role, inventory 57 operation, RBAC/IDOR, quyền theo owner và các gap G1–G6. BUYER chủ RFQ accept kèm phân bổ theo repo.
 - D2–D5: schema 16 model/21 FK; thêm Order/OrderItem, saleEnabled và stockQuantity; migration tăng dần, ERD nguồn/PDF 7 trang, workflow và API contract.
-- D6: Order 22 scalar; thêm shippingFee, deadline, key/fingerprint và timestamp thanh toán/hủy/xác nhận. Phí đơn mới 30.000 VND, PENDING UNPAID hết hạn 24h, chuyển khoản chưa trả sau confirmedAt+48h rà soát thủ công. Migration giữ phí 0/tổng cũ và metadata nullable cho legacy.
+- D6: Order 22 scalar; thêm shippingFee, deadline, key/fingerprint và timestamp thanh toán/hủy/xác nhận. Phí đơn mới 30.000 VND; PENDING UNPAID có 24h để xưởng xác nhận, buyer có 24h để chuyển khoản sau xác nhận, rồi xưởng có thêm 48h để ghi nhận tiền đã đối chiếu. Quá grace, worker hủy đơn chưa trả và hoàn kho. Migration giữ phí 0/tổng cũ và metadata nullable cho legacy.
 - D6: đặc tả stock transaction, canonical idempotency, CAS/lock RFQ, cancel hoàn kho một lần, payment thủ công; API contract v0.4/OpenAPI 0.4.0 với 12 operation Orders planned.
 - D6: upload 5 MiB/ảnh, quota/dimension/decode, Cloudinary private/proxy gate và durable cleanup; đồng bộ RBAC và ca nghiệm thu đích.
 - D7: biên bản ERD/API, báo cáo kiểm tra, manifest SHA-256 và checklist trạng thái. Xác nhận nhóm được ghi riêng, không ký thay reviewer.
