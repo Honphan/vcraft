@@ -1,3 +1,4 @@
+import { securityConfig } from '../src/config/security.js';
 import { ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Reflector } from '@nestjs/core';
@@ -46,6 +47,7 @@ export async function ordersHttpApp(
       {
         provide: ConfigService,
         useValue: new ConfigService({
+          security: securityConfig({}),
           jwt: { accessSecret: secret, refreshSecret: secret + '-refresh' },
         }),
       },

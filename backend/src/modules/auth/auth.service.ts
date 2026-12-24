@@ -12,7 +12,7 @@ import {
   hashPassword,
   verifyPassword,
 } from '../../common/utils/password.util.js';
-import type { User } from '../../generated/prisma/client.js';
+import type { Prisma, User } from '../../generated/prisma/client.js';
 import { UserRole, UserStatus } from '../../generated/prisma/enums.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import type { LoginDto } from './dto/login.dto.js';
@@ -57,7 +57,9 @@ export class AuthService {
         role: dto.role,
         // Nghệ nhân phải được BQL làng nghề duyệt trước khi hoạt động
         status:
-          dto.role === UserRole.ARTISAN ? UserStatus.PENDING : UserStatus.ACTIVE,
+          dto.role === UserRole.ARTISAN
+            ? UserStatus.PENDING
+            : UserStatus.ACTIVE,
       },
     });
     return toPublicUser(user);
@@ -77,7 +79,7 @@ export class AuthService {
     return { ...tokens, user: toPublicUser(user) };
   }
 
-  async refresh(refreshToken: string): Promise<AuthTokens> {
+  async refresh(refreshToken: string) {
     const session = await this.prisma.authSession.findUnique({
       where: { refreshTokenHash: this.hashToken(refreshToken) },
       include: { user: true },
@@ -88,16 +90,28 @@ export class AuthService {
     if (session.user.status === UserStatus.LOCKED) {
       throw new ForbiddenException('Tài khoản đã bị khoá');
     }
-    await this.prisma.authSession.update({
-      where: { id: session.id },
-      data: { revokedAt: new Date() },
+    return this.prisma.$transaction(async (tx) => {
+      const now = new Date();
+      const { count } = await tx.authSession.updateMany({
+        where: { id: session.id, revokedAt: null, expiresAt: { gt: now } },
+        data: { revokedAt: now },
+      });
+      if (!count) throw new UnauthorizedException('Phiên đăng nhập đã hết hạn');
+      const tokens = await this.issueTokens(
+        session.user,
+        session.deviceLabel ?? undefined,
+        tx,
+      );
+      return { ...tokens, user: toPublicUser(session.user) };
     });
-    return this.issueTokens(session.user, session.deviceLabel ?? undefined);
   }
 
   async logout(refreshToken: string): Promise<void> {
     await this.prisma.authSession.updateMany({
-      where: { refreshTokenHash: this.hashToken(refreshToken), revokedAt: null },
+      where: {
+        refreshTokenHash: this.hashToken(refreshToken),
+        revokedAt: null,
+      },
       data: { revokedAt: new Date() },
     });
   }
@@ -112,6 +126,7 @@ export class AuthService {
   private async issueTokens(
     user: User,
     deviceLabel?: string,
+    db: Pick<Prisma.TransactionClient, 'authSession'> = this.prisma,
   ): Promise<AuthTokens> {
     const payload: JwtPayload = {
       sub: user.id,
@@ -122,7 +137,7 @@ export class AuthService {
 
     const refreshToken = randomBytes(48).toString('base64url');
     const ttlDays = this.config.get<number>('jwt.refreshTtlDays') ?? 7;
-    await this.prisma.authSession.create({
+    await db.authSession.create({
       data: {
         userId: user.id,
         refreshTokenHash: this.hashToken(refreshToken),
