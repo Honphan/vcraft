@@ -9,19 +9,29 @@ export interface RfqAllocationItem extends OrderAllocation {
   bid?: Pick<Bid, 'id' | 'unitPrice' | 'leadDays' | 'offeredQuantity' | 'status' | 'workshop'>
 }
 
-export interface AdminAcceptedBidItem {
+export interface AcceptedBidItem {
   id: string
   workshopId: string
   offeredQuantity: number
   allocation: OrderAllocation | null
 }
 
-export interface AdminAcceptedBidsResponse {
+export interface AcceptedBidsResponse {
   id: string
   version: number
   status: RfqStatus
   quantity: number
-  bids: AdminAcceptedBidItem[]
+  bids: AcceptedBidItem[]
+}
+
+export interface BidAllocationInput {
+  bidId: string
+  allocatedQuantity: number
+}
+
+export interface WorkshopAllocationInput {
+  workshopId: string
+  allocatedQuantity: number
 }
 
 export type ArtisanAllocationTargetStatus =
@@ -29,7 +39,7 @@ export type ArtisanAllocationTargetStatus =
   | typeof AllocationStatus.COMPLETED
 
 export const rfqsApi = {
-  // Buyer
+  // Buyer (chủ yêu cầu báo giá — khớp hợp đồng PR #18)
   create: (body: RfqInput) => api.post<Rfq>('/rfqs', body).then((r) => r.data),
   mine: (params: RfqListParams) => api.get<Paginated<Rfq>>('/rfqs/mine', { params }).then((r) => r.data),
   byId: (id: string) => api.get<Rfq>(`/rfqs/${id}`).then((r) => r.data),
@@ -40,27 +50,22 @@ export const rfqsApi = {
   complete: (id: string, version: number) =>
     api.post<Rfq>(`/rfqs/${id}/complete`, { version }).then((r) => r.data),
   bids: (id: string) => api.get<Bid[]>(`/rfqs/${id}/bids`).then((r) => r.data),
-  /** Buyer chỉ chọn danh sách bidIds chấp nhận; Admin sẽ phân bổ sản lượng riêng. */
+  /** Chủ RFQ lưu và cập nhật lựa chọn báo giá kèm sản lượng phân bổ trước khi vào sản xuất. */
+  saveSelection: (id: string, version: number, items: BidAllocationInput[]) =>
+    api.put<Rfq>(`/rfqs/${id}/selection`, { version, items }).then((r) => r.data),
+  /** Luồng tách bước: chủ RFQ chọn danh sách bidIds chấp nhận. */
   accept: (id: string, version: number, bidIds: string[]) =>
     api.post<Rfq>(`/rfqs/${id}/accept`, { version, bidIds }).then((r) => r.data),
+  acceptedBids: (id: string) =>
+    api.get<AcceptedBidsResponse>(`/rfqs/${id}/accepted-bids`).then((r) => r.data),
+  assignBids: (id: string, version: number, items: BidAllocationInput[]) =>
+    api.post(`/rfqs/${id}/assignments`, { version, items }).then((r) => r.data),
+  allocateWorkshops: (id: string, version: number, items: WorkshopAllocationInput[]) =>
+    api.post(`/rfqs/${id}/allocations`, { version, items }).then((r) => r.data),
   allocations: (id: string) =>
     api.get<RfqAllocationItem[]>(`/rfqs/${id}/allocations`).then((r) => r.data),
 
-  // Admin
-  adminAcceptedBids: (id: string) =>
-    api.get<AdminAcceptedBidsResponse>(`/admin/rfqs/${id}/accepted-bids`).then((r) => r.data),
-  adminAllocateBids: (
-    id: string,
-    version: number,
-    items: { bidId: string; allocatedQuantity: number }[],
-  ) => api.post(`/admin/rfqs/${id}/allocations`, { version, items }).then((r) => r.data),
-  adminAllocateWorkshops: (
-    id: string,
-    version: number,
-    items: { workshopId: string; allocatedQuantity: number }[],
-  ) => api.post(`/rfqs/${id}/allocations`, { version, items }).then((r) => r.data),
-
-  // Artisan
+  // Artisan (xưởng nghệ nhân)
   invited: (params: RfqListParams) =>
     api.get<Paginated<Rfq>>('/rfqs/invited', { params }).then((r) => r.data),
   updateAllocationStatus: (allocationId: string, status: ArtisanAllocationTargetStatus) =>

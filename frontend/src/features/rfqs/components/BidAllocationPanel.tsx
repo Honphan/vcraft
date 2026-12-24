@@ -3,59 +3,149 @@ import { useState } from 'react'
 import { toast } from 'sonner'
 import { StatusBadge } from '@/components/common/StatusBadge'
 import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
 import { getErrorMessage } from '@/lib/api-client'
 import { formatVnd } from '@/lib/format'
 import type { Bid, Rfq } from '@/types/api'
-import { BidStatus, RfqStatus } from '@/types/enums'
-import { useAcceptRfqBids } from '../hooks'
+import { AllocationStatus, BidStatus, RfqStatus } from '@/types/enums'
+import type { RfqAllocationItem } from '../api'
+import { useSaveRfqSelection } from '../hooks'
 
 interface BidAllocationPanelProps {
   rfq: Rfq
   bids: Bid[]
+  allocations?: RfqAllocationItem[]
+}
+
+const POSITIVE_INTEGER_RE = /^[1-9]\d*$/
+const MAX_ALLOCATED_QUANTITY = 2_147_483_647
+
+/** Chỉ chấp nhận chuỗi số nguyên dương, không cắt phần thập phân như parseInt(). */
+function parseStrictPositiveInt(raw: string): number | null {
+  const trimmed = raw.trim()
+  if (!POSITIVE_INTEGER_RE.test(trimmed)) return null
+  const value = Number(trimmed)
+  return Number.isSafeInteger(value) && value <= MAX_ALLOCATED_QUANTITY ? value : null
+}
+
+function buildInitialQuantities(
+  rfq: Rfq,
+  bids: Bid[],
+  allocations: RfqAllocationItem[],
+): Record<string, string> {
+  if (rfq.status !== RfqStatus.ACCEPTED) return {}
+
+  if (allocations.length > 0) {
+    return Object.fromEntries(allocations.map((item) => [item.bidId, String(item.allocatedQuantity)]))
+  }
+
+  // Trường hợp RFQ đã được chấp nhận qua luồng tách bước nhưng chưa có phân bổ -> gợi ý chia đều
+  const acceptedBids = bids.filter((b) => b.status === BidStatus.ACCEPTED)
+  if (acceptedBids.length === 0) return {}
+
+  let remaining = rfq.quantity
+  const result: Record<string, string> = {}
+  acceptedBids.forEach((bid, index) => {
+    const bidsLeft = acceptedBids.length - index
+    const fairShare = Math.ceil(remaining / bidsLeft)
+    const minReservedForRest = bidsLeft - 1
+    const qty = Math.max(
+      1,
+      Math.min(bid.offeredQuantity, Math.max(1, remaining - minReservedForRest), fairShare),
+    )
+    result[bid.id] = String(qty)
+    remaining = Math.max(0, remaining - qty)
+  })
+  for (const bid of acceptedBids) {
+    if (remaining <= 0) break
+    const current = Number(result[bid.id] ?? 0)
+    const slack = bid.offeredQuantity - current
+    if (slack > 0) {
+      const add = Math.min(slack, remaining)
+      result[bid.id] = String(current + add)
+      remaining -= add
+    }
+  }
+  return result
 }
 
 /**
- * Bảng so sánh báo giá cho Buyer chọn một hoặc nhiều xưởng đạt yêu cầu.
- * Theo hợp đồng API mới: Buyer chỉ gửi `{ version, bidIds }`;
- * Ban quản lý (Admin) sẽ phân bổ sản lượng cụ thể cho từng xưởng ở bước tiếp theo.
+ * Bảng so sánh báo giá và phân bổ sản lượng cho chủ yêu cầu (Buyer).
+ * Khớp hợp đồng PR #18 (`PUT /api/rfqs/:id/selection`):
+ * - Khi RFQ ở trạng thái BIDDING: chọn báo giá SUBMITTED và nhập số lượng nguyên dương cho từng xưởng.
+ * - Khi RFQ ở trạng thái ACCEPTED (chưa bắt đầu sản xuất): cho phép chỉnh sửa lựa chọn & phân bổ.
  */
-export function BidAllocationPanel({ rfq, bids }: BidAllocationPanelProps) {
-  const canAccept = rfq.status === RfqStatus.BIDDING
-  const accept = useAcceptRfqBids(rfq.id)
-  const [selectedIds, setSelectedIds] = useState<string[]>([])
+export function BidAllocationPanel({ rfq, bids, allocations = [] }: BidAllocationPanelProps) {
+  const isFirstSelection = rfq.status === RfqStatus.BIDDING
+  const canEditAccepted =
+    rfq.status === RfqStatus.ACCEPTED &&
+    allocations.every((item) => item.status === AllocationStatus.ASSIGNED)
+  const canSelect = isFirstSelection || canEditAccepted
+
+  const saveSelection = useSaveRfqSelection(rfq.id)
+  const [quantities, setQuantities] = useState<Record<string, string>>(() =>
+    buildInitialQuantities(rfq, bids, allocations),
+  )
   const [actionError, setActionError] = useState<string | null>(null)
 
-  const submittedBids = bids.filter((b) => b.status === BidStatus.SUBMITTED)
-  const submittedById = new Map(submittedBids.map((b) => [b.id, b]))
-  const activeSelected = selectedIds
-    .filter((id) => submittedById.has(id))
-    .map((id) => submittedById.get(id)!)
+  const eligibleBids = bids.filter((b) =>
+    isFirstSelection
+      ? b.status === BidStatus.SUBMITTED
+      : canEditAccepted
+        ? b.status === BidStatus.ACCEPTED || b.status === BidStatus.REJECTED
+        : false,
+  )
+  const eligibleById = new Map(eligibleBids.map((b) => [b.id, b]))
 
-  const totalCapacity = activeSelected.reduce((sum, bid) => sum + bid.offeredQuantity, 0)
-  const missingCapacity = Math.max(0, rfq.quantity - totalCapacity)
-  const tooManyBids = activeSelected.length > rfq.quantity
+  const selectedEntries = Object.entries(quantities)
+    .filter(([bidId]) => eligibleById.has(bidId))
+    .map(([bidId, raw]) => {
+      const bid = eligibleById.get(bidId)!
+      const parsed = parseStrictPositiveInt(raw)
+      const valid = parsed !== null && parsed <= bid.offeredQuantity
+      return { bid, raw, parsed, valid }
+    })
+
+  const totalAllocated = selectedEntries.reduce((sum, entry) => sum + (entry.parsed ?? 0), 0)
+  const remaining = rfq.quantity - totalAllocated
+  const hasInvalid = selectedEntries.some((entry) => !entry.valid)
   const canSubmit =
-    canAccept &&
-    activeSelected.length > 0 &&
-    !tooManyBids &&
-    totalCapacity >= rfq.quantity
+    canSelect && selectedEntries.length > 0 && !hasInvalid && totalAllocated === rfq.quantity
 
-  function toggleBid(bidId: string) {
-    setSelectedIds((prev) =>
-      prev.includes(bidId) ? prev.filter((item) => item !== bidId) : [...prev, bidId],
-    )
+  function toggleBid(bid: Bid) {
+    setActionError(null)
+    setQuantities((prev) => {
+      if (bid.id in prev) {
+        const next = { ...prev }
+        delete next[bid.id]
+        return next
+      }
+      const suggested = Math.min(bid.offeredQuantity, Math.max(1, remaining))
+      return { ...prev, [bid.id]: String(suggested) }
+    })
   }
 
-  async function handleAccept() {
+  function updateQuantity(bidId: string, raw: string) {
+    setActionError(null)
+    setQuantities((prev) => ({ ...prev, [bidId]: raw }))
+  }
+
+  async function handleSaveSelection() {
     if (!canSubmit) return
     setActionError(null)
     try {
-      await accept.mutateAsync({
+      await saveSelection.mutateAsync({
         version: rfq.version,
-        bidIds: activeSelected.map((b) => b.id),
+        items: selectedEntries.map((entry) => ({
+          bidId: entry.bid.id,
+          allocatedQuantity: entry.parsed!,
+        })),
       })
-      setSelectedIds([])
-      toast.success('Đã chấp nhận báo giá. Ban quản lý sẽ phân bổ sản lượng tới các xưởng đã chọn.')
+      toast.success(
+        isFirstSelection
+          ? 'Đã chấp nhận báo giá và lưu phân bổ sản lượng cho các xưởng'
+          : 'Đã cập nhật lựa chọn báo giá và phân bổ sản lượng',
+      )
     } catch (err) {
       const message = getErrorMessage(err)
       setActionError(message)
@@ -69,29 +159,33 @@ export function BidAllocationPanel({ rfq, bids }: BidAllocationPanelProps) {
         <table className="w-full text-sm">
           <thead className="bg-muted/50 text-left">
             <tr>
-              {canAccept && <th className="w-10 p-3">Chọn</th>}
+              {canSelect && <th className="w-10 p-3">Chọn</th>}
               <th className="p-3">Xưởng</th>
               <th className="p-3">Đơn giá</th>
               <th className="p-3">Năng lực nhận tối đa</th>
               <th className="p-3">Thời gian</th>
+              {canSelect && <th className="w-44 p-3">Sản lượng phân bổ</th>}
               <th className="p-3">Trạng thái</th>
             </tr>
           </thead>
           <tbody className="divide-y">
             {bids.map((b) => {
-              const selectable = canAccept && b.status === BidStatus.SUBMITTED
-              const isSelected = selectable && selectedIds.includes(b.id)
+              const selectable = eligibleById.has(b.id)
+              const isSelected = selectable && b.id in quantities
+              const rawQty = quantities[b.id] ?? ''
+              const parsedQty = isSelected ? parseStrictPositiveInt(rawQty) : null
+              const isRowInvalid = isSelected && (parsedQty === null || parsedQty > b.offeredQuantity)
 
               return (
                 <tr key={b.id} className={isSelected ? 'bg-primary-soft/35' : undefined}>
-                  {canAccept && (
+                  {canSelect && (
                     <td className="p-3">
                       <input
                         type="checkbox"
                         aria-label={`Chọn báo giá của ${b.workshop?.name ?? 'xưởng'}`}
-                        disabled={!selectable}
+                        disabled={!selectable || saveSelection.isPending}
                         checked={isSelected}
-                        onChange={() => toggleBid(b.id)}
+                        onChange={() => toggleBid(b)}
                         className="accent-primary"
                       />
                     </td>
@@ -103,6 +197,34 @@ export function BidAllocationPanel({ rfq, bids }: BidAllocationPanelProps) {
                   <td className="p-3 tabular-nums">{formatVnd(b.unitPrice)}</td>
                   <td className="p-3 tabular-nums">{b.offeredQuantity.toLocaleString('vi-VN')} bản</td>
                   <td className="p-3">{b.leadDays} ngày</td>
+                  {canSelect && (
+                    <td className="p-3">
+                      {isSelected ? (
+                        <div>
+                          <Input
+                            type="number"
+                            min={1}
+                            max={b.offeredQuantity}
+                            step={1}
+                            inputMode="numeric"
+                            disabled={saveSelection.isPending}
+                            aria-label={`Sản lượng phân bổ cho ${b.workshop?.name ?? 'xưởng'}`}
+                            aria-invalid={isRowInvalid}
+                            value={rawQty}
+                            onChange={(e) => updateQuantity(b.id, e.target.value)}
+                            className="h-8 w-28 tabular-nums"
+                          />
+                          {isRowInvalid && (
+                            <p className="mt-1 text-xs text-destructive">
+                              Nhập số nguyên từ 1 đến {b.offeredQuantity.toLocaleString('vi-VN')}
+                            </p>
+                          )}
+                        </div>
+                      ) : (
+                        <span className="text-xs text-muted-foreground">—</span>
+                      )}
+                    </td>
+                  )}
                   <td className="p-3">
                     <StatusBadge status={b.status} />
                   </td>
@@ -113,44 +235,56 @@ export function BidAllocationPanel({ rfq, bids }: BidAllocationPanelProps) {
         </table>
       </div>
 
-      {canAccept && submittedBids.length > 0 && (
+      {canSelect && eligibleBids.length > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-frame-border bg-paper-card p-4">
           <div className="space-y-1 text-sm">
             <p>
-              Đã chọn <strong>{activeSelected.length}</strong> xưởng · Tổng năng lực:{' '}
+              Đã chọn <strong>{selectedEntries.length}</strong> xưởng · Tổng phân bổ:{' '}
               <strong className="tabular-nums">
-                {totalCapacity.toLocaleString('vi-VN')} / {rfq.quantity.toLocaleString('vi-VN')}
+                {totalAllocated.toLocaleString('vi-VN')} / {rfq.quantity.toLocaleString('vi-VN')}
               </strong>{' '}
               bản{' '}
-              {tooManyBids ? (
+              {hasInvalid ? (
                 <span className="font-medium text-destructive">
-                  (Số xưởng chọn vượt quá số lượng đơn hàng)
+                  (Có xưởng nhập số lượng không hợp lệ)
                 </span>
-              ) : missingCapacity === 0 && activeSelected.length > 0 ? (
-                <span className="font-medium text-cham">(Đủ năng lực đáp ứng)</span>
-              ) : (
+              ) : remaining === 0 && selectedEntries.length > 0 ? (
+                <span className="font-medium text-cham">(Khớp tổng số lượng đơn hàng)</span>
+              ) : remaining > 0 ? (
                 <span className="text-muted-foreground">
-                  (Cần thêm tối thiểu {missingCapacity.toLocaleString('vi-VN')} bản năng lực)
+                  (Còn thiếu {remaining.toLocaleString('vi-VN')} bản)
+                </span>
+              ) : (
+                <span className="font-medium text-destructive">
+                  (Vượt {Math.abs(remaining).toLocaleString('vi-VN')} bản)
                 </span>
               )}
             </p>
             <p className="text-xs text-muted-foreground">
-              Sau khi bạn chấp nhận, Ban quản lý làng nghề sẽ chia số lượng sản xuất cụ thể cho từng xưởng đã chọn.
+              {isFirstSelection
+                ? 'Chọn một hoặc nhiều xưởng và nhập số lượng nguyên dương sao cho tổng bằng đúng số lượng yêu cầu.'
+                : 'Bạn có thể điều chỉnh lại lựa chọn và sản lượng phân bổ trước khi bấm “Bắt đầu sản xuất”.'}
             </p>
           </div>
 
           <Button
             type="button"
-            disabled={!canSubmit || accept.isPending}
-            aria-busy={accept.isPending}
-            onClick={() => void handleAccept()}
+            disabled={!canSubmit || saveSelection.isPending}
+            aria-busy={saveSelection.isPending}
+            onClick={() => void handleSaveSelection()}
           >
-            {accept.isPending ? (
+            {saveSelection.isPending ? (
               <Loader2 className="size-4 animate-spin" aria-hidden="true" />
             ) : (
               <CheckCircle2 className="size-4" aria-hidden="true" />
             )}
-            {accept.isPending ? 'Đang xác nhận…' : 'Chấp nhận báo giá đã chọn'}
+            {saveSelection.isPending
+              ? isFirstSelection
+                ? 'Đang lưu phân bổ…'
+                : 'Đang cập nhật phân bổ…'
+              : isFirstSelection
+                ? 'Lưu lựa chọn & phân bổ'
+                : 'Cập nhật phân bổ'}
           </Button>
         </div>
       )}
