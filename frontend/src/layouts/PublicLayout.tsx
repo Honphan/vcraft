@@ -16,14 +16,29 @@ const CartDrawer = React.lazy(() =>
 )
 
 function buildPrimaryNav(role: UserRole | undefined) {
-  const rfqTarget = role === UserRole.ARTISAN ? '/artisan/invitations' : '/buyer'
-  return [
+  const items = [
     { to: '/', label: 'Trang chủ', end: true },
     { to: '/artworks', label: 'Bộ sưu tập', end: false },
     { to: '/map', label: 'Bản đồ xưởng', end: false },
     { to: '/news', label: 'Tin tức', end: false },
-    { to: rfqTarget, label: 'Báo giá sỉ', end: false },
   ]
+  if (role === UserRole.ARTISAN) {
+    items.push({ to: '/artisan/invitations', label: 'Báo giá sỉ', end: false })
+  } else if (role !== UserRole.ADMIN) {
+    // Khách chưa đăng nhập hoặc Buyer -> vào khu vực báo giá sỉ của Buyer
+    items.push({ to: '/buyer', label: 'Báo giá sỉ', end: false })
+  }
+  return items
+}
+
+function getMobilePrimaryAction(role: UserRole | undefined) {
+  if (role === UserRole.ADMIN) {
+    return { to: '/admin', label: 'Trang quản trị làng nghề' }
+  }
+  if (role === UserRole.ARTISAN) {
+    return { to: '/artisan', label: 'Quản lý xưởng & báo giá' }
+  }
+  return { to: '/buyer/rfqs/new', label: 'Gửi yêu cầu đặt in sỉ (RFQ)' }
 }
 
 export function Logo() {
@@ -50,6 +65,7 @@ export function PublicLayout() {
   const openCart = useCartStore((s) => s.openCart)
 
   const navItems = React.useMemo(() => buildPrimaryNav(user?.role), [user?.role])
+  const mobilePrimaryAction = getMobilePrimaryAction(user?.role)
   const secondaryLinks = React.useMemo(
     () => [
       ...navItems,
@@ -268,8 +284,8 @@ export function PublicLayout() {
               )}
             </div>
             <Button asChild className="antique-btn antique-btn-primary h-10 w-full rounded-[3px]">
-              <Link to="/buyer/rfqs/new" onClick={() => setOpenDrawerAt(null)}>
-                Gửi yêu cầu đặt in sỉ (RFQ)
+              <Link to={mobilePrimaryAction.to} onClick={() => setOpenDrawerAt(null)}>
+                {mobilePrimaryAction.label}
               </Link>
             </Button>
           </div>

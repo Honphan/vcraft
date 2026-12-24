@@ -20,7 +20,9 @@ function renderLayoutAt(initialEntry: string) {
           { path: 'news', element: <p>Tin tức mẫu</p> },
           { path: 'buyer', element: <p>Báo giá Buyer</p> },
           { path: 'buyer/rfqs/new', element: <p>Tạo RFQ</p> },
+          { path: 'artisan', element: <p>Tổng quan nghệ nhân</p> },
           { path: 'artisan/invitations', element: <p>Lời mời báo giá nghệ nhân</p> },
+          { path: 'admin', element: <p>Quản trị làng nghề</p> },
         ],
       },
     ],
@@ -101,5 +103,65 @@ describe('PublicLayout header', () => {
     fireEvent.click(within(accountMenu).getByRole('menuitem', { name: 'Đăng xuất' }))
     expect(useAuthStore.getState().user).toBeNull()
     expect(router.state.location.pathname).toBe('/')
+  })
+
+  it('ẩn mục Báo giá sỉ khỏi điều hướng công khai khi đăng nhập bằng tài khoản Admin', () => {
+    useAuthStore.setState({
+      user: {
+        id: 'u-admin',
+        email: 'admin@vcraft.vn',
+        fullName: 'Ban quản lý',
+        role: UserRole.ADMIN,
+        status: UserStatus.ACTIVE,
+        mustChangePassword: false,
+        createdAt: '2026-12-01T00:00:00Z',
+        updatedAt: '2026-12-01T00:00:00Z',
+      },
+      accessToken: 'tok',
+      refreshToken: 'ref',
+    })
+
+    renderLayoutAt('/')
+
+    const primaryNav = screen.getByRole('navigation', { name: 'Điều hướng chính' })
+    expect(within(primaryNav).queryByRole('link', { name: 'Báo giá sỉ' })).not.toBeInTheDocument()
+
+    const footerNav = screen.getByRole('navigation', { name: 'Điều hướng chân trang' })
+    expect(within(footerNav).queryByRole('link', { name: 'Báo giá sỉ' })).not.toBeInTheDocument()
+
+    expect(screen.queryByRole('link', { name: 'Gửi yêu cầu đặt in sỉ (RFQ)' })).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Trang quản trị làng nghề', hidden: true })).toHaveAttribute(
+      'href',
+      '/admin',
+    )
+  })
+
+  it('điều hướng mục Báo giá sỉ sang lời mời của nghệ nhân khi đăng nhập bằng tài khoản Artisan', () => {
+    useAuthStore.setState({
+      user: {
+        id: 'u-artisan',
+        email: 'artisan@vcraft.vn',
+        fullName: 'Nghệ nhân Đông Hồ',
+        role: UserRole.ARTISAN,
+        status: UserStatus.ACTIVE,
+        mustChangePassword: false,
+        createdAt: '2026-12-01T00:00:00Z',
+        updatedAt: '2026-12-01T00:00:00Z',
+      },
+      accessToken: 'tok',
+      refreshToken: 'ref',
+    })
+
+    renderLayoutAt('/')
+
+    const primaryNav = screen.getByRole('navigation', { name: 'Điều hướng chính' })
+    expect(within(primaryNav).getByRole('link', { name: 'Báo giá sỉ' })).toHaveAttribute(
+      'href',
+      '/artisan/invitations',
+    )
+    expect(screen.getByRole('link', { name: 'Quản lý xưởng & báo giá', hidden: true })).toHaveAttribute(
+      'href',
+      '/artisan',
+    )
   })
 })
