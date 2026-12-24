@@ -1,4 +1,4 @@
-import { AlertCircle, CheckCircle2, Loader2 } from 'lucide-react'
+import { AlertCircle, CheckCircle2, Loader2, RefreshCw } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { StatusBadge } from '@/components/common/StatusBadge'
@@ -15,6 +15,11 @@ interface BidAllocationPanelProps {
   rfq: Rfq
   bids: Bid[]
   allocations?: RfqAllocationItem[]
+  /** Chỉ cho phép chỉnh sửa phân bổ trên RFQ ACCEPTED khi danh sách phân bổ đã tải thành công. */
+  allocationsReady?: boolean
+  allocationsError?: boolean
+  allocationsLoading?: boolean
+  onRetryAllocations?: () => void
 }
 
 const POSITIVE_INTEGER_RE = /^[1-9]\d*$/
@@ -32,8 +37,9 @@ function buildInitialQuantities(
   rfq: Rfq,
   bids: Bid[],
   allocations: RfqAllocationItem[],
+  allocationsReady: boolean,
 ): Record<string, string> {
-  if (rfq.status !== RfqStatus.ACCEPTED) return {}
+  if (rfq.status !== RfqStatus.ACCEPTED || !allocationsReady) return {}
 
   if (allocations.length > 0) {
     return Object.fromEntries(allocations.map((item) => [item.bidId, String(item.allocatedQuantity)]))
@@ -75,16 +81,26 @@ function buildInitialQuantities(
  * - Khi RFQ ở trạng thái BIDDING: chọn báo giá SUBMITTED và nhập số lượng nguyên dương cho từng xưởng.
  * - Khi RFQ ở trạng thái ACCEPTED (chưa bắt đầu sản xuất): cho phép chỉnh sửa lựa chọn & phân bổ.
  */
-export function BidAllocationPanel({ rfq, bids, allocations = [] }: BidAllocationPanelProps) {
+export function BidAllocationPanel({
+  rfq,
+  bids,
+  allocations = [],
+  allocationsReady = true,
+  allocationsError = false,
+  allocationsLoading = false,
+  onRetryAllocations,
+}: BidAllocationPanelProps) {
   const isFirstSelection = rfq.status === RfqStatus.BIDDING
+  const isAcceptedLocked = rfq.status === RfqStatus.ACCEPTED && !allocationsReady
   const canEditAccepted =
     rfq.status === RfqStatus.ACCEPTED &&
+    allocationsReady &&
     allocations.every((item) => item.status === AllocationStatus.ASSIGNED)
   const canSelect = isFirstSelection || canEditAccepted
 
   const saveSelection = useSaveRfqSelection(rfq.id)
   const [quantities, setQuantities] = useState<Record<string, string>>(() =>
-    buildInitialQuantities(rfq, bids, allocations),
+    buildInitialQuantities(rfq, bids, allocations, allocationsReady),
   )
   const [actionError, setActionError] = useState<string | null>(null)
 
@@ -288,6 +304,33 @@ export function BidAllocationPanel({ rfq, bids, allocations = [] }: BidAllocatio
           </Button>
         </div>
       )}
+
+      {isAcceptedLocked &&
+        (allocationsError ? (
+          <div
+            role="alert"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive"
+          >
+            <div className="flex items-start gap-2">
+              <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+              <span>
+                Không thể tải dữ liệu phân bổ hiện tại nên đã tạm khóa chỉnh sửa để tránh ghi đè dữ
+                liệu cũ. Vui lòng thử tải lại.
+              </span>
+            </div>
+            {onRetryAllocations && (
+              <Button type="button" size="sm" variant="outline" onClick={onRetryAllocations}>
+                <RefreshCw className="size-3.5" aria-hidden="true" />
+                Thử tải lại phân bổ
+              </Button>
+            )}
+          </div>
+        ) : allocationsLoading ? (
+          <p className="flex items-center gap-2 rounded-lg border border-border bg-muted/40 px-4 py-3 text-sm text-muted-foreground">
+            <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+            Đang tải phân bổ hiện tại… Chức năng chỉnh sửa phân bổ sẽ mở sau khi tải xong.
+          </p>
+        ) : null)}
 
       {actionError && (
         <div

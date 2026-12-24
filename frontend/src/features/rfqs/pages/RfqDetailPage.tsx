@@ -58,10 +58,14 @@ export default function RfqDetailPage() {
   return (
     <QueryState query={rfq}>
       {(r) => {
-        const allocationList = allocations.data ?? []
+        const allocationsReady = allocations.isSuccess && !allocations.isError
+        const allocationList = allocationsReady ? (allocations.data ?? []) : []
         const hasAllocations = allocationList.length > 0
         const allCompleted =
           hasAllocations && allocationList.every((a) => a.status === AllocationStatus.COMPLETED)
+        const allocationSignature = allocationsReady
+          ? allocationList.map((a) => `${a.bidId}:${a.allocatedQuantity}`).join(',')
+          : 'locked'
 
         return (
           <>
@@ -231,10 +235,14 @@ export default function RfqDetailPage() {
                 <QueryState query={bids} isEmpty={(d) => d.length === 0} empty="Chưa có xưởng nào chào giá">
                   {(items) => (
                     <BidAllocationPanel
-                      key={`${r.id}-${r.version}-${allocationList.length}`}
+                      key={`${r.id}-${r.version}-${allocationSignature}`}
                       rfq={r}
                       bids={items}
                       allocations={allocationList}
+                      allocationsReady={allocationsReady}
+                      allocationsError={allocations.isError}
+                      allocationsLoading={allocations.isPending}
+                      onRetryAllocations={() => void allocations.refetch()}
                     />
                   )}
                 </QueryState>

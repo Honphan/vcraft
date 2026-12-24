@@ -460,4 +460,95 @@ describe('Luồng RFQ, Báo giá & Phân bổ đơn sỉ (đồng bộ PR #18 �
     expect(await screen.findByRole('alert')).toHaveTextContent('Không thể cập nhật tiến độ phân bổ')
     expect(await screen.findByRole('button', { name: /Báo hoàn thành/i })).toBeEnabled()
   })
+
+  it('khóa chỉnh sửa phân bổ khi API lấy phân bổ lỗi trên đơn ACCEPTED và mở lại đúng số liệu cũ sau khi thử lại', async () => {
+    vi.spyOn(rfqsApi, 'byId').mockResolvedValue({
+      ...baseRfq,
+      status: RfqStatus.ACCEPTED,
+      version: 3,
+    })
+    vi.spyOn(rfqsApi, 'bids').mockResolvedValue([
+      { ...mockBids[0], status: BidStatus.ACCEPTED },
+      { ...mockBids[1], status: BidStatus.ACCEPTED },
+    ])
+    const allocationsSpy = vi
+      .spyOn(rfqsApi, 'allocations')
+      .mockRejectedValueOnce(new Error('Lỗi tải dữ liệu phân bổ'))
+      .mockResolvedValueOnce([
+        {
+          id: ALLOC_1,
+          bidId: BID_1,
+          allocatedQuantity: 25,
+          status: AllocationStatus.ASSIGNED,
+          bid: {
+            id: BID_1,
+            unitPrice: '200000',
+            leadDays: 10,
+            offeredQuantity: 60,
+            status: BidStatus.ACCEPTED,
+            workshop: { id: WS_1, name: 'Xưởng Nguyễn Đăng', slug: 'xuong-nguyen-dang' },
+          },
+        },
+        {
+          id: '88888888-8888-4888-8888-888888888888',
+          bidId: BID_2,
+          allocatedQuantity: 75,
+          status: AllocationStatus.ASSIGNED,
+          bid: {
+            id: BID_2,
+            unitPrice: '210000',
+            leadDays: 12,
+            offeredQuantity: 80,
+            status: BidStatus.ACCEPTED,
+            workshop: { id: WS_2, name: 'Xưởng Nguyễn Hữu', slug: 'xuong-nguyen-huu' },
+          },
+        },
+      ])
+
+    renderRfqRoutes(`/buyer/rfqs/${RFQ_ID}`)
+
+    // Khi API phân bổ lỗi -> phải hiện cảnh báo khóa chỉnh sửa, không hiện nút Cập nhật phân bổ hay ô nhập chia đều
+    expect(
+      await screen.findByText(/tạm khóa chỉnh sửa để tránh ghi đè dữ liệu cũ/i),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Cập nhật phân bổ/i })).not.toBeInTheDocument()
+    expect(
+      screen.queryByLabelText(/Sản lượng phân bổ cho Xưởng Nguyễn Đăng/i),
+    ).not.toBeInTheDocument()
+
+    // Bấm thử tải lại -> tải thành công với đúng số liệu 25 và 75 (không bị chia đều 50/50)
+    fireEvent.click(screen.getByRole('button', { name: /Thử tải lại phân bổ/i }))
+    await waitFor(() => expect(allocationsSpy).toHaveBeenCalledTimes(2))
+
+    const qtyInput1 = (await screen.findByLabelText(
+      /Sản lượng phân bổ cho Xưởng Nguyễn Đăng/i,
+    )) as HTMLInputElement
+    const qtyInput2 = screen.getByLabelText(
+      /Sản lượng phân bổ cho Xưởng Nguyễn Hữu/i,
+    ) as HTMLInputElement
+
+    expect(qtyInput1.value).toBe('25')
+    expect(qtyInput2.value).toBe('75')
+    expect(screen.getByRole('button', { name: /Cập nhật phân bổ/i })).toBeEnabled()
+  })
+
+  it('khóa chỉnh sửa phân bổ trong lúc API lấy phân bổ đang tải trên đơn ACCEPTED', async () => {
+    vi.spyOn(rfqsApi, 'byId').mockResolvedValue({
+      ...baseRfq,
+      status: RfqStatus.ACCEPTED,
+      version: 3,
+    })
+    vi.spyOn(rfqsApi, 'bids').mockResolvedValue([
+      { ...mockBids[0], status: BidStatus.ACCEPTED },
+      { ...mockBids[1], status: BidStatus.ACCEPTED },
+    ])
+    vi.spyOn(rfqsApi, 'allocations').mockImplementation(() => new Promise(() => {}))
+
+    renderRfqRoutes(`/buyer/rfqs/${RFQ_ID}`)
+
+    expect(
+      await screen.findByText(/Chức năng chỉnh sửa phân bổ sẽ mở sau khi tải xong/i),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Cập nhật phân bổ/i })).not.toBeInTheDocument()
+  })
 })
