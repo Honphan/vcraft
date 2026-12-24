@@ -15,7 +15,7 @@ import { PaymentReceipts } from '../src/modules/orders/payment-receipts.js';
 import { STORAGE_PROVIDER } from '../src/storage/storage.provider.js';
 import { configureApi } from '../src/configure-api.js';
 
-export function useApi() {
+export function useApi(env: Record<string, string> = {}) {
   const url = process.env.TEST_DATABASE_URL;
   if (
     !url ||
@@ -99,6 +99,7 @@ export function useApi() {
     vi.stubEnv('BANK_NAME', 'Test Bank');
     vi.stubEnv('BANK_ACCOUNT_NUMBER', '001234');
     vi.stubEnv('BANK_ACCOUNT_HOLDER', 'TEST ONLY');
+    for (const [name, value] of Object.entries(env)) vi.stubEnv(name, value);
     const { AppModule } = await import('../src/app.module.js');
     const module = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(PrismaService)
