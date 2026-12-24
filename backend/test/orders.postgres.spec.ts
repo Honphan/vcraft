@@ -586,13 +586,19 @@ describe.skipIf(!databaseUrl)(
               rfqId: id,
             });
             expect(statuses(removed)).toEqual([200, 409]);
-            await submit().expect(409);
+            const revised = { ...quote, offeredQuantity: 20, unitPrice: 12345 };
+            const replay = await race(
+              submit(0, owner, revised),
+              submit(1, owner, revised),
+              { rfqId: id },
+            );
+            expect(statuses(replay)).toEqual([201, 409]);
             expect(await bids()).toMatchObject([
-              { id: bid.id, status: 'WITHDRAWN' },
+              { id: bid.id, status: 'SUBMITTED', offeredQuantity: 20 },
             ]);
             expect(await state()).toMatchObject({
               status: 'BIDDING',
-              version: 3,
+              version: 4,
             });
           }, 15000);
           it('keeps both simultaneous bids and increments version once per workshop', async () => {
@@ -666,7 +672,7 @@ describe.skipIf(!databaseUrl)(
               });
               expect((await bids()).map((row) => row.status)).toEqual(
                 first
-                  ? [cancelled ? 'SUBMITTED' : 'WITHDRAWN']
+                  ? [cancelled ? 'CANCELLED' : 'WITHDRAWN']
                   : cancelled
                     ? []
                     : ['SUBMITTED'],
@@ -1082,6 +1088,9 @@ describe.skipIf(!databaseUrl)(
                 await progress(first).expect(409);
                 await change('IN_PRODUCTION', 6).expect(409);
                 await check('CANCELLED', 6, 'CANCELLED');
+                expect(
+                  (await bids()).every((bid) => bid.status === 'CANCELLED'),
+                ).toBe(true);
               });
               it('prevents delivery if an accepted workshop has lost its allocation', async () => {
                 await change('IN_PRODUCTION', 5).expect(200);
@@ -1872,6 +1881,15 @@ describe.skipIf(!databaseUrl)(
         return r.value;
       });
       expect(rows[0].paidAt).toEqual(rows[1].paidAt);
+      await expect(
+        services[0].confirmPayment(owner, id, {
+          ...payment,
+          reference: 'another',
+        }),
+      ).rejects.toMatchObject({ status: 409 });
+      expect(
+        await clients[0].order.findUniqueOrThrow({ where: { id } }),
+      ).toMatchObject({ paymentReference: payment.reference });
       const file = join(folder, id + '.json');
       const receipt = await readFile(file, 'utf8');
       expect(JSON.parse(receipt)).toMatchObject({
