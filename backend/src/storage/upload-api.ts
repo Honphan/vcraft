@@ -1,11 +1,16 @@
+import { LimitRequests } from '../common/guards/rate-limit.guard.js';
 import { applyDecorators } from '@nestjs/common';
 import { ApiBody, ApiConsumes, ApiResponse } from '@nestjs/swagger';
 import { MAX_IMAGES_PER_REQUEST } from './upload.config.js';
 
-export function ApiImageUpload(single = false, maxItems = MAX_IMAGES_PER_REQUEST) {
+export function ApiImageUpload(
+  single = false,
+  maxItems = MAX_IMAGES_PER_REQUEST,
+) {
   const name = single ? 'image' : 'images';
   const file = { type: 'string', format: 'binary' } as const;
   return applyDecorators(
+    LimitRequests('upload'),
     ApiConsumes('multipart/form-data'),
     ApiBody({
       required: true,

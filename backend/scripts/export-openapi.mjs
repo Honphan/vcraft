@@ -8,6 +8,7 @@ import request from 'supertest';
 // Không gọi app.init(), không kết nối PostgreSQL hoặc khởi chạy worker.
 Object.assign(process.env, {
   NODE_ENV: 'test',
+  CORS_ORIGIN: 'https://frontend.example.com',
   DATABASE_URL: 'postgresql://localhost/export_test',
   JWT_ACCESS_SECRET: randomUUID(),
   JWT_REFRESH_SECRET: randomUUID(),
@@ -64,13 +65,11 @@ try {
     ['/api/workshops/me/images', 10],
     ['/api/batches/{id}/steps/{stepId}/images', 6],
   ]) {
-    const form = body.paths[path].post.requestBody.content['multipart/form-data'];
+    const form =
+      body.paths[path].post.requestBody.content['multipart/form-data'];
     assert.equal(form.schema.properties.images.maxItems, limit);
   }
-  await writeFile(
-    new URL('../docs/openapi.yaml', import.meta.url),
-    text,
-  );
+  await writeFile(new URL('../docs/openapi.yaml', import.meta.url), text);
   const contract = new URL('../docs/API_CONTRACT.md', import.meta.url);
   const markdown = await readFile(contract, 'utf8');
   const rows = [
@@ -86,7 +85,11 @@ try {
         '—';
       const roles =
         op['x-roles']?.join(', ') ??
-        (op.security?.length ? 'JWT' : 'Công khai');
+        (op.security?.some((s) => s.session)
+          ? 'Cookie'
+          : op.security?.length
+            ? 'JWT'
+            : 'Công khai');
       const success = Object.keys(op.responses)
         .filter((code) => code.startsWith('2'))
         .join(', ');

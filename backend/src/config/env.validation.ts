@@ -1,3 +1,4 @@
+import { securityConfig } from './security.js';
 import { plainToInstance } from 'class-transformer';
 import {
   IsIn,
@@ -101,5 +102,6 @@ export function validateEnv(config: Record<string, unknown>) {
       );
     }
   }
+  securityConfig(config);
   return config;
 }
