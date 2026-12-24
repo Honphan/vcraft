@@ -1,4 +1,4 @@
-import { CheckCircle2, Play, Search } from 'lucide-react'
+import { AlertCircle, CheckCircle2, Loader2, Play, Search } from 'lucide-react'
 import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
@@ -52,9 +52,12 @@ function AllocationEditor({ accepted }: { accepted: AdminAcceptedBidsResponse })
   const [quantities, setQuantities] = useState<Record<string, string>>(() =>
     buildEqualSplit(accepted),
   )
+  const [actionError, setActionError] = useState<string | null>(null)
   const allocateBids = useAdminAllocateBids(accepted.id)
   const allocateWorkshops = useAdminAllocateWorkshops(accepted.id)
-  const isPending = allocateBids.isPending || allocateWorkshops.isPending
+  const isSavingAssigned = allocateBids.isPending
+  const isAllocatingAndStarting = allocateWorkshops.isPending
+  const isPending = isSavingAssigned || isAllocatingAndStarting
 
   const rows = accepted.bids.map((bid) => {
     const raw = quantities[bid.id] ?? ''
@@ -70,6 +73,7 @@ function AllocationEditor({ accepted }: { accepted: AdminAcceptedBidsResponse })
 
   async function handleSaveAssigned() {
     if (!canSubmit) return
+    setActionError(null)
     try {
       await allocateBids.mutateAsync({
         version: accepted.version,
@@ -77,12 +81,15 @@ function AllocationEditor({ accepted }: { accepted: AdminAcceptedBidsResponse })
       })
       toast.success('Đã lưu phân bổ sản lượng cho các xưởng')
     } catch (err) {
-      toast.error(getErrorMessage(err))
+      const message = getErrorMessage(err)
+      setActionError(message)
+      toast.error(message)
     }
   }
 
   async function handleAllocateAndStart() {
     if (!canSubmit) return
+    setActionError(null)
     try {
       await allocateWorkshops.mutateAsync({
         version: accepted.version,
@@ -90,7 +97,9 @@ function AllocationEditor({ accepted }: { accepted: AdminAcceptedBidsResponse })
       })
       toast.success('Đã phân bổ sản lượng và chuyển đơn sang đang sản xuất')
     } catch (err) {
-      toast.error(getErrorMessage(err))
+      const message = getErrorMessage(err)
+      setActionError(message)
+      toast.error(message)
     }
   }
 
@@ -118,6 +127,7 @@ function AllocationEditor({ accepted }: { accepted: AdminAcceptedBidsResponse })
                     min={1}
                     max={bid.offeredQuantity}
                     inputMode="numeric"
+                    disabled={isPending}
                     aria-label={`Sản lượng phân bổ cho báo giá ${bid.id}`}
                     value={raw}
                     onChange={(e) =>
@@ -162,21 +172,41 @@ function AllocationEditor({ accepted }: { accepted: AdminAcceptedBidsResponse })
             type="button"
             variant="outline"
             disabled={!canSubmit || isPending}
+            aria-busy={isSavingAssigned}
             onClick={() => void handleSaveAssigned()}
           >
-            <CheckCircle2 className="size-4" aria-hidden="true" />
-            Lưu phân bổ
+            {isSavingAssigned ? (
+              <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+            ) : (
+              <CheckCircle2 className="size-4" aria-hidden="true" />
+            )}
+            {isSavingAssigned ? 'Đang lưu phân bổ…' : 'Lưu phân bổ'}
           </Button>
           <Button
             type="button"
             disabled={!canSubmit || isPending}
+            aria-busy={isAllocatingAndStarting}
             onClick={() => void handleAllocateAndStart()}
           >
-            <Play className="size-4" aria-hidden="true" />
-            Phân bổ &amp; bắt đầu sản xuất
+            {isAllocatingAndStarting ? (
+              <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+            ) : (
+              <Play className="size-4" aria-hidden="true" />
+            )}
+            {isAllocatingAndStarting ? 'Đang phân bổ…' : 'Phân bổ & bắt đầu sản xuất'}
           </Button>
         </div>
       </div>
+
+      {actionError && (
+        <div
+          role="alert"
+          className="flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive"
+        >
+          <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+          <span>{actionError}</span>
+        </div>
+      )}
     </div>
   )
 }
@@ -186,6 +216,7 @@ export default function RfqAllocationsPage() {
   const { id: routeId = '' } = useParams()
   const navigate = useNavigate()
   const [inputId, setInputId] = useState(routeId)
+  const [actionError, setActionError] = useState<string | null>(null)
 
   const rfq = useRfq(routeId, Boolean(routeId))
   const accepted = useAdminAcceptedBids(routeId, Boolean(routeId))
@@ -193,11 +224,28 @@ export default function RfqAllocationsPage() {
   const changeStatus = useChangeRfqStatus(routeId)
   const completeRfq = useCompleteRfq(routeId)
 
+  const isStarting = changeStatus.isPending
+  const isCompleting = completeRfq.isPending
+  const isActionPending = isStarting || isCompleting
+
   function handleLookup(e: React.FormEvent) {
     e.preventDefault()
     const cleaned = inputId.trim()
     if (!cleaned) return
+    setActionError(null)
     navigate(`/admin/rfqs/${encodeURIComponent(cleaned)}`)
+  }
+
+  function runStatusAction(p: Promise<unknown>, ok: string) {
+    setActionError(null)
+    return p.then(
+      () => toast.success(ok),
+      (err) => {
+        const message = getErrorMessage(err)
+        setActionError(message)
+        toast.error(message)
+      },
+    )
   }
 
   const allocationItems = allocations.data ?? []
@@ -254,39 +302,63 @@ export default function RfqAllocationsPage() {
                   {data.status === RfqStatus.ACCEPTED && alreadyAllocated && (
                     <Button
                       size="sm"
-                      disabled={changeStatus.isPending}
+                      disabled={isActionPending}
+                      aria-busy={isStarting}
                       onClick={() =>
-                        changeStatus
-                          .mutateAsync({ version: data.version, status: RfqStatus.IN_PRODUCTION })
-                          .then(
-                            () => toast.success('Đã chuyển đơn sang đang sản xuất'),
-                            (err) => toast.error(getErrorMessage(err)),
-                          )
+                        void runStatusAction(
+                          changeStatus.mutateAsync({
+                            version: data.version,
+                            status: RfqStatus.IN_PRODUCTION,
+                          }),
+                          'Đã chuyển đơn sang đang sản xuất',
+                        )
                       }
                     >
-                      <Play className="size-4" aria-hidden="true" />
-                      Bắt đầu sản xuất
+                      {isStarting ? (
+                        <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+                      ) : (
+                        <Play className="size-4" aria-hidden="true" />
+                      )}
+                      {isStarting ? 'Đang bắt đầu…' : 'Bắt đầu sản xuất'}
                     </Button>
                   )}
                   {data.status === RfqStatus.IN_PRODUCTION && (
                     <Button
                       size="sm"
-                      disabled={completeRfq.isPending || !allCompleted}
+                      disabled={isActionPending || !allCompleted}
+                      aria-busy={isCompleting}
+                      title={
+                        allCompleted
+                          ? 'Xác nhận đã giao đủ hàng'
+                          : 'Chờ toàn bộ xưởng báo hoàn thành trước khi xác nhận giao hàng'
+                      }
                       onClick={() =>
-                        completeRfq
-                          .mutateAsync({ version: data.version })
-                          .then(
-                            () => toast.success('Đã xác nhận hoàn thành và giao hàng RFQ'),
-                            (err) => toast.error(getErrorMessage(err)),
-                          )
+                        void runStatusAction(
+                          completeRfq.mutateAsync({ version: data.version }),
+                          'Đã xác nhận hoàn thành và giao hàng RFQ',
+                        )
                       }
                     >
-                      <CheckCircle2 className="size-4" aria-hidden="true" />
-                      Xác nhận đã giao hàng
+                      {isCompleting ? (
+                        <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+                      ) : (
+                        <CheckCircle2 className="size-4" aria-hidden="true" />
+                      )}
+                      {isCompleting ? 'Đang xác nhận…' : 'Xác nhận đã giao hàng'}
                     </Button>
                   )}
                 </div>
               </div>
+
+              {actionError && (
+                <div
+                  role="alert"
+                  className="flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive"
+                >
+                  <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                  <span>{actionError}</span>
+                </div>
+              )}
 
               {data.status === RfqStatus.ACCEPTED && !alreadyAllocated ? (
                 data.bids.length === 0 ? (

@@ -1,4 +1,4 @@
-import { Send } from 'lucide-react'
+import { AlertCircle, Loader2, Send } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
@@ -21,6 +21,7 @@ export function SendRfqDialog({ rfq }: { rfq: Rfq }) {
   const [open, setOpen] = useState(false)
   const [mode, setMode] = useState<'all' | 'selected'>('all')
   const [selectedIds, setSelectedIds] = useState<string[]>([])
+  const [actionError, setActionError] = useState<string | null>(null)
 
   const workshops = useWorkshops({ limit: 50 })
   const send = useSendRfq(rfq.id)
@@ -29,6 +30,7 @@ export function SendRfqDialog({ rfq }: { rfq: Rfq }) {
     if (nextOpen) {
       setMode('all')
       setSelectedIds([])
+      setActionError(null)
     }
     setOpen(nextOpen)
   }
@@ -39,9 +41,12 @@ export function SendRfqDialog({ rfq }: { rfq: Rfq }) {
 
   async function handleConfirm() {
     if (mode === 'selected' && selectedIds.length === 0) {
-      toast.error('Vui lòng chọn ít nhất một xưởng để gửi lời mời')
+      const message = 'Vui lòng chọn ít nhất một xưởng để gửi lời mời'
+      setActionError(message)
+      toast.error(message)
       return
     }
+    setActionError(null)
     try {
       await send.mutateAsync({
         version: rfq.version,
@@ -54,7 +59,9 @@ export function SendRfqDialog({ rfq }: { rfq: Rfq }) {
       )
       setOpen(false)
     } catch (err) {
-      toast.error(getErrorMessage(err))
+      const message = getErrorMessage(err)
+      setActionError(message)
+      toast.error(message)
     }
   }
 
@@ -142,6 +149,16 @@ export function SendRfqDialog({ rfq }: { rfq: Rfq }) {
           )}
         </div>
 
+        {actionError && (
+          <div
+            role="alert"
+            className="flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive"
+          >
+            <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+            <span>{actionError}</span>
+          </div>
+        )}
+
         <DialogFooter>
           <Button
             type="button"
@@ -154,8 +171,10 @@ export function SendRfqDialog({ rfq }: { rfq: Rfq }) {
           <Button
             type="button"
             disabled={send.isPending || (mode === 'selected' && selectedIds.length === 0)}
+            aria-busy={send.isPending}
             onClick={() => void handleConfirm()}
           >
+            {send.isPending && <Loader2 className="size-4 animate-spin" aria-hidden="true" />}
             {send.isPending ? 'Đang gửi…' : 'Xác nhận gửi'}
           </Button>
         </DialogFooter>

@@ -287,4 +287,168 @@ describe('Luồng RFQ, Báo giá & Phân bổ đơn sỉ (hợp đồng 2 bướ
       expect(progressSpy).toHaveBeenCalledWith(ALLOC_1, AllocationStatus.IN_PRODUCTION)
     })
   })
+
+  it('hiển thị trạng thái đang gửi (aria-busy), khóa nút và báo lỗi inline khi Buyer bấm Bắt đầu sản xuất', async () => {
+    vi.spyOn(rfqsApi, 'byId').mockResolvedValue({
+      ...baseRfq,
+      status: RfqStatus.ACCEPTED,
+      version: 4,
+    })
+    vi.spyOn(rfqsApi, 'bids').mockResolvedValue([{ ...mockBids[0], status: BidStatus.ACCEPTED }])
+    vi.spyOn(rfqsApi, 'allocations').mockResolvedValue([
+      {
+        id: ALLOC_1,
+        bidId: BID_1,
+        allocatedQuantity: 100,
+        status: AllocationStatus.ASSIGNED,
+        bid: {
+          id: BID_1,
+          unitPrice: '200000',
+          leadDays: 10,
+          offeredQuantity: 100,
+          status: BidStatus.ACCEPTED,
+          workshop: { id: WS_1, name: 'Xưởng Nguyễn Đăng', slug: 'xuong-nguyen-dang' },
+        },
+      },
+    ])
+
+    let rejectChangeStatus!: (err: Error) => void
+    vi.spyOn(rfqsApi, 'changeStatus').mockImplementation(
+      () =>
+        new Promise((_, reject) => {
+          rejectChangeStatus = reject
+        }),
+    )
+
+    renderRfqRoutes(`/buyer/rfqs/${RFQ_ID}`)
+    const startBtn = await screen.findByRole('button', { name: /Bắt đầu sản xuất/i })
+    const cancelBtn = screen.getByRole('button', { name: /Huỷ yêu cầu/i })
+
+    fireEvent.click(startBtn)
+
+    const busyBtn = await screen.findByRole('button', { name: /Đang bắt đầu…/i })
+    expect(busyBtn).toBeDisabled()
+    expect(busyBtn).toHaveAttribute('aria-busy', 'true')
+    expect(cancelBtn).toBeDisabled()
+
+    rejectChangeStatus(new Error('Phiên bản RFQ đã thay đổi, vui lòng thử lại'))
+
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('Phiên bản RFQ đã thay đổi, vui lòng thử lại')
+    expect(await screen.findByRole('button', { name: /Bắt đầu sản xuất/i })).toBeEnabled()
+  })
+
+  it('hiển thị trạng thái đang xác nhận và lỗi inline ở trang Admin khi xác nhận giao hàng thất bại', async () => {
+    vi.spyOn(rfqsApi, 'byId').mockResolvedValue({
+      ...baseRfq,
+      status: RfqStatus.IN_PRODUCTION,
+      version: 5,
+    })
+    vi.spyOn(rfqsApi, 'adminAcceptedBids').mockResolvedValue({
+      id: RFQ_ID,
+      version: 5,
+      status: RfqStatus.IN_PRODUCTION,
+      quantity: 100,
+      bids: [
+        {
+          id: BID_1,
+          workshopId: WS_1,
+          offeredQuantity: 100,
+          allocation: {
+            id: ALLOC_1,
+            bidId: BID_1,
+            allocatedQuantity: 100,
+            status: AllocationStatus.COMPLETED,
+          },
+        },
+      ],
+    })
+    vi.spyOn(rfqsApi, 'allocations').mockResolvedValue([
+      {
+        id: ALLOC_1,
+        bidId: BID_1,
+        allocatedQuantity: 100,
+        status: AllocationStatus.COMPLETED,
+        bid: {
+          id: BID_1,
+          unitPrice: '200000',
+          leadDays: 10,
+          offeredQuantity: 100,
+          status: BidStatus.ACCEPTED,
+          workshop: { id: WS_1, name: 'Xưởng Nguyễn Đăng', slug: 'xuong-nguyen-dang' },
+        },
+      },
+    ])
+
+    let rejectComplete!: (err: Error) => void
+    vi.spyOn(rfqsApi, 'complete').mockImplementation(
+      () =>
+        new Promise((_, reject) => {
+          rejectComplete = reject
+        }),
+    )
+
+    renderRfqRoutes(`/admin/rfqs/${RFQ_ID}`)
+    const confirmBtn = await screen.findByRole('button', { name: /Xác nhận đã giao hàng/i })
+    await waitFor(() => expect(confirmBtn).toBeEnabled())
+
+    fireEvent.click(confirmBtn)
+
+    const busyBtn = await screen.findByRole('button', { name: /Đang xác nhận…/i })
+    expect(busyBtn).toBeDisabled()
+    expect(busyBtn).toHaveAttribute('aria-busy', 'true')
+
+    rejectComplete(new Error('Chưa đủ điều kiện xác nhận giao hàng'))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Chưa đủ điều kiện xác nhận giao hàng',
+    )
+    expect(await screen.findByRole('button', { name: /Xác nhận đã giao hàng/i })).toBeEnabled()
+  })
+
+  it('hiển thị trạng thái đang gửi và lỗi inline khi Nghệ nhân báo hoàn thành thất bại', async () => {
+    vi.spyOn(rfqsApi, 'invited').mockResolvedValue({
+      items: [],
+      meta: { page: 1, limit: 50, total: 0, totalPages: 1 },
+    })
+    vi.spyOn(bidsApi, 'mine').mockResolvedValue([
+      {
+        ...mockBids[0],
+        status: BidStatus.ACCEPTED,
+        rfq: {
+          id: RFQ_ID,
+          title: baseRfq.title,
+          quantity: 100,
+          status: RfqStatus.IN_PRODUCTION,
+        },
+        allocation: {
+          id: ALLOC_1,
+          bidId: BID_1,
+          allocatedQuantity: 60,
+          status: AllocationStatus.IN_PRODUCTION,
+        },
+      },
+    ])
+
+    let rejectProgress!: (err: Error) => void
+    vi.spyOn(rfqsApi, 'updateAllocationStatus').mockImplementation(
+      () =>
+        new Promise((_, reject) => {
+          rejectProgress = reject
+        }),
+    )
+
+    renderRfqRoutes('/artisan/invitations')
+    fireEvent.click(screen.getByRole('tab', { name: /Báo giá đã gửi & tiến độ sản xuất/i }))
+    fireEvent.click(await screen.findByRole('button', { name: /Báo hoàn thành/i }))
+
+    const busyBtn = await screen.findByRole('button', { name: /Đang báo hoàn thành…/i })
+    expect(busyBtn).toBeDisabled()
+    expect(busyBtn).toHaveAttribute('aria-busy', 'true')
+
+    rejectProgress(new Error('Không thể cập nhật tiến độ phân bổ'))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Không thể cập nhật tiến độ phân bổ')
+    expect(await screen.findByRole('button', { name: /Báo hoàn thành/i })).toBeEnabled()
+  })
 })
