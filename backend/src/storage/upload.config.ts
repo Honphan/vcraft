@@ -1,3 +1,4 @@
+import { UnsupportedMediaTypeException } from '@nestjs/common';
 import type { MulterModuleOptions } from '@nestjs/platform-express';
 import multer from 'multer';
 
@@ -7,10 +8,24 @@ export const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 
 export const imageUploadOptions: MulterModuleOptions = {
   storage: multer.memoryStorage(),
-  limits: {
-    // Busboy báo limit ngay khi chạm ngưỡng. UI chấp nhận đúng 10 MiB.
-    fileSize: MAX_IMAGE_BYTES + 1,
-    files: MAX_IMAGES_PER_REQUEST,
-    fields: 0,
+  // Loại sớm MIME không hỗ trợ. Sharp vẫn kiểm tra nội dung và giải mã toàn bộ ảnh.
+  fileFilter: (_request, file, callback) => {
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.mimetype)) {
+      callback(
+        new UnsupportedMediaTypeException('Chỉ nhận ảnh JPEG, PNG hoặc WebP'),
+        false,
+      );
+      return;
+    }
+    callback(null, true);
+  },
+  get limits() {
+    const maxMb = Number(process.env.MAX_UPLOAD_MB ?? 10);
+    return {
+      // Busboy báo limit ngay khi chạm ngưỡng. UI chấp nhận đúng 10 MiB.
+      fileSize: Math.min(MAX_IMAGE_BYTES, maxMb * 1024 * 1024) + 1,
+      files: MAX_IMAGES_PER_REQUEST,
+      fields: 0,
+    };
   },
 };
