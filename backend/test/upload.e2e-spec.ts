@@ -110,7 +110,15 @@ it('UP-04 cùng URL trả 404 sau khi ẩn lô', async () => {
     .expect(201);
   const url = '/api/v1/trace/images/' + body[0].id;
   const trace = '/api/public/trace/' + batch.batchCode;
+  await c.api().get(trace).expect(200);
+  const setStatus = (status: 'DRAFT' | 'ARCHIVED') =>
+    c.db.artwork.update({ where: { id: c.artworkId }, data: { status } });
+  await setStatus('DRAFT');
+  await c.api().get(trace).expect(404);
+  await c.api().get(url).expect(404);
+  await setStatus('ARCHIVED');
   const result = await c.api().get(trace).expect(200);
+  expect(result.body.artwork.status).toBe('ARCHIVED');
   expect(result.body.steps[0].images[0]).toMatchObject({ id: body[0].id, url });
   const extra = (count: number) => {
     const req = add(c.auth.owner);

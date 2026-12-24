@@ -17,7 +17,7 @@
 1. Buyer gọi `POST /orders/preview` với `{items: [{artworkId, quantity}]}`, tối đa 200 dòng khác nhau. API đọc thông tin hiện tại, chưa tạo đơn hay trừ kho.
 2. Hiển thị `checkoutGroups` theo xưởng, tối đa 20 dòng mỗi đơn. Giữ lại `rfqItems` (gồm mẫu cục bộ như `art-01`) và `unavailable` (ẩn, thiếu tồn hoặc không tìm thấy). ID mẫu cục bộ chỉ dùng để hiển thị, không truyền làm UUID khi tạo RFQ.
 3. Khi Buyer đồng ý, gửi `items` của từng nhóm cùng thông tin nhận hàng và `paymentMethod` tới `POST /orders`. Mỗi nhóm có một `Idempotency-Key` riêng, giữ khóa khi retry. Backend kiểm tra lại giá và kho dưới khóa. Chỉ xóa các mục đã đặt thành công khỏi giỏ.
-4. Với `BANK_TRANSFER`, chỉ hiển thị tài khoản khi `bankTransfer.ready` là true. Dùng `bankTransfer.amount` gồm phí vận chuyển và `content` là mã đơn. Xưởng xác nhận đơn rồi đối soát thủ công, gọi `POST /artisan/orders/:id/payment` với `receivedAmount` dạng chuỗi hai số lẻ và `reference`. Mã chuyển khoản được lưu trong orders.payment_reference khi xác nhận thanh toán. COD ghi nhận sau khi giao.
+4. Với `BANK_TRANSFER`, chỉ hiển thị tài khoản khi `bankTransfer.ready` là true. Dùng `bankTransfer.amount` gồm phí vận chuyển và `content` là mã đơn. Xưởng xác nhận đơn rồi đối soát thủ công, gọi `POST /artisan/orders/:id/payment` với `receivedAmount` dạng chuỗi hai số lẻ và `reference`. Mã chuyển khoản được lưu trong orders.payment_reference khi xác nhận thanh toán. Đơn chuyển khoản đã xác nhận vẫn dùng hạn expiresAt ban đầu. Hết hạn mà chưa ghi nhận thanh toán thì hệ thống ẩn thông tin chuyển khoản, hủy đơn và hoàn kho. COD ghi nhận sau khi giao.
 5. Khi chưa thanh toán, dùng API hủy theo vai trò và `expectedStatus`. Đơn PAID đi qua quy trình hoàn tiền bên dưới.
 
 ## Hoàn toàn bộ tiền

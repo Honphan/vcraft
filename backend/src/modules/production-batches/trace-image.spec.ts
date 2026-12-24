@@ -26,7 +26,7 @@ it('kiểm tra lại cả lô, tranh và xưởng khi gọi lại cùng URL ản
         batch: {
           publicVisible: true,
           artwork: {
-            status: 'PUBLISHED',
+            status: { in: ['PUBLISHED', 'ARCHIVED'] },
             workshop: { approvalStatus: 'APPROVED' },
           },
         },
