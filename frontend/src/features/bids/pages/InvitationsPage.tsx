@@ -1,4 +1,4 @@
-import { CheckCircle2, Play, Undo2 } from 'lucide-react'
+import { AlertCircle, CheckCircle2, Loader2, Play, Undo2 } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { PageHeader } from '@/components/common/PageHeader'
@@ -19,19 +19,28 @@ const OPEN_FOR_BID_CHANGE: RfqStatus[] = [RfqStatus.SENT, RfqStatus.BIDDING]
 export default function InvitationsPage() {
   const [tab, setTab] = useState<'invitations' | 'allocations'>('invitations')
   const [confirmWithdrawId, setConfirmWithdrawId] = useState<string | null>(null)
+  const [actionError, setActionError] = useState<string | null>(null)
 
   const rfqs = useInvitedRfqs({ limit: 50 })
   const myBids = useMyBids()
   const withdraw = useWithdrawBid()
   const updateAllocation = useUpdateAllocationStatus()
 
+  function handleTabChange(nextTab: 'invitations' | 'allocations') {
+    setTab(nextTab)
+    setActionError(null)
+  }
+
   async function handleWithdraw(bidId: string) {
+    setActionError(null)
     try {
       await withdraw.mutateAsync(bidId)
       setConfirmWithdrawId(null)
       toast.success('Đã rút báo giá')
     } catch (err) {
-      toast.error(getErrorMessage(err))
+      const message = getErrorMessage(err)
+      setActionError(message)
+      toast.error(message)
     }
   }
 
@@ -39,6 +48,7 @@ export default function InvitationsPage() {
     allocationId: string,
     status: ArtisanAllocationTargetStatus,
   ) {
+    setActionError(null)
     try {
       await updateAllocation.mutateAsync({ allocationId, status })
       toast.success(
@@ -47,7 +57,9 @@ export default function InvitationsPage() {
           : 'Đã báo hoàn thành phần việc',
       )
     } catch (err) {
-      toast.error(getErrorMessage(err))
+      const message = getErrorMessage(err)
+      setActionError(message)
+      toast.error(message)
     }
   }
 
@@ -63,7 +75,7 @@ export default function InvitationsPage() {
           type="button"
           role="tab"
           aria-selected={tab === 'invitations'}
-          onClick={() => setTab('invitations')}
+          onClick={() => handleTabChange('invitations')}
           className={cn(
             'rounded-full border px-4 py-1.5 text-sm transition-colors',
             tab === 'invitations' && 'border-primary bg-primary/10 font-medium text-primary',
@@ -75,7 +87,7 @@ export default function InvitationsPage() {
           type="button"
           role="tab"
           aria-selected={tab === 'allocations'}
-          onClick={() => setTab('allocations')}
+          onClick={() => handleTabChange('allocations')}
           className={cn(
             'rounded-full border px-4 py-1.5 text-sm transition-colors',
             tab === 'allocations' && 'border-primary bg-primary/10 font-medium text-primary',
@@ -84,6 +96,16 @@ export default function InvitationsPage() {
           Báo giá đã gửi &amp; tiến độ sản xuất
         </button>
       </div>
+
+      {actionError && (
+        <div
+          role="alert"
+          className="mb-6 flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive"
+        >
+          <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+          <span>{actionError}</span>
+        </div>
+      )}
 
       {tab === 'invitations' ? (
         <QueryState query={rfqs} isEmpty={(d) => d.items.length === 0} empty="Chưa có yêu cầu báo giá nào">
@@ -126,9 +148,15 @@ export default function InvitationsPage() {
                               size="sm"
                               variant="destructive"
                               disabled={withdraw.isPending}
+                              aria-busy={withdraw.isPending && withdraw.variables === myBid.id}
                               onClick={() => void handleWithdraw(myBid.id)}
                             >
-                              Xác nhận rút
+                              {withdraw.isPending && withdraw.variables === myBid.id && (
+                                <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
+                              )}
+                              {withdraw.isPending && withdraw.variables === myBid.id
+                                ? 'Đang rút…'
+                                : 'Xác nhận rút'}
                             </Button>
                             <Button
                               size="sm"
@@ -209,36 +237,58 @@ export default function InvitationsPage() {
 
                     <div className="flex flex-wrap items-center gap-2">
                       <StatusBadge status={b.status} />
-                      {canStartProduction && allocation && (
-                        <Button
-                          size="sm"
-                          disabled={updateAllocation.isPending}
-                          onClick={() =>
-                            void handleAllocationProgress(
-                              allocation.id,
-                              AllocationStatus.IN_PRODUCTION,
-                            )
-                          }
-                        >
-                          <Play className="size-3.5" aria-hidden="true" />
-                          Bắt đầu sản xuất
-                        </Button>
-                      )}
-                      {canCompleteProduction && allocation && (
-                        <Button
-                          size="sm"
-                          disabled={updateAllocation.isPending}
-                          onClick={() =>
-                            void handleAllocationProgress(
-                              allocation.id,
-                              AllocationStatus.COMPLETED,
-                            )
-                          }
-                        >
-                          <CheckCircle2 className="size-3.5" aria-hidden="true" />
-                          Báo hoàn thành
-                        </Button>
-                      )}
+                      {canStartProduction && allocation && (() => {
+                        const isStartingThis =
+                          updateAllocation.isPending &&
+                          updateAllocation.variables?.allocationId === allocation.id &&
+                          updateAllocation.variables?.status === AllocationStatus.IN_PRODUCTION
+                        return (
+                          <Button
+                            size="sm"
+                            disabled={updateAllocation.isPending}
+                            aria-busy={isStartingThis}
+                            onClick={() =>
+                              void handleAllocationProgress(
+                                allocation.id,
+                                AllocationStatus.IN_PRODUCTION,
+                              )
+                            }
+                          >
+                            {isStartingThis ? (
+                              <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
+                            ) : (
+                              <Play className="size-3.5" aria-hidden="true" />
+                            )}
+                            {isStartingThis ? 'Đang cập nhật…' : 'Bắt đầu sản xuất'}
+                          </Button>
+                        )
+                      })()}
+                      {canCompleteProduction && allocation && (() => {
+                        const isCompletingThis =
+                          updateAllocation.isPending &&
+                          updateAllocation.variables?.allocationId === allocation.id &&
+                          updateAllocation.variables?.status === AllocationStatus.COMPLETED
+                        return (
+                          <Button
+                            size="sm"
+                            disabled={updateAllocation.isPending}
+                            aria-busy={isCompletingThis}
+                            onClick={() =>
+                              void handleAllocationProgress(
+                                allocation.id,
+                                AllocationStatus.COMPLETED,
+                              )
+                            }
+                          >
+                            {isCompletingThis ? (
+                              <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
+                            ) : (
+                              <CheckCircle2 className="size-3.5" aria-hidden="true" />
+                            )}
+                            {isCompletingThis ? 'Đang báo hoàn thành…' : 'Báo hoàn thành'}
+                          </Button>
+                        )
+                      })()}
                     </div>
                   </li>
                 )

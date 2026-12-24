@@ -1,4 +1,4 @@
-import { CheckCircle2 } from 'lucide-react'
+import { AlertCircle, CheckCircle2, Loader2 } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { StatusBadge } from '@/components/common/StatusBadge'
@@ -23,6 +23,7 @@ export function BidAllocationPanel({ rfq, bids }: BidAllocationPanelProps) {
   const canAccept = rfq.status === RfqStatus.BIDDING
   const accept = useAcceptRfqBids(rfq.id)
   const [selectedIds, setSelectedIds] = useState<string[]>([])
+  const [actionError, setActionError] = useState<string | null>(null)
 
   const submittedBids = bids.filter((b) => b.status === BidStatus.SUBMITTED)
   const submittedById = new Map(submittedBids.map((b) => [b.id, b]))
@@ -47,6 +48,7 @@ export function BidAllocationPanel({ rfq, bids }: BidAllocationPanelProps) {
 
   async function handleAccept() {
     if (!canSubmit) return
+    setActionError(null)
     try {
       await accept.mutateAsync({
         version: rfq.version,
@@ -55,7 +57,9 @@ export function BidAllocationPanel({ rfq, bids }: BidAllocationPanelProps) {
       setSelectedIds([])
       toast.success('Đã chấp nhận báo giá. Ban quản lý sẽ phân bổ sản lượng tới các xưởng đã chọn.')
     } catch (err) {
-      toast.error(getErrorMessage(err))
+      const message = getErrorMessage(err)
+      setActionError(message)
+      toast.error(message)
     }
   }
 
@@ -138,11 +142,26 @@ export function BidAllocationPanel({ rfq, bids }: BidAllocationPanelProps) {
           <Button
             type="button"
             disabled={!canSubmit || accept.isPending}
+            aria-busy={accept.isPending}
             onClick={() => void handleAccept()}
           >
-            <CheckCircle2 className="size-4" aria-hidden="true" />
+            {accept.isPending ? (
+              <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+            ) : (
+              <CheckCircle2 className="size-4" aria-hidden="true" />
+            )}
             {accept.isPending ? 'Đang xác nhận…' : 'Chấp nhận báo giá đã chọn'}
           </Button>
+        </div>
+      )}
+
+      {actionError && (
+        <div
+          role="alert"
+          className="flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive"
+        >
+          <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+          <span>{actionError}</span>
         </div>
       )}
     </div>

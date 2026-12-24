@@ -1,4 +1,5 @@
-import { CheckCircle2, Play } from 'lucide-react'
+import { AlertCircle, CheckCircle2, Loader2, Play } from 'lucide-react'
+import { useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { PageHeader } from '@/components/common/PageHeader'
@@ -33,12 +34,26 @@ export default function RfqDetailPage() {
   )
   const changeStatus = useChangeRfqStatus(id)
   const completeRfq = useCompleteRfq(id)
+  const [actionError, setActionError] = useState<string | null>(null)
 
-  const run = (p: Promise<unknown>, ok: string) =>
-    p.then(
+  const isStarting =
+    changeStatus.isPending && changeStatus.variables?.status === RfqStatus.IN_PRODUCTION
+  const isCancelling =
+    changeStatus.isPending && changeStatus.variables?.status === RfqStatus.CANCELLED
+  const isCompleting = completeRfq.isPending
+  const isActionPending = changeStatus.isPending || completeRfq.isPending
+
+  const run = (p: Promise<unknown>, ok: string) => {
+    setActionError(null)
+    return p.then(
       () => toast.success(ok),
-      (err) => toast.error(getErrorMessage(err)),
+      (err) => {
+        const message = getErrorMessage(err)
+        setActionError(message)
+        toast.error(message)
+      },
     )
+  }
 
   return (
     <QueryState query={rfq}>
@@ -58,7 +73,8 @@ export default function RfqDetailPage() {
                   {r.status === RfqStatus.DRAFT && <SendRfqDialog rfq={r} />}
                   {r.status === RfqStatus.ACCEPTED && hasAllocations && (
                     <Button
-                      disabled={changeStatus.isPending}
+                      disabled={isActionPending}
+                      aria-busy={isStarting}
                       onClick={() =>
                         run(
                           changeStatus.mutateAsync({
@@ -69,13 +85,18 @@ export default function RfqDetailPage() {
                         )
                       }
                     >
-                      <Play className="size-4" aria-hidden="true" />
-                      Bắt đầu sản xuất
+                      {isStarting ? (
+                        <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+                      ) : (
+                        <Play className="size-4" aria-hidden="true" />
+                      )}
+                      {isStarting ? 'Đang bắt đầu…' : 'Bắt đầu sản xuất'}
                     </Button>
                   )}
                   {r.status === RfqStatus.IN_PRODUCTION && (
                     <Button
-                      disabled={completeRfq.isPending || !allCompleted}
+                      disabled={isActionPending || !allCompleted}
+                      aria-busy={isCompleting}
                       title={
                         allCompleted
                           ? 'Xác nhận đã nhận đủ hàng'
@@ -88,14 +109,19 @@ export default function RfqDetailPage() {
                         )
                       }
                     >
-                      <CheckCircle2 className="size-4" aria-hidden="true" />
-                      Xác nhận đã giao hàng
+                      {isCompleting ? (
+                        <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+                      ) : (
+                        <CheckCircle2 className="size-4" aria-hidden="true" />
+                      )}
+                      {isCompleting ? 'Đang xác nhận…' : 'Xác nhận đã giao hàng'}
                     </Button>
                   )}
                   {CANCELLABLE.includes(r.status) && (
                     <Button
                       variant="destructive"
-                      disabled={changeStatus.isPending}
+                      disabled={isActionPending}
+                      aria-busy={isCancelling}
                       onClick={() =>
                         run(
                           changeStatus.mutateAsync({
@@ -106,12 +132,22 @@ export default function RfqDetailPage() {
                         )
                       }
                     >
-                      Huỷ yêu cầu
+                      {isCancelling && <Loader2 className="size-4 animate-spin" aria-hidden="true" />}
+                      {isCancelling ? 'Đang huỷ…' : 'Huỷ yêu cầu'}
                     </Button>
                   )}
                 </div>
               }
             />
+            {actionError && (
+              <div
+                role="alert"
+                className="mb-4 flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive"
+              >
+                <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                <span>{actionError}</span>
+              </div>
+            )}
             <RfqStatusSteps status={r.status} />
 
             <div className="mt-6 space-y-2 text-sm">
