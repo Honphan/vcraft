@@ -1,6 +1,7 @@
 import L from 'leaflet'
 import { LocateFixed, MapPin } from 'lucide-react'
-import { MapContainer, Marker, TileLayer, useMapEvents } from 'react-leaflet'
+import { useEffect, useState } from 'react'
+import { MapContainer, Marker, TileLayer, useMap, useMapEvents } from 'react-leaflet'
 import { Button } from '@/components/ui/button'
 import { DONG_HO_CENTER } from '../constants'
 
@@ -26,15 +27,48 @@ function MapClickHandler({ onSelect }: { onSelect: (lat: number, lng: number) =>
   return null
 }
 
+/** Đồng bộ tâm bản đồ khi tọa độ thay đổi sau khi khởi tạo (ví dụ khi hồ sơ xưởng vừa tải xong). */
+function MapViewSync({
+  latitude,
+  longitude,
+  recenterNonce,
+}: {
+  latitude: number | null
+  longitude: number | null
+  recenterNonce: number
+}) {
+  const map = useMap()
+
+  useEffect(() => {
+    if (latitude === null || longitude === null) return
+    const current = map.getCenter()
+    if (Math.abs(current.lat - latitude) < 1e-6 && Math.abs(current.lng - longitude) < 1e-6) {
+      return
+    }
+    map.setView([latitude, longitude], map.getZoom(), { animate: true })
+  }, [map, latitude, longitude, recenterNonce])
+
+  return null
+}
+
 /** Bản đồ Leaflet cho phép nghệ nhân bấm chọn trực tiếp tọa độ xưởng. */
 export function LocationPickerMap({ latitude, longitude, onSelect }: LocationPickerMapProps) {
+  const [recenterNonce, setRecenterNonce] = useState(0)
+
   const hasCoords =
     typeof latitude === 'number' &&
     Number.isFinite(latitude) &&
+    latitude >= -90 &&
+    latitude <= 90 &&
     typeof longitude === 'number' &&
-    Number.isFinite(longitude)
+    Number.isFinite(longitude) &&
+    longitude >= -180 &&
+    longitude <= 180
 
-  const center: [number, number] = hasCoords ? [latitude, longitude] : DONG_HO_CENTER
+  const validLat = hasCoords ? latitude : null
+  const validLng = hasCoords ? longitude : null
+  const initialCenter: [number, number] =
+    validLat !== null && validLng !== null ? [validLat, validLng] : DONG_HO_CENTER
 
   return (
     <div className="space-y-2 rounded-lg border border-border bg-card p-3">
@@ -48,7 +82,10 @@ export function LocationPickerMap({ latitude, longitude, onSelect }: LocationPic
           variant="outline"
           size="sm"
           className="h-7 text-xs"
-          onClick={() => onSelect(DONG_HO_CENTER[0], DONG_HO_CENTER[1])}
+          onClick={() => {
+            onSelect(DONG_HO_CENTER[0], DONG_HO_CENTER[1])
+            setRecenterNonce((n) => n + 1)
+          }}
         >
           <LocateFixed className="size-3.5" aria-hidden="true" />
           Lấy tọa độ trung tâm làng Đông Hồ
@@ -56,7 +93,7 @@ export function LocationPickerMap({ latitude, longitude, onSelect }: LocationPic
       </div>
 
       <MapContainer
-        center={center}
+        center={initialCenter}
         zoom={15}
         scrollWheelZoom={false}
         className="h-64 w-full rounded-md border border-border"
@@ -66,7 +103,10 @@ export function LocationPickerMap({ latitude, longitude, onSelect }: LocationPic
           url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
         />
         <MapClickHandler onSelect={onSelect} />
-        {hasCoords && <Marker position={[latitude, longitude]} icon={pickerPin} />}
+        <MapViewSync latitude={validLat} longitude={validLng} recenterNonce={recenterNonce} />
+        {validLat !== null && validLng !== null && (
+          <Marker position={[validLat, validLng]} icon={pickerPin} />
+        )}
       </MapContainer>
     </div>
   )
