@@ -1,7 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
-import RfqAllocationsPage from '@/features/admin/pages/RfqAllocationsPage'
 import { bidsApi } from '@/features/bids/api'
 import InvitationsPage from '@/features/bids/pages/InvitationsPage'
 import { workshopsApi } from '@/features/workshops/api'
@@ -11,6 +10,7 @@ import { rfqsApi } from './api'
 import RfqDetailPage from './pages/RfqDetailPage'
 
 const RFQ_ID = '11111111-1111-4111-8111-111111111111'
+const RFQ_ID_2 = '77777777-7777-4777-8777-777777777777'
 const WS_1 = '22222222-2222-4222-8222-222222222222'
 const WS_2 = '33333333-3333-4333-8333-333333333333'
 const BID_1 = '44444444-4444-4444-8444-444444444444'
@@ -35,23 +35,29 @@ const baseRfq: Rfq = {
   createdAt: '2026-12-09T00:00:00Z',
 }
 
-const mockWorkshops: Workshop[] = [
-  {
-    id: WS_1,
-    ownerId: 'o1',
-    slug: 'xuong-nguyen-dang',
-    name: 'Xưởng Nguyễn Đăng',
-    story: null,
-    address: 'Song Hồ, Bắc Ninh',
-    latitude: null,
-    longitude: null,
-    visitingEnabled: true,
-    visitingHours: null,
-    approvalStatus: WorkshopApproval.APPROVED,
-    approvedAt: null,
-    createdAt: '2026-12-01T00:00:00Z',
-  },
-]
+const mockWorkshop1: Workshop = {
+  id: WS_1,
+  ownerId: 'o1',
+  slug: 'xuong-nguyen-dang',
+  name: 'Xưởng Nguyễn Đăng',
+  story: null,
+  address: 'Song Hồ, Bắc Ninh',
+  latitude: null,
+  longitude: null,
+  visitingEnabled: true,
+  visitingHours: null,
+  approvalStatus: WorkshopApproval.APPROVED,
+  approvedAt: null,
+  createdAt: '2026-12-01T00:00:00Z',
+}
+
+const mockWorkshop2: Workshop = {
+  ...mockWorkshop1,
+  id: WS_2,
+  ownerId: 'o2',
+  slug: 'xuong-nguyen-huu',
+  name: 'Xưởng Nguyễn Hữu',
+}
 
 const mockBids: Bid[] = [
   {
@@ -87,8 +93,6 @@ function renderRfqRoutes(initialEntry: string) {
   const router = createMemoryRouter(
     [
       { path: '/buyer/rfqs/:id', element: <RfqDetailPage /> },
-      { path: '/admin/rfqs', element: <RfqAllocationsPage /> },
-      { path: '/admin/rfqs/:id', element: <RfqAllocationsPage /> },
       { path: '/artisan/invitations', element: <InvitationsPage /> },
     ],
     { initialEntries: [initialEntry] },
@@ -100,16 +104,24 @@ function renderRfqRoutes(initialEntry: string) {
   )
 }
 
-describe('Luồng RFQ, Báo giá & Phân bổ đơn sỉ (hợp đồng 2 bước Buyer + Admin)', () => {
+describe('Luồng RFQ, Báo giá & Phân bổ đơn sỉ (đồng bộ PR #18 — Buyer phân bổ)', () => {
   afterEach(() => {
     vi.restoreAllMocks()
   })
 
-  it('cho phép Buyer chọn xưởng cụ thể khi gửi RFQ bản nháp', async () => {
+  it('cho phép Buyer chuyển trang danh sách xưởng, giữ xưởng đã chọn qua các trang và gửi RFQ', async () => {
     vi.spyOn(rfqsApi, 'byId').mockResolvedValue({ ...baseRfq, status: RfqStatus.DRAFT, version: 0 })
-    vi.spyOn(workshopsApi, 'list').mockResolvedValue({
-      items: mockWorkshops,
-      meta: { page: 1, limit: 50, total: 1, totalPages: 1 },
+    const workshopsSpy = vi.spyOn(workshopsApi, 'list').mockImplementation(async (params) => {
+      if (params.page === 2) {
+        return {
+          items: [mockWorkshop2],
+          meta: { page: 2, limit: 20, total: 21, totalPages: 2 },
+        }
+      }
+      return {
+        items: [mockWorkshop1],
+        meta: { page: 1, limit: 20, total: 21, totalPages: 2 },
+      }
     })
     const sendSpy = vi.spyOn(rfqsApi, 'send').mockResolvedValue({
       ...baseRfq,
@@ -120,18 +132,25 @@ describe('Luồng RFQ, Báo giá & Phân bổ đơn sỉ (hợp đồng 2 bướ
     renderRfqRoutes(`/buyer/rfqs/${RFQ_ID}`)
     fireEvent.click(await screen.findByRole('button', { name: /Gửi tới các xưởng/i }))
     fireEvent.click(await screen.findByLabelText(/Chọn xưởng cụ thể/i))
+
     fireEvent.click(await screen.findByLabelText(/Xưởng Nguyễn Đăng/i))
+    fireEvent.click(screen.getByRole('button', { name: /^Sau$/i }))
+
+    expect(await screen.findByLabelText(/Xưởng Nguyễn Hữu/i)).toBeInTheDocument()
+    fireEvent.click(screen.getByLabelText(/Xưởng Nguyễn Hữu/i))
+    expect(workshopsSpy).toHaveBeenCalledWith(expect.objectContaining({ page: 2, limit: 20 }))
+
     fireEvent.click(screen.getByRole('button', { name: /Xác nhận gửi/i }))
 
     await waitFor(() => {
-      expect(sendSpy).toHaveBeenCalledWith(RFQ_ID, 0, [WS_1])
+      expect(sendSpy).toHaveBeenCalledWith(RFQ_ID, 0, [WS_1, WS_2])
     })
   })
 
-  it('Buyer chỉ chọn danh sách bidIds đủ năng lực và gửi { version, bidIds } tới rfqsApi.accept', async () => {
+  it('Buyer chọn báo giá, từ chối số thập phân (không parseInt) và lưu phân bổ qua PUT /rfqs/:id/selection', async () => {
     vi.spyOn(rfqsApi, 'byId').mockResolvedValue(baseRfq)
     vi.spyOn(rfqsApi, 'bids').mockResolvedValue(mockBids)
-    const acceptSpy = vi.spyOn(rfqsApi, 'accept').mockResolvedValue({
+    const saveSelectionSpy = vi.spyOn(rfqsApi, 'saveSelection').mockResolvedValue({
       ...baseRfq,
       status: RfqStatus.ACCEPTED,
       version: 3,
@@ -140,68 +159,101 @@ describe('Luồng RFQ, Báo giá & Phân bổ đơn sỉ (hợp đồng 2 bướ
     renderRfqRoutes(`/buyer/rfqs/${RFQ_ID}`)
     expect(await screen.findByText('Xưởng Nguyễn Đăng')).toBeInTheDocument()
 
-    const submitBtn = screen.getByRole('button', { name: /Chấp nhận báo giá đã chọn/i })
+    const submitBtn = screen.getByRole('button', { name: /Lưu lựa chọn & phân bổ/i })
     expect(submitBtn).toBeDisabled()
 
-    // Chọn xưởng 1 (năng lực 60 < 100 -> chưa đủ năng lực)
+    // Chọn xưởng 1 (tối đa 60) và xưởng 2 (tối đa 80)
     fireEvent.click(screen.getByLabelText(/Chọn báo giá của Xưởng Nguyễn Đăng/i))
-    expect(screen.getByText(/Cần thêm tối thiểu 40 bản năng lực/i)).toBeInTheDocument()
+    fireEvent.click(screen.getByLabelText(/Chọn báo giá của Xưởng Nguyễn Hữu/i))
+
+    const qtyInput1 = screen.getByLabelText(/Sản lượng phân bổ cho Xưởng Nguyễn Đăng/i)
+    const qtyInput2 = screen.getByLabelText(/Sản lượng phân bổ cho Xưởng Nguyễn Hữu/i)
+
+    // Nhập số thập phân 40.5 -> phải báo lỗi số nguyên và khóa nút lưu (không cắt thành 40)
+    fireEvent.change(qtyInput1, { target: { value: '40.5' } })
+    fireEvent.change(qtyInput2, { target: { value: '60' } })
+    expect(screen.getByText(/Nhập số nguyên từ 1 đến 60/i)).toBeInTheDocument()
+    expect(qtyInput1).toHaveAttribute('aria-invalid', 'true')
     expect(submitBtn).toBeDisabled()
 
-    // Chọn thêm xưởng 2 (tổng năng lực 140 >= 100 -> bật nút chấp nhận)
-    fireEvent.click(screen.getByLabelText(/Chọn báo giá của Xưởng Nguyễn Hữu/i))
-    expect(screen.getByText(/Đủ năng lực đáp ứng/i)).toBeInTheDocument()
+    // Sửa lại thành số nguyên hợp lệ (60 + 40 = 100)
+    fireEvent.change(qtyInput1, { target: { value: '60' } })
+    fireEvent.change(qtyInput2, { target: { value: '40' } })
+    expect(screen.getByText(/Khớp tổng số lượng đơn hàng/i)).toBeInTheDocument()
     expect(submitBtn).toBeEnabled()
 
     fireEvent.click(submitBtn)
     await waitFor(() => {
-      expect(acceptSpy).toHaveBeenCalledWith(RFQ_ID, 2, [BID_1, BID_2])
-    })
-  })
-
-  it('Admin lấy danh sách accepted-bids và phân bổ sản lượng qua POST /admin/rfqs/:id/allocations', async () => {
-    vi.spyOn(rfqsApi, 'byId').mockResolvedValue({
-      ...baseRfq,
-      status: RfqStatus.ACCEPTED,
-      version: 3,
-    })
-    vi.spyOn(rfqsApi, 'adminAcceptedBids').mockResolvedValue({
-      id: RFQ_ID,
-      version: 3,
-      status: RfqStatus.ACCEPTED,
-      quantity: 100,
-      bids: [
-        { id: BID_1, workshopId: WS_1, offeredQuantity: 60, allocation: null },
-        { id: BID_2, workshopId: WS_2, offeredQuantity: 80, allocation: null },
-      ],
-    })
-    vi.spyOn(rfqsApi, 'allocations').mockResolvedValue([])
-    const allocateSpy = vi.spyOn(rfqsApi, 'adminAllocateBids').mockResolvedValue({
-      id: RFQ_ID,
-      version: 4,
-      items: [],
-    })
-
-    renderRfqRoutes(`/admin/rfqs/${RFQ_ID}`)
-    expect(await screen.findByText(/Chia sản lượng cho các xưởng đã chọn/i)).toBeInTheDocument()
-
-    fireEvent.change(screen.getByLabelText(`Sản lượng phân bổ cho báo giá ${BID_1}`), {
-      target: { value: '60' },
-    })
-    fireEvent.change(screen.getByLabelText(`Sản lượng phân bổ cho báo giá ${BID_2}`), {
-      target: { value: '40' },
-    })
-
-    fireEvent.click(screen.getByRole('button', { name: /^Lưu phân bổ$/i }))
-    await waitFor(() => {
-      expect(allocateSpy).toHaveBeenCalledWith(RFQ_ID, 3, [
+      expect(saveSelectionSpy).toHaveBeenCalledWith(RFQ_ID, 2, [
         { bidId: BID_1, allocatedQuantity: 60 },
         { bidId: BID_2, allocatedQuantity: 40 },
       ])
     })
   })
 
-  it('Buyer xác nhận giao hàng qua POST /rfqs/:id/complete khi mọi xưởng đã hoàn thành', async () => {
+  it('Buyer chỉnh sửa lại phân bổ khi RFQ ở trạng thái ACCEPTED trước khi bắt đầu sản xuất', async () => {
+    vi.spyOn(rfqsApi, 'byId').mockResolvedValue({
+      ...baseRfq,
+      status: RfqStatus.ACCEPTED,
+      version: 3,
+    })
+    vi.spyOn(rfqsApi, 'bids').mockResolvedValue([
+      { ...mockBids[0], status: BidStatus.ACCEPTED },
+      { ...mockBids[1], status: BidStatus.ACCEPTED },
+    ])
+    vi.spyOn(rfqsApi, 'allocations').mockResolvedValue([
+      {
+        id: ALLOC_1,
+        bidId: BID_1,
+        allocatedQuantity: 60,
+        status: AllocationStatus.ASSIGNED,
+        bid: {
+          id: BID_1,
+          unitPrice: '200000',
+          leadDays: 10,
+          offeredQuantity: 60,
+          status: BidStatus.ACCEPTED,
+          workshop: { id: WS_1, name: 'Xưởng Nguyễn Đăng', slug: 'xuong-nguyen-dang' },
+        },
+      },
+      {
+        id: '88888888-8888-4888-8888-888888888888',
+        bidId: BID_2,
+        allocatedQuantity: 40,
+        status: AllocationStatus.ASSIGNED,
+        bid: {
+          id: BID_2,
+          unitPrice: '210000',
+          leadDays: 12,
+          offeredQuantity: 80,
+          status: BidStatus.ACCEPTED,
+          workshop: { id: WS_2, name: 'Xưởng Nguyễn Hữu', slug: 'xuong-nguyen-huu' },
+        },
+      },
+    ])
+    const saveSelectionSpy = vi.spyOn(rfqsApi, 'saveSelection').mockResolvedValue({
+      ...baseRfq,
+      status: RfqStatus.ACCEPTED,
+      version: 4,
+    })
+
+    renderRfqRoutes(`/buyer/rfqs/${RFQ_ID}`)
+    const qtyInput1 = await screen.findByLabelText(/Sản lượng phân bổ cho Xưởng Nguyễn Đăng/i)
+    const qtyInput2 = screen.getByLabelText(/Sản lượng phân bổ cho Xưởng Nguyễn Hữu/i)
+
+    fireEvent.change(qtyInput1, { target: { value: '30' } })
+    fireEvent.change(qtyInput2, { target: { value: '70' } })
+
+    fireEvent.click(screen.getByRole('button', { name: /Cập nhật phân bổ/i }))
+    await waitFor(() => {
+      expect(saveSelectionSpy).toHaveBeenCalledWith(RFQ_ID, 3, [
+        { bidId: BID_1, allocatedQuantity: 30 },
+        { bidId: BID_2, allocatedQuantity: 70 },
+      ])
+    })
+  })
+
+  it('Buyer xác nhận giao hàng qua POST /rfqs/:id/complete, hiện trạng thái đang xác nhận và lỗi inline nếu thất bại', async () => {
     vi.spyOn(rfqsApi, 'byId').mockResolvedValue({
       ...baseRfq,
       status: RfqStatus.IN_PRODUCTION,
@@ -224,68 +276,33 @@ describe('Luồng RFQ, Báo giá & Phân bổ đơn sỉ (hợp đồng 2 bướ
         },
       },
     ])
-    const completeSpy = vi.spyOn(rfqsApi, 'complete').mockResolvedValue({
-      ...baseRfq,
-      status: RfqStatus.DELIVERED,
-      version: 6,
-    })
+
+    let rejectComplete!: (err: Error) => void
+    const completeSpy = vi.spyOn(rfqsApi, 'complete').mockImplementation(
+      () =>
+        new Promise((_, reject) => {
+          rejectComplete = reject
+        }),
+    )
 
     renderRfqRoutes(`/buyer/rfqs/${RFQ_ID}`)
-    expect(await screen.findByText('100 bản')).toBeInTheDocument()
+    const confirmBtn = await screen.findByRole('button', { name: /Xác nhận đã giao hàng/i })
+    await waitFor(() => expect(confirmBtn).toBeEnabled())
 
-    fireEvent.click(screen.getByRole('button', { name: /Xác nhận đã giao hàng/i }))
+    fireEvent.click(confirmBtn)
     await waitFor(() => {
       expect(completeSpy).toHaveBeenCalledWith(RFQ_ID, 5)
     })
-  })
 
-  it('cho phép Nghệ nhân rút báo giá đang chờ và cập nhật tiến độ phân bổ sản xuất', async () => {
-    vi.spyOn(rfqsApi, 'invited').mockResolvedValue({
-      items: [{ ...baseRfq, bids: [mockBids[0]] }],
-      meta: { page: 1, limit: 50, total: 1, totalPages: 1 },
-    })
-    vi.spyOn(bidsApi, 'mine').mockResolvedValue([
-      {
-        ...mockBids[0],
-        status: BidStatus.ACCEPTED,
-        rfq: {
-          id: RFQ_ID,
-          title: baseRfq.title,
-          quantity: 100,
-          status: RfqStatus.IN_PRODUCTION,
-        },
-        allocation: {
-          id: ALLOC_1,
-          bidId: BID_1,
-          allocatedQuantity: 60,
-          status: AllocationStatus.ASSIGNED,
-        },
-      },
-    ])
-    const withdrawSpy = vi.spyOn(bidsApi, 'withdraw').mockResolvedValue({
-      ...mockBids[0],
-      status: BidStatus.WITHDRAWN,
-    })
-    const progressSpy = vi.spyOn(rfqsApi, 'updateAllocationStatus').mockResolvedValue({
-      id: ALLOC_1,
-      bidId: BID_1,
-      allocatedQuantity: 60,
-      status: AllocationStatus.IN_PRODUCTION,
-    })
+    const busyBtn = await screen.findByRole('button', { name: /Đang xác nhận…/i })
+    expect(busyBtn).toBeDisabled()
+    expect(busyBtn).toHaveAttribute('aria-busy', 'true')
 
-    renderRfqRoutes('/artisan/invitations')
-
-    fireEvent.click(await screen.findByRole('button', { name: /Rút báo giá/i }))
-    fireEvent.click(screen.getByRole('button', { name: /Xác nhận rút/i }))
-    await waitFor(() => {
-      expect(withdrawSpy).toHaveBeenCalledWith(BID_1)
-    })
-
-    fireEvent.click(screen.getByRole('tab', { name: /Báo giá đã gửi & tiến độ sản xuất/i }))
-    fireEvent.click(await screen.findByRole('button', { name: /Bắt đầu sản xuất/i }))
-    await waitFor(() => {
-      expect(progressSpy).toHaveBeenCalledWith(ALLOC_1, AllocationStatus.IN_PRODUCTION)
-    })
+    rejectComplete(new Error('Chưa đủ điều kiện xác nhận giao hàng'))
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Chưa đủ điều kiện xác nhận giao hàng',
+    )
+    expect(await screen.findByRole('button', { name: /Xác nhận đã giao hàng/i })).toBeEnabled()
   })
 
   it('hiển thị trạng thái đang gửi (aria-busy), khóa nút và báo lỗi inline khi Buyer bấm Bắt đầu sản xuất', async () => {
@@ -333,83 +350,75 @@ describe('Luồng RFQ, Báo giá & Phân bổ đơn sỉ (hợp đồng 2 bướ
 
     rejectChangeStatus(new Error('Phiên bản RFQ đã thay đổi, vui lòng thử lại'))
 
-    const alert = await screen.findByRole('alert')
-    expect(alert).toHaveTextContent('Phiên bản RFQ đã thay đổi, vui lòng thử lại')
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Phiên bản RFQ đã thay đổi, vui lòng thử lại',
+    )
     expect(await screen.findByRole('button', { name: /Bắt đầu sản xuất/i })).toBeEnabled()
   })
 
-  it('hiển thị trạng thái đang xác nhận và lỗi inline ở trang Admin khi xác nhận giao hàng thất bại', async () => {
-    vi.spyOn(rfqsApi, 'byId').mockResolvedValue({
-      ...baseRfq,
-      status: RfqStatus.IN_PRODUCTION,
-      version: 5,
+  it('cho phép Nghệ nhân rút báo giá, gửi lại báo giá sau khi đã rút và phân trang danh sách lời mời', async () => {
+    const invitedSpy = vi.spyOn(rfqsApi, 'invited').mockImplementation(async (params) => {
+      if (params.page === 2) {
+        return {
+          items: [
+            {
+              ...baseRfq,
+              id: RFQ_ID_2,
+              title: 'Đặt in 50 bức Vinh hoa trang trí',
+              bids: [{ ...mockBids[0], rfqId: RFQ_ID_2, status: BidStatus.WITHDRAWN }],
+            },
+          ],
+          meta: { page: 2, limit: 20, total: 21, totalPages: 2 },
+        }
+      }
+      return {
+        items: [{ ...baseRfq, bids: [mockBids[0]] }],
+        meta: { page: 1, limit: 20, total: 21, totalPages: 2 },
+      }
     })
-    vi.spyOn(rfqsApi, 'adminAcceptedBids').mockResolvedValue({
-      id: RFQ_ID,
-      version: 5,
-      status: RfqStatus.IN_PRODUCTION,
-      quantity: 100,
-      bids: [
-        {
-          id: BID_1,
-          workshopId: WS_1,
-          offeredQuantity: 100,
-          allocation: {
-            id: ALLOC_1,
-            bidId: BID_1,
-            allocatedQuantity: 100,
-            status: AllocationStatus.COMPLETED,
-          },
-        },
-      ],
+    vi.spyOn(bidsApi, 'mine').mockResolvedValue([])
+    const withdrawSpy = vi.spyOn(bidsApi, 'withdraw').mockResolvedValue({
+      ...mockBids[0],
+      status: BidStatus.WITHDRAWN,
     })
-    vi.spyOn(rfqsApi, 'allocations').mockResolvedValue([
-      {
-        id: ALLOC_1,
-        bidId: BID_1,
-        allocatedQuantity: 100,
-        status: AllocationStatus.COMPLETED,
-        bid: {
-          id: BID_1,
-          unitPrice: '200000',
+    const submitBidSpy = vi.spyOn(bidsApi, 'submit').mockResolvedValue({
+      ...mockBids[0],
+      rfqId: RFQ_ID_2,
+      status: BidStatus.SUBMITTED,
+    })
+
+    renderRfqRoutes('/artisan/invitations')
+
+    // Rút báo giá ở trang 1
+    fireEvent.click(await screen.findByRole('button', { name: /Rút báo giá/i }))
+    fireEvent.click(screen.getByRole('button', { name: /Xác nhận rút/i }))
+    await waitFor(() => {
+      expect(withdrawSpy).toHaveBeenCalledWith(BID_1)
+    })
+
+    // Chuyển sang trang 2 (lời mời có báo giá trạng thái WITHDRAWN) -> hiện nút Gửi lại báo giá
+    fireEvent.click(screen.getByRole('button', { name: /Trang sau/i }))
+    expect(await screen.findByText('Đặt in 50 bức Vinh hoa trang trí')).toBeInTheDocument()
+    expect(invitedSpy).toHaveBeenCalledWith(expect.objectContaining({ page: 2, limit: 20 }))
+
+    fireEvent.click(screen.getByRole('button', { name: /Gửi lại báo giá/i }))
+    fireEvent.click(await screen.findByRole('button', { name: /^Gửi báo giá$/i }))
+    await waitFor(() => {
+      expect(submitBidSpy).toHaveBeenCalledWith(
+        RFQ_ID_2,
+        expect.objectContaining({
+          unitPrice: 200000,
+          offeredQuantity: 60,
           leadDays: 10,
-          offeredQuantity: 100,
-          status: BidStatus.ACCEPTED,
-          workshop: { id: WS_1, name: 'Xưởng Nguyễn Đăng', slug: 'xuong-nguyen-dang' },
-        },
-      },
-    ])
-
-    let rejectComplete!: (err: Error) => void
-    vi.spyOn(rfqsApi, 'complete').mockImplementation(
-      () =>
-        new Promise((_, reject) => {
-          rejectComplete = reject
         }),
-    )
-
-    renderRfqRoutes(`/admin/rfqs/${RFQ_ID}`)
-    const confirmBtn = await screen.findByRole('button', { name: /Xác nhận đã giao hàng/i })
-    await waitFor(() => expect(confirmBtn).toBeEnabled())
-
-    fireEvent.click(confirmBtn)
-
-    const busyBtn = await screen.findByRole('button', { name: /Đang xác nhận…/i })
-    expect(busyBtn).toBeDisabled()
-    expect(busyBtn).toHaveAttribute('aria-busy', 'true')
-
-    rejectComplete(new Error('Chưa đủ điều kiện xác nhận giao hàng'))
-
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Chưa đủ điều kiện xác nhận giao hàng',
-    )
-    expect(await screen.findByRole('button', { name: /Xác nhận đã giao hàng/i })).toBeEnabled()
+      )
+    })
   })
 
-  it('hiển thị trạng thái đang gửi và lỗi inline khi Nghệ nhân báo hoàn thành thất bại', async () => {
+  it('hiển thị trạng thái đang gửi và lỗi inline khi Nghệ nhân cập nhật tiến độ phân bổ thất bại', async () => {
     vi.spyOn(rfqsApi, 'invited').mockResolvedValue({
       items: [],
-      meta: { page: 1, limit: 50, total: 0, totalPages: 1 },
+      meta: { page: 1, limit: 20, total: 0, totalPages: 1 },
     })
     vi.spyOn(bidsApi, 'mine').mockResolvedValue([
       {

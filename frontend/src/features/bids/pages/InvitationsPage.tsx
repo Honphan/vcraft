@@ -1,4 +1,4 @@
-import { AlertCircle, CheckCircle2, Loader2, Play, Undo2 } from 'lucide-react'
+import { AlertCircle, CheckCircle2, ChevronLeft, ChevronRight, Loader2, Play, Undo2 } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { PageHeader } from '@/components/common/PageHeader'
@@ -15,13 +15,15 @@ import { BidFormDialog } from '../components/BidFormDialog'
 import { useMyBids, useUpdateAllocationStatus, useWithdrawBid } from '../hooks'
 
 const OPEN_FOR_BID_CHANGE: RfqStatus[] = [RfqStatus.SENT, RfqStatus.BIDDING]
+const INVITATIONS_PAGE_SIZE = 20
 
 export default function InvitationsPage() {
   const [tab, setTab] = useState<'invitations' | 'allocations'>('invitations')
+  const [page, setPage] = useState(1)
   const [confirmWithdrawId, setConfirmWithdrawId] = useState<string | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
 
-  const rfqs = useInvitedRfqs({ limit: 50 })
+  const rfqs = useInvitedRfqs({ page, limit: INVITATIONS_PAGE_SIZE })
   const myBids = useMyBids()
   const withdraw = useWithdrawBid()
   const updateAllocation = useUpdateAllocationStatus()
@@ -109,81 +111,124 @@ export default function InvitationsPage() {
 
       {tab === 'invitations' ? (
         <QueryState query={rfqs} isEmpty={(d) => d.items.length === 0} empty="Chưa có yêu cầu báo giá nào">
-          {(data) => (
-            <ul className="divide-y rounded-lg border bg-card">
-              {data.items.map((r) => {
-                const myBid = r.bids?.[0]
-                const isOpen = OPEN_FOR_BID_CHANGE.includes(r.status)
-                const canBid = !myBid && isOpen
-                const canWithdraw =
-                  Boolean(myBid) && myBid?.status === BidStatus.SUBMITTED && isOpen
-                const isConfirmingWithdraw = myBid && confirmWithdrawId === myBid.id
+          {(data) => {
+            const totalPages = Math.max(1, data.meta.totalPages)
+            return (
+              <div className="space-y-4">
+                <ul className="divide-y rounded-lg border bg-card">
+                  {data.items.map((r) => {
+                    const myBid = r.bids?.[0]
+                    const isOpen = OPEN_FOR_BID_CHANGE.includes(r.status)
+                    const isWithdrawn = myBid?.status === BidStatus.WITHDRAWN
+                    const canBid = (!myBid || isWithdrawn) && isOpen
+                    const canWithdraw =
+                      Boolean(myBid) && myBid?.status === BidStatus.SUBMITTED && isOpen
+                    const isConfirmingWithdraw = myBid && confirmWithdrawId === myBid.id
 
-                return (
-                  <li key={r.id} className="flex flex-wrap items-center gap-4 p-4">
-                    <div className="min-w-0 flex-1">
-                      <p className="font-medium">{r.title}</p>
-                      <p className="text-sm text-muted-foreground">
-                        {r.quantity.toLocaleString('vi-VN')} bản · cần trước {formatDate(r.requiredDate)}
-                        {r.artwork && ` · mẫu "${r.artwork.title}"`}
-                      </p>
-                      {myBid && (
-                        <p className="mt-1 flex flex-wrap items-center gap-2 text-sm">
-                          <span>
-                            Bạn đã chào {formatVnd(myBid.unitPrice)}/bản · nhận{' '}
-                            {myBid.offeredQuantity.toLocaleString('vi-VN')} bản
-                          </span>
-                          <StatusBadge status={myBid.status} />
-                        </p>
-                      )}
-                    </div>
+                    return (
+                      <li key={r.id} className="flex flex-wrap items-center gap-4 p-4">
+                        <div className="min-w-0 flex-1">
+                          <p className="font-medium">{r.title}</p>
+                          <p className="text-sm text-muted-foreground">
+                            {r.quantity.toLocaleString('vi-VN')} bản · cần trước {formatDate(r.requiredDate)}
+                            {r.artwork && ` · mẫu "${r.artwork.title}"`}
+                          </p>
+                          {myBid && (
+                            <p className="mt-1 flex flex-wrap items-center gap-2 text-sm">
+                              <span>
+                                Bạn đã chào {formatVnd(myBid.unitPrice)}/bản · nhận{' '}
+                                {myBid.offeredQuantity.toLocaleString('vi-VN')} bản
+                              </span>
+                              <StatusBadge status={myBid.status} />
+                            </p>
+                          )}
+                        </div>
 
-                    <div className="flex flex-wrap items-center gap-2">
-                      <StatusBadge status={r.status} />
-                      {canBid && <BidFormDialog rfq={r} />}
-                      {canWithdraw && myBid && (
-                        isConfirmingWithdraw ? (
-                          <div className="flex items-center gap-1.5">
-                            <Button
-                              size="sm"
-                              variant="destructive"
-                              disabled={withdraw.isPending}
-                              aria-busy={withdraw.isPending && withdraw.variables === myBid.id}
-                              onClick={() => void handleWithdraw(myBid.id)}
-                            >
-                              {withdraw.isPending && withdraw.variables === myBid.id && (
-                                <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
-                              )}
-                              {withdraw.isPending && withdraw.variables === myBid.id
-                                ? 'Đang rút…'
-                                : 'Xác nhận rút'}
-                            </Button>
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              disabled={withdraw.isPending}
-                              onClick={() => setConfirmWithdrawId(null)}
-                            >
-                              Huỷ
-                            </Button>
-                          </div>
-                        ) : (
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => setConfirmWithdrawId(myBid.id)}
-                          >
-                            <Undo2 className="size-3.5" aria-hidden="true" />
-                            Rút báo giá
-                          </Button>
-                        )
-                      )}
+                        <div className="flex flex-wrap items-center gap-2">
+                          <StatusBadge status={r.status} />
+                          {canBid && (
+                            <BidFormDialog
+                              rfq={r}
+                              triggerLabel={isWithdrawn ? 'Gửi lại báo giá' : 'Chào giá'}
+                              initialBid={isWithdrawn ? myBid : null}
+                            />
+                          )}
+                          {canWithdraw && myBid && (
+                            isConfirmingWithdraw ? (
+                              <div className="flex items-center gap-1.5">
+                                <Button
+                                  size="sm"
+                                  variant="destructive"
+                                  disabled={withdraw.isPending}
+                                  aria-busy={withdraw.isPending && withdraw.variables === myBid.id}
+                                  onClick={() => void handleWithdraw(myBid.id)}
+                                >
+                                  {withdraw.isPending && withdraw.variables === myBid.id && (
+                                    <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
+                                  )}
+                                  {withdraw.isPending && withdraw.variables === myBid.id
+                                    ? 'Đang rút…'
+                                    : 'Xác nhận rút'}
+                                </Button>
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
+                                  disabled={withdraw.isPending}
+                                  onClick={() => setConfirmWithdrawId(null)}
+                                >
+                                  Huỷ
+                                </Button>
+                              </div>
+                            ) : (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => setConfirmWithdrawId(myBid.id)}
+                              >
+                                <Undo2 className="size-3.5" aria-hidden="true" />
+                                Rút báo giá
+                              </Button>
+                            )
+                          )}
+                        </div>
+                      </li>
+                    )
+                  })}
+                </ul>
+
+                {totalPages > 1 && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
+                    <span>
+                      Trang <strong className="text-foreground">{page}</strong> / {totalPages} ·{' '}
+                      {data.meta.total} lời mời
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        disabled={page <= 1 || rfqs.isFetching}
+                        onClick={() => setPage((p) => Math.max(1, p - 1))}
+                      >
+                        <ChevronLeft className="size-4" aria-hidden="true" />
+                        Trang trước
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        disabled={page >= totalPages || rfqs.isFetching}
+                        onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                      >
+                        Trang sau
+                        <ChevronRight className="size-4" aria-hidden="true" />
+                      </Button>
                     </div>
-                  </li>
-                )
-              })}
-            </ul>
-          )}
+                  </div>
+                )}
+              </div>
+            )
+          }}
         </QueryState>
       ) : (
         <QueryState

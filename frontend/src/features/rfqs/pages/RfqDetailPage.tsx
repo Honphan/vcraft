@@ -178,7 +178,7 @@ export default function RfqDetailPage() {
                 <QueryState
                   query={allocations}
                   isEmpty={(d) => d.length === 0}
-                  empty="Đã chấp nhận báo giá — đang chờ Ban quản lý làng nghề phân bổ sản lượng cho từng xưởng."
+                  empty="Chưa có phân bổ sản lượng — hãy chọn báo giá và chia sản lượng ở bảng bên dưới."
                 >
                   {(items) => (
                     <div className="overflow-x-auto rounded-lg border bg-card">
@@ -229,7 +229,14 @@ export default function RfqDetailPage() {
                 <EmptyState>Gửi yêu cầu để các xưởng bắt đầu chào giá</EmptyState>
               ) : (
                 <QueryState query={bids} isEmpty={(d) => d.length === 0} empty="Chưa có xưởng nào chào giá">
-                  {(items) => <BidAllocationPanel rfq={r} bids={items} />}
+                  {(items) => (
+                    <BidAllocationPanel
+                      key={`${r.id}-${r.version}-${allocationList.length}`}
+                      rfq={r}
+                      bids={items}
+                      allocations={allocationList}
+                    />
+                  )}
                 </QueryState>
               )}
             </section>
