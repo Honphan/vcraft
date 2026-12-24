@@ -5,6 +5,7 @@ import {
   OnModuleDestroy,
 } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service.js';
+import { overdueUnpaid } from './expiry-filter.js';
 import { OrdersService } from './orders.service.js';
 import { PaymentReceipts } from './payment-receipts.js';
 
@@ -50,9 +51,7 @@ export class OrderExpiryService
     while (!this.stopping) {
       const batch = await this.prisma.order.findMany({
         where: {
-          status: 'PENDING',
-          paymentStatus: 'UNPAID',
-          expiresAt: { lte: cutoff },
+          ...overdueUnpaid(cutoff),
           ...(after && { id: { gt: after } }),
         },
         select: { id: true },

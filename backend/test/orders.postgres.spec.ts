@@ -2073,6 +2073,43 @@ describe.skipIf(!databaseUrl)(
       expect(await stock()).toEqual([5, 5]);
     });
 
+    it('expires confirmed unpaid transfers, rejects late payment and restores stock once', async () => {
+      const id = await fresh(true);
+      const owner = fixture.artisanId;
+      await services[0].advance(owner, id, 'confirm');
+      const worker = new OrderExpiryService(
+        clients[0] as PrismaService,
+        services[0],
+        receipts,
+      );
+      await worker.run();
+      expect(await stock()).toEqual([4, 5]);
+      await clients[0].order.update({
+        where: { id },
+        data: { expiresAt: new Date(Date.now() - 1000) },
+      });
+      expect((await services[0].detail(buyer(), id)).bankTransfer).toBeNull();
+      await expect(
+        services[0].confirmPayment(owner, id, payment),
+      ).rejects.toMatchObject({ status: 409 });
+      await worker.run();
+      await worker.run();
+      expect(
+        await clients[0].order.findUniqueOrThrow({ where: { id } }),
+      ).toMatchObject({ status: 'CANCELLED', paymentStatus: 'UNPAID' });
+      expect(await stock()).toEqual([5, 5]);
+    });
+    it('keeps a confirmed transfer paid before expiry', async () => {
+      const id = await fresh(true);
+      await services[0].advance(fixture.artisanId, id, 'confirm');
+      await services[0].confirmPayment(fixture.artisanId, id, payment);
+      await clients[0].order.update({
+        where: { id },
+        data: { expiresAt: new Date(Date.now() - 1000) },
+      });
+      expect(await services[0].expirePending(id)).toBe(false);
+      expect(await stock()).toEqual([4, 5]);
+    });
     it('scans overdue orders only, including after downtime', async () => {
       await dueOrder();
       await services[0].create(buyer().id, request(), 'fresh');

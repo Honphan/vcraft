@@ -29,6 +29,7 @@ import { PrismaService } from '../../prisma/prisma.service.js';
 import { CreateOrderDto } from './dto/create-order.dto.js';
 import { CancelOrderDto } from './dto/cancel-order.dto.js';
 import { ConfirmPaymentDto } from './dto/confirm-payment.dto.js';
+import { overdueUnpaid } from './expiry-filter.js';
 import { PaymentReceipts } from './payment-receipts.js';
 import type { AuthUser } from '../../common/types/auth-user.js';
 import { paginate } from '../../common/dto/paginated-response.js';
@@ -229,6 +230,8 @@ export class OrdersService {
       const source = bank ? OrderStatus.CONFIRMED : OrderStatus.DELIVERED;
       if (order.status !== source) throw stateConflict();
       const paidAt = new Date();
+      if (bank && order.expiresAt && order.expiresAt <= paidAt)
+        throw new ConflictException('Đơn đã hết hạn chuyển khoản');
       await this.receipts.prepare({
         orderId: order.id,
         actorId: ownerId,
@@ -420,8 +423,8 @@ export class OrdersService {
       await this.cancelAndRestore(
         id,
         null,
-        OrderStatus.PENDING,
-        'Hết hạn chờ xác nhận sau 24 giờ',
+        null,
+        'Hết hạn chờ xác nhận hoặc thanh toán',
       ),
     );
   }
@@ -429,7 +432,7 @@ export class OrdersService {
   private async cancelAndRestore(
     id: string,
     actor: AuthUser | null,
-    expectedStatus: OrderStatus,
+    expectedStatus: OrderStatus | null,
     cancelReason: string | null,
   ): Promise<OrderWithItems | null> {
     const scope: Prisma.OrderWhereInput = { id };
@@ -443,9 +446,9 @@ export class OrdersService {
       const changed = await tx.order.updateMany({
         where: {
           ...scope,
-          status: expectedStatus,
-          paymentStatus: PaymentStatus.UNPAID,
-          ...(actor === null && { expiresAt: { lte: now } }),
+          ...(expectedStatus === null
+            ? overdueUnpaid(now)
+            : { status: expectedStatus, paymentStatus: PaymentStatus.UNPAID }),
         },
         data: {
           status: OrderStatus.CANCELLED,
@@ -799,6 +802,7 @@ export class OrdersService {
     if (
       order.paymentMethod !== 'BANK_TRANSFER' ||
       order.paymentStatus !== 'UNPAID' ||
+      (order.expiresAt && order.expiresAt <= new Date()) ||
       !['PENDING', 'CONFIRMED'].includes(order.status)
     )
       return null;
