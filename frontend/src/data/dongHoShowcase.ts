@@ -101,6 +101,15 @@ export const ARCHIVAL_META: Record<string, ArchivalArtworkMeta> = {
     batchCode: 'DH-2026-003',
     coverAlt: 'Tranh dân gian Đông Hồ Hai Bà Trưng cưỡi voi ra trận',
   },
+  'muc-dong-doc-sach': {
+    era: 'Thế kỷ XVIII',
+    hanNom: '牧童讀書',
+    dimensions: '26 × 37 cm',
+    aspectRatio: 'portrait',
+    woodblockCount: 4,
+    batchCode: 'DH-2026-002',
+    coverAlt: 'Tranh dân gian Đông Hồ Mục đồng đọc sách với cậu bé chăn trâu chăm học dưới tán liễu',
+  },
 }
 
 const FALLBACK_COVERS_BY_SLUG: Record<string, string> = {
@@ -114,6 +123,7 @@ const FALLBACK_COVERS_BY_SLUG: Record<string, string> = {
   'danh-ghen': '/images/artworks/danh-ghen.webp',
   'dau-vat': '/images/artworks/dau-vat.webp',
   'hai-ba-trung': '/images/artworks/hai-ba-trung.webp',
+  'muc-dong-doc-sach': '/images/artworks/muc-dong-doc-sach.webp',
 }
 
 export function getArtworkCoverUrl(artwork: Pick<Artwork, 'slug' | 'coverUrl' | 'images'>): string {
@@ -422,6 +432,24 @@ export const SHOWCASE_ARTWORKS: Artwork[] = [
     updatedAt: nowIso,
     workshop: { id: 'ws-02', slug: 'xuong-nguyen-huu', name: 'Nhà lưu giữ mộc bản Nguyễn Hữu' },
     batches: [{ batchCode: 'DH-2026-003', status: 'COMPLETED', completedAt: nowIso }],
+  },
+  {
+    id: 'art-11',
+    workshopId: 'ws-03',
+    slug: 'muc-dong-doc-sach',
+    title: 'Mục đồng đọc sách',
+    theme: 'Sinh hoạt dân gian',
+    story:
+      'Chú bé chăn trâu dưới tán liễu rủ tay cầm cuốn sách, treo sách lên sừng trâu miệt mài học chữ — tôn vinh truyền thống hiếu học và chí tiến thủ của người Việt.',
+    paperType: 'Giấy điệp 2 nước thủ công',
+    technique: 'In chồng 4 lớp, nền vàng hoa hòe tươi sáng',
+    displayPrice: '350000.00',
+    coverUrl: '/images/artworks/muc-dong-doc-sach.webp',
+    status: 'PUBLISHED',
+    createdAt: nowIso,
+    updatedAt: nowIso,
+    workshop: { id: 'ws-03', slug: 'xuong-tran-dinh', name: 'Xưởng Giấy Điệp & Bản In Trần Đình' },
+    batches: [{ batchCode: 'DH-2026-002', status: 'COMPLETED', completedAt: nowIso }],
   },
 ]
 
