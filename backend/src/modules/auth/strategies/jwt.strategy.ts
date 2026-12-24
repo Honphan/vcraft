@@ -1,4 +1,6 @@
-import { Injectable } from '@nestjs/common';
+import { PrismaService } from '../../../prisma/prisma.service.js';
+import { isUUID } from 'class-validator';
+import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PassportStrategy } from '@nestjs/passport';
 import { ExtractJwt, Strategy } from 'passport-jwt';
@@ -6,7 +8,10 @@ import type { AuthUser, JwtPayload } from '../../../common/types/auth-user.js';
 
 @Injectable()
 export class JwtStrategy extends PassportStrategy(Strategy) {
-  constructor(config: ConfigService) {
+  constructor(
+    config: ConfigService,
+    private readonly prisma: PrismaService,
+  ) {
     super({
       jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
       ignoreExpiration: false,
@@ -15,7 +20,14 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
   }
 
   /** Giá trị trả về được gắn vào request.user */
-  validate(payload: JwtPayload): AuthUser {
-    return { id: payload.sub, email: payload.email, role: payload.role };
+  async validate(payload: JwtPayload): Promise<AuthUser> {
+    if (!isUUID(payload.sub)) throw new UnauthorizedException();
+    const user = await this.prisma.user.findUnique({
+      where: { id: payload.sub },
+      select: { id: true, email: true, role: true, status: true },
+    });
+    if (!user || user.status === 'LOCKED' || user.role !== payload.role)
+      throw new UnauthorizedException('Phiên đăng nhập không còn hợp lệ');
+    return { id: user.id, email: user.email, role: user.role };
   }
 }

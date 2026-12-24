@@ -1,3 +1,6 @@
+import { mkdtemp, readdir, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { PassThrough } from 'node:stream';
 import type { ConfigService } from '@nestjs/config';
 import { validateEnv } from '../config/env.validation.js';
@@ -28,7 +31,9 @@ describe('toCloudinaryPublicId', () => {
     expect(toCloudinaryPublicId('vcraft/artworks/123/abc.webp', 'vcraft')).toBe(
       'vcraft/artworks/123/abc',
     );
-    expect(toCloudinaryPublicId('workshops/w1/hero.png', '')).toBe('workshops/w1/hero');
+    expect(toCloudinaryPublicId('workshops/w1/hero.png', '')).toBe(
+      'workshops/w1/hero',
+    );
   });
 
   it('chặn path traversal và key rỗng', () => {
@@ -39,6 +44,13 @@ describe('toCloudinaryPublicId', () => {
 });
 
 describe('CloudinaryStorageProvider', () => {
+  let directory: string;
+  beforeEach(async () => {
+    directory = await mkdtemp(join(tmpdir(), 'cleanup-test-'));
+  });
+  afterEach(async () => {
+    await rm(directory, { recursive: true, force: true });
+  });
   it('upload buffer qua stream và trả về secure_url', async () => {
     const configSpy = vi.fn();
     const destroySpy = vi.fn().mockResolvedValue({ result: 'ok' });
@@ -66,7 +78,11 @@ describe('CloudinaryStorageProvider', () => {
         `https://res.cloudinary.com/demo-cloud/image/upload/${publicId}.webp`,
     };
 
-    const provider = new CloudinaryStorageProvider(fakeConfig(), mockClient);
+    const provider = new CloudinaryStorageProvider(
+      fakeConfig(),
+      mockClient,
+      directory,
+    );
     expect(configSpy).toHaveBeenCalledWith({
       cloud_name: 'demo-cloud',
       api_key: 'demo-key',
@@ -83,6 +99,7 @@ describe('CloudinaryStorageProvider', () => {
     expect(Buffer.concat(chunks).toString()).toBe('webp-bytes');
     expect(stored).toEqual({
       key: 'artworks/1/img-thumb.webp',
+      publicId: capturedPublicId,
       url: 'https://res.cloudinary.com/demo-cloud/image/upload/v1/vcraft/artworks/1/img-thumb.webp',
     });
 
@@ -101,32 +118,75 @@ describe('CloudinaryStorageProvider', () => {
     const mockClient: CloudinaryClientLike = {
       config: vi.fn(),
       uploader: {
-        upload_stream: vi.fn() as unknown as CloudinaryClientLike['uploader']['upload_stream'],
+        upload_stream:
+          vi.fn() as unknown as CloudinaryClientLike['uploader']['upload_stream'],
         destroy: vi.fn().mockRejectedValue(new Error('network error')),
       },
       url: vi.fn().mockReturnValue(''),
     };
 
-    const provider = new CloudinaryStorageProvider(fakeConfig(), mockClient);
-    await expect(provider.delete('artworks/1/img-thumb.webp')).resolves.toBeUndefined();
+    const provider = new CloudinaryStorageProvider(
+      fakeConfig(),
+      mockClient,
+      directory,
+    );
+    await expect(
+      provider.delete('artworks/1/img-thumb.webp'),
+    ).resolves.toBeUndefined();
+    expect(await readdir(directory)).toHaveLength(1);
+  });
+
+  it('thử lại đúng loại ảnh khi khởi động lại, kể cả khi Cloudinary trả not found', async () => {
+    const destroy = vi
+      .fn()
+      .mockResolvedValueOnce({ result: 'error' })
+      .mockResolvedValueOnce({ result: 'not found' });
+    const client = {
+      config: vi.fn(),
+      uploader: { destroy },
+      url: vi.fn(),
+    } as unknown as CloudinaryClientLike;
+    await new CloudinaryStorageProvider(fakeConfig(), client, directory).delete(
+      'steps/example.webp',
+      true,
+    );
+    expect(await readdir(directory)).toHaveLength(1);
+    const next = new CloudinaryStorageProvider(fakeConfig(), client, directory);
+    await next.onModuleInit();
+    await next.onModuleDestroy();
+    expect(await readdir(directory)).toHaveLength(0);
+    expect(destroy).toHaveBeenCalledTimes(2);
+    expect(destroy).toHaveBeenLastCalledWith('vcraft/steps/example', {
+      type: 'authenticated',
+      resource_type: 'image',
+      invalidate: true,
+    });
   });
 
   it('báo lỗi khi thiếu cấu hình Cloudinary', () => {
-    expect(() =>
-      new CloudinaryStorageProvider(fakeConfig({ 'storage.cloudinary.apiSecret': '' })),
+    expect(
+      () =>
+        new CloudinaryStorageProvider(
+          fakeConfig({ 'storage.cloudinary.apiSecret': '' }),
+        ),
     ).toThrow(/CLOUDINARY_API_SECRET/);
   });
 });
 
 describe('validateEnv (storage)', () => {
   const baseEnv = {
-    DATABASE_URL: 'postgresql://vcraft:vcraft@localhost:5432/vcraft?schema=public',
+    DATABASE_URL:
+      'postgresql://vcraft:vcraft@localhost:5432/vcraft?schema=public',
     JWT_ACCESS_SECRET: 'a'.repeat(32),
     JWT_REFRESH_SECRET: 'b'.repeat(32),
   };
 
   it('cho phép mặc định local không cần Cloudinary', () => {
     expect(() => validateEnv(baseEnv)).not.toThrow();
+  });
+
+  it('chấp nhận STORAGE_DRIVER rỗng trong Docker Compose', () => {
+    expect(() => validateEnv({ ...baseEnv, STORAGE_DRIVER: '' })).not.toThrow();
   });
 
   it('báo lỗi khi STORAGE_DRIVER=cloudinary nhưng thiếu credentials', () => {

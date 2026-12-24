@@ -18,11 +18,13 @@ import { UsersModule } from './modules/users/users.module.js';
 import { WorkshopsModule } from './modules/workshops/workshops.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { StorageModule } from './storage/storage.module.js';
+import { OrdersModule } from './modules/orders/orders.module.js';
 
 @Module({
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,
+      ignoreEnvFile: process.env.NODE_ENV === 'test',
       load: [configuration],
       validate: validateEnv,
     }),
@@ -39,6 +41,7 @@ import { StorageModule } from './storage/storage.module.js';
     BidsModule,
     AllocationsModule,
     NewsModule,
+    OrdersModule,
   ],
   controllers: [HealthController],
   providers: [

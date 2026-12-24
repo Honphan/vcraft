@@ -1,3 +1,5 @@
+import { ApiImageUpload } from '../../storage/upload-api.js';
+import type { AuthUser } from '../../common/types/auth-user.js';
 import {
   Body,
   Controller,
@@ -14,7 +16,7 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { FilesInterceptor } from '@nestjs/platform-express';
-import { ApiBearerAuth, ApiConsumes, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
 import { Public } from '../../common/decorators/public.decorator.js';
 import { Roles } from '../../common/decorators/roles.decorator.js';
@@ -25,6 +27,7 @@ import {
 } from '../../storage/upload.config.js';
 import { ArtworksService } from './artworks.service.js';
 import {
+  AdjustArtworkInventoryDto,
   CreateArtworkDto,
   ListArtworksQueryDto,
   UpdateArtworkDto,
@@ -49,9 +52,9 @@ export class ArtworksController {
   }
 
   @Public()
-  @Get(':slug')
-  findBySlug(@Param('slug') slug: string) {
-    return this.artworks.findBySlug(slug);
+  @Get(':idOrSlug')
+  findOne(@Param('idOrSlug') idOrSlug: string) {
+    return this.artworks.findPublic(idOrSlug);
   }
 
   @ApiBearerAuth()
@@ -74,6 +77,17 @@ export class ArtworksController {
 
   @ApiBearerAuth()
   @Roles(UserRole.ARTISAN)
+  @Patch(':id/inventory')
+  adjustInventory(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: AdjustArtworkInventoryDto,
+  ) {
+    return this.artworks.adjustInventory(user, id, dto);
+  }
+
+  @ApiBearerAuth()
+  @Roles(UserRole.ARTISAN)
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
   remove(
@@ -84,18 +98,18 @@ export class ArtworksController {
   }
 
   @ApiBearerAuth()
-  @ApiConsumes('multipart/form-data')
-  @Roles(UserRole.ARTISAN)
+  @ApiImageUpload()
+  @Roles(UserRole.ARTISAN, UserRole.ADMIN)
   @Post(':id/images')
   @UseInterceptors(
     FilesInterceptor('images', MAX_IMAGES_PER_REQUEST, imageUploadOptions),
   )
   addImages(
-    @CurrentUser('id') userId: string,
+    @CurrentUser() user: AuthUser,
     @Param('id', ParseUUIDPipe) id: string,
     @UploadedFiles() files: Express.Multer.File[],
   ) {
-    return this.artworks.addImages(userId, id, files ?? []);
+    return this.artworks.addImages(user, id, files ?? []);
   }
 
   @ApiBearerAuth()
@@ -108,5 +122,21 @@ export class ArtworksController {
     @Param('imageId', ParseUUIDPipe) imageId: string,
   ) {
     return this.artworks.removeImage(userId, id, imageId);
+  }
+}
+
+@ApiTags('admin / artworks')
+@ApiBearerAuth()
+@Roles(UserRole.ADMIN)
+@Controller('admin/artworks')
+export class AdminArtworksController {
+  constructor(private readonly artworks: ArtworksService) {}
+  @Patch(':id/inventory')
+  adjust(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: AdjustArtworkInventoryDto,
+  ) {
+    return this.artworks.adjustInventory(user, id, dto);
   }
 }

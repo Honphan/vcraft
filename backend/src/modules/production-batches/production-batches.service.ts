@@ -1,3 +1,7 @@
+import { Prisma } from '../../generated/prisma/client.js';
+import type { AuthUser } from '../../common/types/auth-user.js';
+import { STEP_IMAGE_LIMIT } from '../../storage/upload.config.js';
+import { uploadGallery, workshopAccess } from '../../storage/gallery-upload.js';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { randomBytes } from 'node:crypto';
 import { PrismaService } from '../../prisma/prisma.service.js';
@@ -10,6 +14,18 @@ import type {
   UpdateBatchDto,
   UpdateStepDto,
 } from './dto/production-batches.dto.js';
+
+const publicBatch = {
+  publicVisible: true,
+  artwork: { status: 'PUBLISHED', workshop: { approvalStatus: 'APPROVED' } },
+} satisfies Prisma.ProductionBatchWhereInput;
+
+const stepImages = {
+  orderBy: { sortOrder: 'asc' },
+  select: { id: true, stepId: true, url: true, alt: true, sortOrder: true },
+} satisfies Prisma.ProductionStepImageFindManyArgs;
+
+const traceImageUrl = (id: string) => `/api/v1/trace/images/${id}`;
 
 /** "DH-20261201-7F3A" */
 function generateBatchCode(): string {
@@ -29,9 +45,18 @@ export class ProductionBatchesService {
 
   // ───────────── Public: trang truy xuất khi quét QR ─────────────
 
+  async traceImage(id: string) {
+    const image = await this.prisma.productionStepImage.findFirst({
+      where: { id, step: { batch: publicBatch } },
+      select: { cloudinaryPublicId: true },
+    });
+    if (!image) throw new NotFoundException('Không tìm thấy ảnh');
+    return this.images.streamPrivate(image.cloudinaryPublicId);
+  }
+
   async traceByCode(batchCode: string) {
     const batch = await this.prisma.productionBatch.findFirst({
-      where: { batchCode, publicVisible: true },
+      where: { batchCode, ...publicBatch },
       include: {
         artwork: {
           include: {
@@ -51,7 +76,7 @@ export class ProductionBatchesService {
         },
         steps: {
           orderBy: [{ occurredAt: 'asc' }, { sortOrder: 'asc' }],
-          include: { images: { orderBy: { sortOrder: 'asc' } } },
+          include: { images: stepImages },
         },
       },
     });
@@ -85,7 +110,7 @@ export class ProductionBatchesService {
         artwork: { select: { id: true, title: true, slug: true } },
         steps: {
           orderBy: [{ occurredAt: 'asc' }, { sortOrder: 'asc' }],
-          include: { images: { orderBy: { sortOrder: 'asc' } } },
+          include: { images: stepImages },
         },
       },
     });
@@ -117,34 +142,46 @@ export class ProductionBatchesService {
 
   async removeStep(ownerId: string, batchId: string, stepId: string) {
     await this.requireOwnStep(ownerId, batchId, stepId);
-    // TODO: xoá file ảnh minh chứng trong storage
-    await this.prisma.productionStep.delete({ where: { id: stepId } });
+    const files = await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM production_steps WHERE id=${stepId}::uuid AND batch_id=${batchId}::uuid FOR UPDATE`;
+      const files = await tx.productionStepImage.findMany({
+        where: { stepId },
+        select: { cloudinaryPublicId: true },
+      });
+      await tx.productionStep.delete({ where: { id: stepId, batchId } });
+      return files;
+    });
+    await Promise.allSettled(
+      files.map((file) => this.images.removeReference(file.cloudinaryPublicId)),
+    );
   }
 
   async addStepImages(
-    ownerId: string,
+    user: AuthUser,
     batchId: string,
-    stepId: string,
+    id: string,
     files: Express.Multer.File[],
   ) {
-    await this.requireOwnStep(ownerId, batchId, stepId);
-    const start = await this.prisma.productionStepImage.count({
-      where: { stepId },
-    });
-    const processed = await Promise.all(
-      files.map((f) => this.images.processAndStore(f, `steps/${stepId}`)),
-    );
-    await this.prisma.productionStepImage.createMany({
-      data: processed.map((img, i) => ({
-        stepId,
-        cloudinaryPublicId: img.key,
-        url: img.url,
-        sortOrder: start + i,
-      })),
-    });
-    return this.prisma.productionStepImage.findMany({
-      where: { stepId },
-      orderBy: { sortOrder: 'asc' },
+    const where = { stepId: id };
+    return uploadGallery(this.prisma, this.images, files, {
+      parent: Prisma.sql`SELECT w.id FROM production_steps s JOIN production_batches b ON b.id=s.batch_id
+        JOIN artworks a ON a.id=b.artwork_id JOIN workshops w ON w.id=a.workshop_id
+        WHERE s.id=${id}::uuid AND s.batch_id=${batchId}::uuid AND ${workshopAccess(user)}`,
+      folder: `steps/${id}`,
+      limit: STEP_IMAGE_LIMIT,
+      privateUrl: traceImageUrl,
+      orders: (db) =>
+        db.productionStepImage.findMany({ where, select: { sortOrder: true } }),
+      save: async (tx, rows) => {
+        await tx.productionStepImage.createMany({
+          data: rows.map((row) => ({ ...row, ...where })),
+        });
+
+        return tx.productionStepImage.findMany({
+          where,
+          ...stepImages,
+        });
+      },
     });
   }
 
@@ -157,7 +194,11 @@ export class ProductionBatchesService {
     return batch;
   }
 
-  private async requireOwnStep(ownerId: string, batchId: string, stepId: string) {
+  private async requireOwnStep(
+    ownerId: string,
+    batchId: string,
+    stepId: string,
+  ) {
     await this.requireOwnBatch(ownerId, batchId);
     const step = await this.prisma.productionStep.findFirst({
       where: { id: stepId, batchId },
