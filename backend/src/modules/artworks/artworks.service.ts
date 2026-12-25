@@ -304,11 +304,24 @@ export class ArtworksService {
   async removeImage(ownerId: string, id: string, imageId: string) {
     await this.requireOwnArtwork(ownerId, id);
     const image = await this.prisma.artworkImage.findFirst({
-      select: { id: true, cloudinaryPublicId: true },
+      select: { id: true, cloudinaryPublicId: true, url: true },
       where: { id: imageId, artworkId: id },
     });
     if (!image) throw new NotFoundException('Không tìm thấy ảnh');
-    await this.prisma.artworkImage.delete({ where: { id: imageId } });
+    await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM artworks WHERE id=${id}::uuid FOR UPDATE`;
+      await tx.artworkImage.delete({ where: { id: imageId } });
+      // Ảnh bìa bị xóa thì lấy ảnh kế tiếp, tránh coverUrl trỏ tới ảnh không còn.
+      const next = await tx.artworkImage.findFirst({
+        where: { artworkId: id },
+        orderBy: { sortOrder: 'asc' },
+        select: { url: true },
+      });
+      await tx.artwork.updateMany({
+        where: { id, coverUrl: image.url },
+        data: { coverUrl: next?.url ?? null },
+      });
+    });
     await this.images.remove(image.cloudinaryPublicId);
   }
 

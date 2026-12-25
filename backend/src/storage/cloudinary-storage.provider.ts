@@ -21,6 +21,7 @@ export interface CloudinaryClientLike {
       options: {
         type?: 'authenticated';
         public_id?: string;
+        asset_folder?: string;
         resource_type?: 'image' | 'auto' | 'raw' | 'video';
         format?: string;
         overwrite?: boolean;
@@ -153,6 +154,8 @@ export class CloudinaryStorageProvider implements StorageProvider {
         {
           ...(authenticated ? { type: 'authenticated' as const } : {}),
           public_id: publicId,
+          // Ở chế độ Dynamic folders, dấu / trong public_id không tạo thư mục.
+          asset_folder: publicId.split('/').slice(0, -1).join('/'),
           resource_type: 'image',
           format: 'webp',
           overwrite: true,

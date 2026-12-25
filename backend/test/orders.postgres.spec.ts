@@ -1530,7 +1530,7 @@ describe.skipIf(!databaseUrl)(
         );
         expect([cod.status, bank.status]).toEqual([201, 201]);
         expect(cod.body.id).not.toBe(bank.body.id);
-        expect(cod.body.totalAmount).toBe('1230000.00');
+        expect(cod.body.totalAmount).toBe('1200000.00');
         await audit(2, [1, 1]);
         await checkout(0, a, 'shared', body)
           .expect(200)
@@ -1551,7 +1551,7 @@ describe.skipIf(!databaseUrl)(
           .post('/api/artisan/orders/' + cod.body.id + '/confirm')
           .set('Authorization', a)
           .expect(403);
-        const payment = { receivedAmount: '1230000.00' };
+        const payment = { receivedAmount: '1200000.00' };
         for (const [i, order] of [cod, bank].entries()) {
           const id = order.body.id;
           await action(i, id, 'confirm').expect(200);
@@ -1576,7 +1576,7 @@ describe.skipIf(!databaseUrl)(
             id,
             status: 'DELIVERED',
             paymentStatus: 'PAID',
-            totalAmount: '1230000.00',
+            totalAmount: '1200000.00',
           });
         }
         for (const [token, path, total] of [

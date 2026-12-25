@@ -2,7 +2,10 @@ import { randomUUID } from 'node:crypto';
 import { Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { securityConfig } from '../src/config/security.js';
-import { AuthService } from '../src/modules/auth/auth.service.js';
+import {
+  AuthService,
+  ROTATION_GRACE_MS,
+} from '../src/modules/auth/auth.service.js';
 import { useApi } from './e2e-context.js';
 
 const origin = 'https://shop.example.com';
@@ -44,7 +47,7 @@ it('allows only configured origins and rejects foreign state changes', async () 
     .expect(403);
 });
 
-it('sets a production cookie, rotates once under concurrent refresh, and revokes on logout', async () => {
+it('sets a production cookie, keeps the previous cookie for a short grace period, and revokes on logout', async () => {
   const config = c.app.get(ConfigService);
   const original = config.get('security.cookie');
   config.set(
@@ -92,19 +95,48 @@ it('sets a production cookie, rotates once under concurrent refresh, and revokes
       .set('X-Vcraft-Session', '1')
       .send({ refreshToken: old.split('=')[1] })
       .expect(401);
+    const { id: userId } = await c.db.user.findUniqueOrThrow({
+      where: { email: credentials.email },
+    });
+    const [first] = await c.db.authSession.findMany({ where: { userId } });
+    const cookieOf = (r: { headers: Record<string, string> }) =>
+      r.headers['set-cookie'][0].split(';')[0];
+
+    // Hai lần tải lại chồng nhau, trình duyệt chưa kịp nhận cookie mới
     const results = await Promise.all([
       session('refresh', old),
       session('refresh', old),
     ]);
-    expect(results.map((r) => r.status).sort()).toEqual([200, 401]);
-    const fresh = results.find((r) => r.status === 200)!;
-    expect(fresh.body).not.toHaveProperty('refreshToken');
-    const next = fresh.headers['set-cookie'][0].split(';')[0];
-    expect(next).not.toEqual(old);
-    const logout = await session('logout', next).expect(204);
+    expect(results.map((r) => r.status)).toEqual([200, 200]);
+    for (const r of results) expect(r.body).not.toHaveProperty('refreshToken');
+    expect(new Set([old, ...results.map(cookieOf)]).size).toBe(3);
+
+    // Dùng lại cookie cũ không được kéo dài hạn của nó
+    const { expiresAt } = await c.db.authSession.findUniqueOrThrow({
+      where: { id: first.id },
+    });
+    expect(expiresAt.getTime()).toBeLessThanOrEqual(
+      Date.now() + ROTATION_GRACE_MS,
+    );
+    const next = cookieOf(await session('refresh', old).expect(200));
+    expect(
+      (await c.db.authSession.findUniqueOrThrow({ where: { id: first.id } }))
+        .expiresAt,
+    ).toEqual(expiresAt);
+
+    // Hết thời gian chờ thì cookie cũ bị từ chối, cookie mới vẫn dùng được
+    await c.db.authSession.update({
+      where: { id: first.id },
+      data: { expiresAt: new Date(Date.now() - 1) },
+    });
+    await session('refresh', old).expect(401);
+    const current = cookieOf(await session('refresh', next).expect(200));
+    // `next` vừa được đổi nên còn trong thời gian chờ khi đăng xuất
+    const logout = await session('logout', current).expect(204);
     expect(logout.headers['set-cookie'][0]).toContain(
       'Expires=Thu, 01 Jan 1970',
     );
+    await session('refresh', current).expect(401);
     await session('refresh', next).expect(401);
   } finally {
     config.set('security.cookie', original);
@@ -191,7 +223,12 @@ it('accepts same-origin requests from Swagger UI', async () => {
   await c
     .api()
     .post('/api/auth/logout')
-    .set('Origin', new URL(c.app.get(ConfigService).getOrThrow<string>('upload.publicBaseUrl')).origin)
+    .set(
+      'Origin',
+      new URL(
+        c.app.get(ConfigService).getOrThrow<string>('upload.publicBaseUrl'),
+      ).origin,
+    )
     .set('X-Vcraft-Session', '1')
     .expect(204);
 });

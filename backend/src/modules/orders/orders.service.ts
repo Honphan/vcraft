@@ -69,7 +69,11 @@ const orderInclude = {
     ],
     take: 1,
   },
-  items: { orderBy: { artworkId: 'asc' } },
+  workshop: { select: { name: true, slug: true } },
+  items: {
+    orderBy: { artworkId: 'asc' },
+    include: { artwork: { select: { title: true, slug: true } } },
+  },
 } satisfies Prisma.OrderInclude;
 type OrderWithItems = Prisma.OrderGetPayload<{ include: typeof orderInclude }>;
 type CheckoutInput = Pick<
@@ -82,7 +86,13 @@ type CheckoutInput = Pick<
   | 'paymentMethod'
 >;
 
-const shippingFee = new Prisma.Decimal('30000.00');
+const standardShippingFee = new Prisma.Decimal('30000.00');
+const freeShippingFrom = new Prisma.Decimal('1000000.00');
+/** Phí vận chuyển của một đơn (một xưởng), tính trên tiền tranh. */
+export const shippingFeeFor = (subtotal: Prisma.Decimal) =>
+  subtotal.greaterThanOrEqualTo(freeShippingFrom)
+    ? new Prisma.Decimal(0)
+    : standardShippingFee;
 const maxMoney = new Prisma.Decimal('999999999999.99');
 const maxAttempts = 3;
 
@@ -299,6 +309,7 @@ export class OrdersService {
         displayPrice: true,
         saleEnabled: true,
         stockQuantity: true,
+        workshop: { select: { name: true } },
       },
     });
     const byId = new Map(rows.map((row) => [row.id, row]));
@@ -318,10 +329,32 @@ export class OrdersService {
         groups.set(artwork.workshopId, group);
       }
     }
-    const checkoutGroups: { workshopId: string; items: CartItemDto[] }[] = [];
+    const checkoutGroups: {
+      workshopId: string;
+      workshopName: string;
+      items: CartItemDto[];
+      subtotal: string;
+      shippingFee: string;
+      totalAmount: string;
+    }[] = [];
     for (const [workshopId, group] of groups) {
-      for (let i = 0; i < group.length; i += 20)
-        checkoutGroups.push({ workshopId, items: group.slice(i, i + 20) });
+      for (let i = 0; i < group.length; i += 20) {
+        const part = group.slice(i, i + 20);
+        const subtotal = part.reduce(
+          (sum, item) =>
+            sum.add(byId.get(item.artworkId)!.displayPrice!.mul(item.quantity)),
+          new Prisma.Decimal(0),
+        );
+        const shippingFee = shippingFeeFor(subtotal);
+        checkoutGroups.push({
+          workshopId,
+          workshopName: byId.get(part[0].artworkId)!.workshop.name,
+          items: part,
+          subtotal: subtotal.toFixed(2),
+          shippingFee: shippingFee.toFixed(2),
+          totalAmount: subtotal.add(shippingFee).toFixed(2),
+        });
+      }
     }
     return { checkoutGroups, rfqItems, unavailable };
   }
@@ -723,7 +756,7 @@ export class OrdersService {
         paymentMethod: input.paymentMethod,
         paymentStatus: PaymentStatus.UNPAID,
         status: OrderStatus.PENDING,
-        shippingFee,
+        shippingFee: standardShippingFee,
         totalAmount: new Prisma.Decimal(0),
         createdAt,
         expiresAt: new Date(
@@ -754,7 +787,7 @@ export class OrdersService {
       throw new NotFoundException('Không tìm thấy tác phẩm');
     const artworks = await tx.artwork.findMany({ where: { id: { in: ids } } });
     const byId = new Map(artworks.map((artwork) => [artwork.id, artwork]));
-    let totalAmount = shippingFee;
+    let subtotal = new Prisma.Decimal(0);
 
     for (const item of input.items) {
       const artwork = byId.get(item.artworkId);
@@ -775,7 +808,8 @@ export class OrdersService {
       }
       const unitPrice = artwork.displayPrice;
       const lineTotal = unitPrice.mul(item.quantity);
-      totalAmount = totalAmount.add(lineTotal);
+      subtotal = subtotal.add(lineTotal);
+      const totalAmount = subtotal.add(shippingFeeFor(subtotal));
       if (
         [unitPrice, lineTotal, totalAmount].some(
           (money) =>
@@ -813,9 +847,11 @@ export class OrdersService {
         },
       });
     }
+    // Phí chỉ chốt được sau khi cộng đủ giá đọc dưới khóa.
+    const shippingFee = shippingFeeFor(subtotal);
     return tx.order.update({
       where: { id: order.id },
-      data: { totalAmount },
+      data: { shippingFee, totalAmount: subtotal.add(shippingFee) },
       include: orderInclude,
     });
   }
@@ -858,6 +894,7 @@ export class OrdersService {
       orderCode: order.orderCode,
       buyerId: order.buyerId,
       workshopId: order.workshopId,
+      workshop: order.workshop,
       receiverName: order.receiverName,
       receiverPhone: order.receiverPhone,
       deliveryAddress: order.deliveryAddress,
@@ -894,6 +931,7 @@ export class OrdersService {
         id: item.id,
         orderId: item.orderId,
         artworkId: item.artworkId,
+        artwork: item.artwork,
         quantity: item.quantity,
         unitPrice: item.unitPrice.toFixed(2),
         lineTotal: item.lineTotal.toFixed(2),

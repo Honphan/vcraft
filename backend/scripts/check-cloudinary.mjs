@@ -22,8 +22,10 @@ const data = await sharp({
   .webp()
   .toBuffer();
 
-async function checkImage(privateImage, cleanup = true) {
+async function checkImage(privateImage) {
   const key = 'checks/' + randomUUID() + '.webp';
+  const publicId = toCloudinaryPublicId(key, config.storage.cloudinary.folder);
+  const type = privateImage ? 'authenticated' : 'upload';
   const label = privateImage ? 'riêng tư' : 'công khai';
   let uploaded = false;
   try {
@@ -60,25 +62,27 @@ async function checkImage(privateImage, cleanup = true) {
     if (image.format !== 'webp' || image.width !== 400 || image.height !== 400)
       throw new Error();
     console.log('Đã tải lên và đọc lại ảnh ' + label);
+    const expected = publicId.slice(0, publicId.lastIndexOf('/'));
+    const { asset_folder: actual } = await cloudinary.api.resource(publicId, {
+      type,
+      resource_type: 'image',
+    });
+    // Tài khoản Fixed folders không trả asset_folder, thư mục lấy từ public_id.
+    if (actual !== undefined && actual !== expected) {
+      console.error(`Ảnh nằm sai thư mục: "${actual}", cần "${expected}"`);
+      process.exitCode = 1;
+    } else console.log('Ảnh nằm trong thư mục ' + expected);
   } catch (error) {
     console.error(
-      error.cause?.code ?? error.name,
+      error.cause?.code ?? error.error?.http_code ?? error.name,
       'Không thể ' + (uploaded ? 'đọc ảnh ' : 'tải lên ảnh ') + label,
     );
     process.exitCode = 1;
   } finally {
-    if (!cleanup) {
-      if (uploaded) console.log('Giữ lại ảnh thử ' + label + ': ' + key);
-      return;
-    }
     // Xóa đúng khóa ngẫu nhiên kể cả khi mất phản hồi sau lúc ghi.
     try {
-      const publicId = toCloudinaryPublicId(
-        key,
-        config.storage.cloudinary.folder,
-      );
       const result = await cloudinary.uploader.destroy(publicId, {
-        type: privateImage ? 'authenticated' : 'upload',
+        type,
         resource_type: 'image',
         invalidate: true,
       });
@@ -96,8 +100,8 @@ async function checkImage(privateImage, cleanup = true) {
 try {
   await cloudinary.api.ping();
   console.log('Kết nối Cloudinary thành công');
-  await checkImage(false, false);
-  await checkImage(true, true);
+  await checkImage(false);
+  await checkImage(true);
 } catch (error) {
   console.error(
     'Kiểm tra Cloudinary thất bại',

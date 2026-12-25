@@ -27,6 +27,7 @@ x-backend-env: &backend-env
   PUBLIC_BASE_URL: ${APP_URL:-http://localhost:8080}
   FRONTEND_URL: ${APP_URL:-http://localhost:8080}
   UPLOAD_DIR: uploads
+  PRIVATE_UPLOAD_DIR: private-uploads
   MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-10}
   STORAGE_DRIVER: ${STORAGE_DRIVER:-}
   CLOUDINARY_CLOUD_NAME: ${CLOUDINARY_CLOUD_NAME:-}
@@ -75,6 +76,9 @@ services:
       PORT: 3000
     volumes:
       - uploads:/app/uploads
+      - private-uploads:/app/private-uploads
+      # Hàng đợi xóa ảnh Cloudinary, cần giữ lại khi tạo lại container
+      - cloudinary-cleanup:/app/cloudinary-cleanup
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -98,3 +102,5 @@ services:
 volumes:
   pgdata:
   uploads:
+  private-uploads:
+  cloudinary-cleanup:

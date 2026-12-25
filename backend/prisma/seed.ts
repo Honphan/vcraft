@@ -19,6 +19,10 @@ const prisma = new PrismaClient({
   adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL! }),
 });
 
+// Ảnh mẫu nằm trên Cloudinary, thư mục vcraft/artworks. DB chỉ lưu URL.
+const SITE_IMAGES_URL =
+  'https://res.cloudinary.com/dq5jpjdgu/image/upload/v1/vcraft/';
+
 interface SeedArtwork {
   workshopIndex: number;
   slug: string;
@@ -94,7 +98,7 @@ const SEED_ARTWORKS: SeedArtwork[] = [
     paperType: 'Giấy điệp 2 nước thủ công',
     technique: 'In chồng 5 lớp thủ công, ép tay bằng xơ mướp',
     displayPrice: 420000,
-    coverUrl: '/images/artworks/dam-cuoi-chuot.webp',
+    coverUrl: SITE_IMAGES_URL + 'artworks/dam-cuoi-chuot.webp',
     batchCode: 'DH-2026-001',
   },
   {
@@ -107,7 +111,7 @@ const SEED_ARTWORKS: SeedArtwork[] = [
     paperType: 'Giấy điệp ánh trai loại đặc biệt',
     technique: 'In 4 bản màu tuần tự, hong nắng tự nhiên',
     displayPrice: 360000,
-    coverUrl: '/images/artworks/lon-am-duong.webp',
+    coverUrl: SITE_IMAGES_URL + 'artworks/lon-am-duong.webp',
     batchCode: 'DH-2026-002',
   },
   {
@@ -120,7 +124,7 @@ const SEED_ARTWORKS: SeedArtwork[] = [
     paperType: 'Giấy điệp 2 nước thủ công',
     technique: 'In chồng 5 bản, nhấn màu son ở mào và tích gà',
     displayPrice: 390000,
-    coverUrl: '/images/artworks/ga-dai-cat.webp',
+    coverUrl: SITE_IMAGES_URL + 'artworks/ga-dai-cat.webp',
     batchCode: 'DH-2026-003',
   },
   {
@@ -133,7 +137,7 @@ const SEED_ARTWORKS: SeedArtwork[] = [
     paperType: 'Giấy dó quét điệp cổ truyền',
     technique: 'In 4 lớp thủ công, quét nền điệp mỏng giữ vân chổi lá thông',
     displayPrice: 350000,
-    coverUrl: '/images/artworks/ga-dan.webp',
+    coverUrl: SITE_IMAGES_URL + 'artworks/ga-dan.webp',
   },
   {
     workshopIndex: 2,
@@ -145,7 +149,7 @@ const SEED_ARTWORKS: SeedArtwork[] = [
     paperType: 'Giấy điệp ánh trai loại đặc biệt',
     technique: 'In 5 lớp trên khổ dài, chải điệp mịn 2 lượt',
     displayPrice: 480000,
-    coverUrl: '/images/artworks/ly-ngu-vong-nguyet.webp',
+    coverUrl: SITE_IMAGES_URL + 'artworks/ly-ngu-vong-nguyet.webp',
     batchCode: 'DH-2026-004',
   },
   {
@@ -158,7 +162,7 @@ const SEED_ARTWORKS: SeedArtwork[] = [
     paperType: 'Giấy điệp 2 nước thủ công',
     technique: 'In chồng 4 lớp thủ công',
     displayPrice: 340000,
-    coverUrl: '/images/artworks/hai-dua.webp',
+    coverUrl: SITE_IMAGES_URL + 'artworks/hai-dua.webp',
   },
   {
     workshopIndex: 0,
@@ -170,7 +174,7 @@ const SEED_ARTWORKS: SeedArtwork[] = [
     paperType: 'Giấy điệp ánh trai loại đặc biệt',
     technique: 'In chồng 5 lớp trên nền điệp ánh vàng nhẹ',
     displayPrice: 380000,
-    coverUrl: '/images/artworks/vinh-hoa.webp',
+    coverUrl: SITE_IMAGES_URL + 'artworks/vinh-hoa.webp',
   },
   {
     workshopIndex: 1,
@@ -182,7 +186,7 @@ const SEED_ARTWORKS: SeedArtwork[] = [
     paperType: 'Giấy dó quét điệp cổ truyền',
     technique: 'In 4 bản khắc thủ công',
     displayPrice: 370000,
-    coverUrl: '/images/artworks/danh-ghen.webp',
+    coverUrl: SITE_IMAGES_URL + 'artworks/danh-ghen.webp',
   },
   {
     workshopIndex: 3,
@@ -194,7 +198,7 @@ const SEED_ARTWORKS: SeedArtwork[] = [
     paperType: 'Giấy điệp 2 nước thủ công',
     technique: 'In chồng 4 lớp, ép đều tay giữ độ sắc của đường cơ',
     displayPrice: 360000,
-    coverUrl: '/images/artworks/dau-vat.webp',
+    coverUrl: SITE_IMAGES_URL + 'artworks/dau-vat.webp',
   },
   {
     workshopIndex: 1,
@@ -206,7 +210,7 @@ const SEED_ARTWORKS: SeedArtwork[] = [
     paperType: 'Giấy điệp ánh trai loại đặc biệt',
     technique: 'In chồng 5 bản màu thủ công, nhấn vàng hòe ở giáp trụ',
     displayPrice: 450000,
-    coverUrl: '/images/artworks/hai-ba-trung.webp',
+    coverUrl: SITE_IMAGES_URL + 'artworks/hai-ba-trung.webp',
   },
   {
     workshopIndex: 2,
@@ -218,7 +222,7 @@ const SEED_ARTWORKS: SeedArtwork[] = [
     paperType: 'Giấy điệp 2 nước thủ công',
     technique: 'In chồng 4 lớp, nền vàng hoa hòe tươi sáng',
     displayPrice: 350000,
-    coverUrl: '/images/artworks/muc-dong-doc-sach.webp',
+    coverUrl: SITE_IMAGES_URL + 'artworks/muc-dong-doc-sach.webp',
   },
 ];
 
@@ -302,6 +306,21 @@ async function main() {
     ) {
       await prisma.artwork.delete({ where: { id: legacy.id } });
     }
+  }
+
+  // DB seed trước đây lưu URL ở các thư mục images cũ, nay không còn ảnh
+  const oldImagesUrls = ['/images/', SITE_IMAGES_URL + 'images/'];
+  for (const { coverUrl } of SEED_ARTWORKS) {
+    await prisma.artwork.updateMany({
+      where: {
+        coverUrl: {
+          in: oldImagesUrls.map((old) =>
+            coverUrl.replace(SITE_IMAGES_URL, old),
+          ),
+        },
+      },
+      data: { coverUrl },
+    });
   }
 
   for (const item of SEED_ARTWORKS) {

@@ -114,6 +114,41 @@ describe('CloudinaryStorageProvider', () => {
     });
   });
 
+  it.each([
+    ['put', 'artworks/1/img-large.webp', 'vcraft/artworks/1', undefined],
+    ['putPrivate', 'steps/2/img.webp', 'vcraft/steps/2', 'authenticated'],
+  ] as const)(
+    '%s đặt ảnh vào đúng thư mục trên Cloudinary',
+    async (method, key, assetFolder, type) => {
+      const upload = vi.fn<CloudinaryClientLike['uploader']['upload_stream']>(
+        (options, callback) => {
+          const stream = new PassThrough();
+          stream.resume();
+          stream.on('finish', () =>
+            callback(null, { public_id: options.public_id ?? '' }),
+          );
+          return stream;
+        },
+      );
+      const provider = new CloudinaryStorageProvider(
+        fakeConfig(),
+        {
+          config: vi.fn(),
+          uploader: { upload_stream: upload, destroy: vi.fn() },
+          url: vi.fn().mockReturnValue(''),
+        },
+        directory,
+      );
+
+      await provider[method](key, Buffer.from('webp-bytes'), 'image/webp');
+
+      const options = upload.mock.calls[0][0];
+      expect(options.asset_folder).toBe(assetFolder);
+      expect(options.public_id).toBe('vcraft/' + key.replace('.webp', ''));
+      expect(options.type).toBe(type);
+    },
+  );
+
   it('không ném lỗi khi xóa ảnh Cloudinary thất bại', async () => {
     const mockClient: CloudinaryClientLike = {
       config: vi.fn(),
