@@ -1,7 +1,5 @@
+import { AlertCircle, CheckCircle2, Loader2, Play } from 'lucide-react'
 import { useState } from 'react'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
-import type { Bid, Rfq } from '@/types/api'
-import { rfqsApi } from '../api'
 import { useParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { PageHeader } from '@/components/common/PageHeader'
@@ -10,191 +8,252 @@ import { StatusBadge } from '@/components/common/StatusBadge'
 import { Button } from '@/components/ui/button'
 import { getErrorMessage } from '@/lib/api-client'
 import { formatDate, formatVnd } from '@/lib/format'
-import { RfqStatus } from '@/types/enums'
+import { AllocationStatus, RfqStatus } from '@/types/enums'
+import { BidAllocationPanel } from '../components/BidAllocationPanel'
 import { RfqStatusSteps } from '../components/RfqStatusSteps'
-import { rfqKeys, useChangeRfqStatus, useRfq, useRfqBids, useSendRfq } from '../hooks'
+import { SendRfqDialog } from '../components/SendRfqDialog'
+import {
+  useChangeRfqStatus,
+  useCompleteRfq,
+  useRfq,
+  useRfqAllocations,
+  useRfqBids,
+} from '../hooks'
 
 /** Khớp với RFQ_TRANSITIONS ở backend: chỉ huỷ được trước khi vào sản xuất */
 const CANCELLABLE: RfqStatus[] = [RfqStatus.DRAFT, RfqStatus.SENT, RfqStatus.BIDDING, RfqStatus.ACCEPTED]
+const HAS_ALLOCATIONS: RfqStatus[] = [RfqStatus.ACCEPTED, RfqStatus.IN_PRODUCTION, RfqStatus.DELIVERED]
 
 export default function RfqDetailPage() {
   const { id = '' } = useParams()
   const rfq = useRfq(id)
   const bids = useRfqBids(id, Boolean(rfq.data && rfq.data.status !== RfqStatus.DRAFT))
-  const send = useSendRfq(id)
+  const allocations = useRfqAllocations(
+    id,
+    Boolean(rfq.data && HAS_ALLOCATIONS.includes(rfq.data.status)),
+  )
   const changeStatus = useChangeRfqStatus(id)
+  const completeRfq = useCompleteRfq(id)
+  const [actionError, setActionError] = useState<string | null>(null)
+  const [allocationDirty, setAllocationDirty] = useState(false)
 
-  const run = (p: Promise<unknown>, ok: string) =>
-    p.then(
+  const isStarting =
+    changeStatus.isPending && changeStatus.variables?.status === RfqStatus.IN_PRODUCTION
+  const isCancelling =
+    changeStatus.isPending && changeStatus.variables?.status === RfqStatus.CANCELLED
+  const isCompleting = completeRfq.isPending
+  const isActionPending = changeStatus.isPending || completeRfq.isPending
+
+  const run = (p: Promise<unknown>, ok: string) => {
+    setActionError(null)
+    return p.then(
       () => toast.success(ok),
-      (err) => toast.error(getErrorMessage(err)),
+      (err) => {
+        const message = getErrorMessage(err)
+        setActionError(message)
+        toast.error(message)
+      },
     )
+  }
 
   return (
     <QueryState query={rfq}>
-      {(r) => (
-        <>
-          <PageHeader
-            title={r.title}
-            description={`${r.quantity.toLocaleString('vi-VN')} bản · cần trước ${formatDate(r.requiredDate)}`}
-            actions={
-              <>
-                {r.status === RfqStatus.DRAFT && (
-                  <Button
-                    disabled={send.isPending}
-                    onClick={() => run(send.mutateAsync({ version: r.version }), 'Đã gửi tới các xưởng')}
-                  >
-                    Gửi tới các xưởng
-                  </Button>
-                )}
-                {CANCELLABLE.includes(r.status) && (
-                  <Button
-                    variant="destructive"
-                    disabled={changeStatus.isPending}
-                    onClick={() =>
-                      run(changeStatus.mutateAsync({ version: r.version, status: RfqStatus.CANCELLED }), 'Đã huỷ')
-                    }
-                  >
-                    Huỷ yêu cầu
-                  </Button>
-                )}
-              </>
-            }
-          />
-          <RfqStatusSteps status={r.status} />
-          {r.description && <p className="mt-6 max-w-3xl whitespace-pre-line">{r.description}</p>}
+      {(r) => {
+        const allocationsReady = allocations.isSuccess && !allocations.isError
+        const allocationList = allocationsReady ? (allocations.data ?? []) : []
+        const hasAllocations = allocationList.length > 0
+        const allCompleted =
+          hasAllocations && allocationList.every((a) => a.status === AllocationStatus.COMPLETED)
+        const allocationSignature = allocationsReady
+          ? allocationList.map((a) => `${a.bidId}:${a.allocatedQuantity}`).join(',')
+          : 'locked'
 
-          <h2 className="mt-10 mb-4 text-lg font-semibold">Báo giá từ các xưởng</h2>
-          {r.status === RfqStatus.DRAFT ? (
-            <EmptyState>Gửi yêu cầu để các xưởng bắt đầu chào giá</EmptyState>
-          ) : (
-            <QueryState query={bids} isEmpty={(d) => d.length === 0} empty="Chưa có xưởng nào chào giá">
-              {(items) => <WorkshopSelection key={r.id + '-' + r.version} rfq={r} bids={items} />}
-            </QueryState>
-          )}
-        </>
-      )}
-    </QueryState>
-  )
-}
-
-function WorkshopSelection({ rfq, bids }: { rfq: Rfq; bids: Bid[] }) {
-  const qc = useQueryClient()
-  const change = useChangeRfqStatus(rfq.id)
-  const editable = rfq.status === 'BIDDING' || rfq.status === 'ACCEPTED'
-  const [amounts, setAmounts] = useState<Record<string, string>>({})
-  const saved = (b: Bid) => String(b.allocation?.allocatedQuantity ?? '')
-  const amount = (b: Bid) => amounts[b.id] ?? saved(b)
-  const selected = bids.filter((b) => b.status !== 'WITHDRAWN' && amount(b) !== '')
-  const total = selected.reduce((n, b) => n + Number(amount(b)), 0)
-  const valid =
-    total === rfq.quantity &&
-    selected.every((b) => {
-      const n = Number(amount(b))
-      return Number.isInteger(n) && n > 0 && n <= b.offeredQuantity
-    })
-  const dirty = bids.some((b) => amount(b) !== saved(b))
-  const save = useMutation({
-    mutationFn: () =>
-      rfqsApi.select(
-        rfq.id,
-        rfq.version,
-        selected.map((b) => ({
-          bidId: b.id,
-          allocatedQuantity: Number(amount(b)),
-        })),
-      ),
-    onSuccess: () => {
-      toast.success('Đã lưu phân bổ. Bạn có thể chỉnh sửa trước khi bắt đầu sản xuất.')
-    },
-    onError: (err) => {
-      toast.error(getErrorMessage(err))
-    },
-    onSettled: () => qc.invalidateQueries({ queryKey: rfqKeys.all }),
-  })
-  const accepted = bids.filter((b) => b.status === 'ACCEPTED')
-  const done =
-    rfq.status === 'IN_PRODUCTION' && accepted.length > 0 && accepted.every((b) => b.allocation?.status === 'COMPLETED')
-  const busy = save.isPending || change.isPending
-  const advance = (status: RfqStatus) =>
-    change.mutate(
-      { version: rfq.version, status },
-      {
-        onError: (err) => toast.error(getErrorMessage(err)),
-        onSuccess: () => toast.success(status === 'DELIVERED' ? 'Đã xác nhận nhận hàng' : 'Đã giao việc cho các xưởng'),
-      },
-    )
-  return (
-    <>
-      {editable && (
-        <p className="mb-3 text-sm text-muted-foreground">
-          Nhập số lượng cho xưởng muốn chọn. Để trống nếu bỏ chọn. Khi bắt đầu sản xuất, bạn sẽ không thể đổi xưởng.
-        </p>
-      )}
-      <div className="overflow-x-auto rounded-lg border">
-        <table className="w-full text-sm">
-          <thead className="bg-muted/50 text-left">
-            <tr>
-              {['Xưởng', 'Đơn giá', 'Nhận làm', 'Thời gian', 'Trạng thái', 'Phân bổ'].map((label) => (
-                <th key={label} className="p-3">
-                  {label}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody className="divide-y">
-            {bids.map((b) => (
-              <tr key={b.id}>
-                <td className="p-3">{b.workshop?.name}</td>
-                <td className="p-3">{formatVnd(b.unitPrice)}</td>
-                <td className="p-3">{b.offeredQuantity.toLocaleString('vi-VN')}</td>
-                <td className="p-3">{b.leadDays} ngày</td>
-                <td className="p-3">
-                  <StatusBadge status={b.allocation?.status ?? b.status} />
-                </td>
-                <td className="p-3">
-                  {editable && b.status !== 'WITHDRAWN' ? (
-                    <input
-                      type="number"
-                      min={1}
-                      max={b.offeredQuantity}
-                      step={1}
-                      className="w-24 rounded border p-2"
-                      aria-label={`Số lượng giao cho ${b.workshop?.name}`}
-                      disabled={busy}
-                      value={amount(b)}
-                      onChange={(e) => setAmounts({ ...amounts, [b.id]: e.target.value })}
-                    />
-                  ) : (
-                    (b.allocation?.allocatedQuantity ?? '—')
+        return (
+          <>
+            <PageHeader
+              title={r.title}
+              description={`${r.quantity.toLocaleString('vi-VN')} bản · cần trước ${formatDate(r.requiredDate)}`}
+              actions={
+                <div className="flex flex-wrap items-center gap-2">
+                  {r.status === RfqStatus.DRAFT && <SendRfqDialog rfq={r} />}
+                  {r.status === RfqStatus.ACCEPTED && hasAllocations && (
+                    <Button
+                      disabled={isActionPending || allocationDirty}
+                      aria-busy={isStarting}
+                      title={allocationDirty ? 'Lưu phân bổ đang sửa trước khi bắt đầu sản xuất' : undefined}
+                      onClick={() =>
+                        run(
+                          changeStatus.mutateAsync({
+                            version: r.version,
+                            status: RfqStatus.IN_PRODUCTION,
+                          }),
+                          'Đã chuyển đơn sang trạng thái đang sản xuất',
+                        )
+                      }
+                    >
+                      {isStarting ? (
+                        <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+                      ) : (
+                        <Play className="size-4" aria-hidden="true" />
+                      )}
+                      {isStarting ? 'Đang bắt đầu…' : 'Bắt đầu sản xuất'}
+                    </Button>
                   )}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      {editable && (
-        <div className="mt-4 flex flex-wrap items-center gap-3">
-          <span aria-live="polite">
-            Đã phân bổ {total}/{rfq.quantity} bản
-          </span>
-          <Button variant="outline" disabled={busy || !valid || !dirty} onClick={() => save.mutate()}>
-            Lưu phân bổ
-          </Button>
-          <Button
-            disabled={busy || dirty || !valid || rfq.status !== 'ACCEPTED'}
-            onClick={() => advance(RfqStatus.IN_PRODUCTION)}
-          >
-            Bắt đầu sản xuất
-          </Button>
-        </div>
-      )}
-      {done && (
-        <Button className="mt-4" disabled={busy} onClick={() => advance(RfqStatus.DELIVERED)}>
-          Xác nhận đã nhận hàng
-        </Button>
-      )}
-    </>
+                  {r.status === RfqStatus.IN_PRODUCTION && (
+                    <Button
+                      disabled={isActionPending || !allCompleted}
+                      aria-busy={isCompleting}
+                      title={
+                        allCompleted
+                          ? 'Xác nhận đã nhận đủ hàng'
+                          : 'Chờ toàn bộ xưởng báo hoàn thành trước khi xác nhận giao hàng'
+                      }
+                      onClick={() =>
+                        run(
+                          completeRfq.mutateAsync({ version: r.version }),
+                          'Đã xác nhận hoàn thành và giao hàng',
+                        )
+                      }
+                    >
+                      {isCompleting ? (
+                        <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+                      ) : (
+                        <CheckCircle2 className="size-4" aria-hidden="true" />
+                      )}
+                      {isCompleting ? 'Đang xác nhận…' : 'Xác nhận đã giao hàng'}
+                    </Button>
+                  )}
+                  {CANCELLABLE.includes(r.status) && (
+                    <Button
+                      variant="destructive"
+                      disabled={isActionPending}
+                      aria-busy={isCancelling}
+                      onClick={() =>
+                        run(
+                          changeStatus.mutateAsync({
+                            version: r.version,
+                            status: RfqStatus.CANCELLED,
+                          }),
+                          'Đã huỷ yêu cầu',
+                        )
+                      }
+                    >
+                      {isCancelling && <Loader2 className="size-4 animate-spin" aria-hidden="true" />}
+                      {isCancelling ? 'Đang huỷ…' : 'Huỷ yêu cầu'}
+                    </Button>
+                  )}
+                </div>
+              }
+            />
+            {actionError && (
+              <div
+                role="alert"
+                className="mb-4 flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive"
+              >
+                <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                <span>{actionError}</span>
+              </div>
+            )}
+            <RfqStatusSteps status={r.status} />
+
+            <div className="mt-6 space-y-2 text-sm">
+              {r.deliveryAddress && (
+                <p className="text-muted-foreground">
+                  <strong className="text-foreground">Địa chỉ nhận hàng:</strong> {r.deliveryAddress}
+                </p>
+              )}
+              {r.description && <p className="max-w-3xl whitespace-pre-line">{r.description}</p>}
+            </div>
+
+            {HAS_ALLOCATIONS.includes(r.status) && (
+              <section className="mt-10">
+                <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="text-lg font-semibold">Phân bổ sản lượng &amp; tiến độ các xưởng</h2>
+                  {hasAllocations && (
+                    <span className="text-sm text-muted-foreground">
+                      Hoàn thành:{' '}
+                      <strong className="text-foreground">
+                        {allocationList.filter((a) => a.status === AllocationStatus.COMPLETED).length}/
+                        {allocationList.length}
+                      </strong>{' '}
+                      xưởng
+                    </span>
+                  )}
+                </div>
+
+                <QueryState
+                  query={allocations}
+                  isEmpty={(d) => d.length === 0}
+                  empty="Chưa có phân bổ sản lượng — hãy chọn báo giá và chia sản lượng ở bảng bên dưới."
+                >
+                  {(items) => (
+                    <div className="overflow-x-auto rounded-lg border bg-card">
+                      <table className="w-full text-sm">
+                        <thead className="bg-muted/50 text-left">
+                          <tr>
+                            <th className="p-3">Xưởng thực hiện</th>
+                            <th className="p-3">Sản lượng giao</th>
+                            <th className="p-3">Đơn giá</th>
+                            <th className="p-3">Thành tiền</th>
+                            <th className="p-3">Tiến độ</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y">
+                          {items.map((a) => {
+                            const unitPrice = a.bid?.unitPrice ? Number(a.bid.unitPrice) : null
+                            return (
+                              <tr key={a.id}>
+                                <td className="p-3 font-medium">
+                                  {a.bid?.workshop?.name ?? 'Xưởng nghệ nhân'}
+                                </td>
+                                <td className="p-3 tabular-nums">
+                                  {a.allocatedQuantity.toLocaleString('vi-VN')} bản
+                                </td>
+                                <td className="p-3 tabular-nums">
+                                  {unitPrice !== null ? formatVnd(unitPrice) : '—'}
+                                </td>
+                                <td className="p-3 tabular-nums">
+                                  {unitPrice !== null ? formatVnd(unitPrice * a.allocatedQuantity) : '—'}
+                                </td>
+                                <td className="p-3">
+                                  <StatusBadge status={a.status} />
+                                </td>
+                              </tr>
+                            )
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </QueryState>
+              </section>
+            )}
+
+            <section className="mt-10">
+              <h2 className="mb-4 text-lg font-semibold">Báo giá từ các xưởng</h2>
+              {r.status === RfqStatus.DRAFT ? (
+                <EmptyState>Gửi yêu cầu để các xưởng bắt đầu chào giá</EmptyState>
+              ) : (
+                <QueryState query={bids} isEmpty={(d) => d.length === 0} empty="Chưa có xưởng nào chào giá">
+                  {(items) => (
+                    <BidAllocationPanel
+                      key={`${r.id}-${r.version}-${allocationSignature}`}
+                      rfq={r}
+                      bids={items}
+                      allocations={allocationList}
+                      allocationsReady={allocationsReady}
+                      allocationsError={allocations.isError}
+                      allocationsLoading={allocations.isPending}
+                      onRetryAllocations={() => void allocations.refetch()}
+                      onDirtyChange={setAllocationDirty}
+                    />
+                  )}
+                </QueryState>
+              )}
+            </section>
+          </>
+        )
+      }}
+    </QueryState>
   )
 }

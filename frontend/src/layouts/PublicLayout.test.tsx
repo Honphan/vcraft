@@ -64,11 +64,6 @@ describe('PublicLayout header', () => {
     expect(cartBtn.compareDocumentPosition(loginLink) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
-<<<<<<< HEAD
-  it('có lối vào tạo RFQ trên menu desktop', () => {
-    renderLayoutAt('/')
-    expect(screen.getByRole('link', { name: 'Đặt in sỉ' })).toHaveAttribute('href', '/buyer/rfqs/new')
-=======
   it('hiển thị trực tiếp mục Báo giá sỉ trên thanh điều hướng chính và mở Menu tài khoản xổ xuống khi đã đăng nhập', () => {
     useAuthStore.setState({
       user: {
@@ -82,7 +77,6 @@ describe('PublicLayout header', () => {
         updatedAt: '2026-12-01T00:00:00Z',
       },
       accessToken: 'tok',
-      refreshToken: 'ref',
     })
 
     const { router } = renderLayoutAt('/')
@@ -123,7 +117,6 @@ describe('PublicLayout header', () => {
         updatedAt: '2026-12-01T00:00:00Z',
       },
       accessToken: 'tok',
-      refreshToken: 'ref',
     })
 
     renderLayoutAt('/')
@@ -154,7 +147,6 @@ describe('PublicLayout header', () => {
         updatedAt: '2026-12-01T00:00:00Z',
       },
       accessToken: 'tok',
-      refreshToken: 'ref',
     })
 
     renderLayoutAt('/')
@@ -168,6 +160,5 @@ describe('PublicLayout header', () => {
       'href',
       '/artisan',
     )
->>>>>>> origin/fix/buyer-nav-flow
   })
 })

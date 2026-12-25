@@ -29,7 +29,7 @@ const rfq: Rfq = {
 function pageData(page: number): Paginated<Rfq> {
   return {
     items: [{ ...rfq, id: `rfq-${page}`, title: `Yêu cầu trang ${page}` }],
-    meta: { page, limit: 10, total: 11, totalPages: 2 },
+    meta: { page, limit: 20, total: 11, totalPages: 2 },
   }
 }
 
@@ -63,7 +63,7 @@ it('paginates the buyer RFQ list and fetches later pages', async () => {
   fireEvent.click(screen.getByRole('button', { name: /Trang sau/i }))
 
   expect(await screen.findByText('Yêu cầu trang 2')).toBeInTheDocument()
-  expect(mine).toHaveBeenLastCalledWith({ page: 2, limit: 10 })
+  expect(mine).toHaveBeenLastCalledWith({ page: 2, limit: 20 })
   expect(router.state.location.search).toBe('?page=2')
 })
 
@@ -75,6 +75,6 @@ it('paginates the artisan invitation list and fetches later pages', async () => 
   fireEvent.click(screen.getByRole('button', { name: /Trang sau/i }))
 
   expect(await screen.findByText('Yêu cầu trang 2')).toBeInTheDocument()
-  expect(invited).toHaveBeenLastCalledWith({ page: 2, limit: 10 })
+  expect(invited).toHaveBeenLastCalledWith({ page: 2, limit: 20 })
   expect(router.state.location.search).toBe('?page=2')
 })
