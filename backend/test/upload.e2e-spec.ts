@@ -23,6 +23,18 @@ async function empty() {
       .coverUrl,
   ).toBeNull();
 }
+it('kiểm tra dữ liệu ảnh và MIME, không tin đuôi tệp', async () => {
+  const bytes = await png();
+  const send = (filename: string, contentType: string) =>
+    c
+      .api()
+      .post('/api/artworks/' + c.artworkId + '/images')
+      .set('Authorization', c.auth.owner)
+      .attach('images', bytes, { filename, contentType });
+  await send('anh.jpg', 'image/jpeg').expect(415);
+  await empty();
+  await send('anh.bin', 'image/png').expect(201);
+});
 it('UP-01 ảnh giả mang tên PNG', async () => {
   await upload(Buffer.from('invalid image')).expect(422);
   await empty();

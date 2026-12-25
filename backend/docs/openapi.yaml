@@ -45,58 +45,62 @@ paths:
       responses:
         '200':
           description: Thành công
-          content:
-            application/json:
-              schema:
-                type: object
         '400':
           description: Tham số hoặc dữ liệu không hợp lệ
         '401':
           description: Thông tin đăng nhập hoặc phiên không hợp lệ
         '403':
           description: Tài khoản bị khóa
+        '429':
+          description: Quá nhiều yêu cầu. Thử lại sau số giây trong Retry-After.
       tags:
         - auth
   /api/auth/refresh:
     post:
       operationId: AuthController_refresh
-      parameters: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/RefreshTokenDto'
+      parameters:
+        - name: X-Vcraft-Session
+          in: header
+          required: true
+          schema:
+            type: string
+            example: '1'
       responses:
         '200':
           description: Thành công
-          content:
-            application/json:
-              schema:
-                type: object
         '400':
           description: Tham số hoặc dữ liệu không hợp lệ
         '401':
           description: Thông tin đăng nhập hoặc phiên không hợp lệ
         '403':
-          description: Tài khoản bị khóa
+          description: Thiếu X-Vcraft-Session, nguồn không hợp lệ hoặc tài khoản bị khóa
+        '409':
+          description: Xung đột trạng thái hoặc dữ liệu
+      security:
+        - session: []
       tags:
         - auth
   /api/auth/logout:
     post:
       operationId: AuthController_logout
-      parameters: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/RefreshTokenDto'
+      parameters:
+        - name: X-Vcraft-Session
+          in: header
+          required: true
+          schema:
+            type: string
+            example: '1'
       responses:
         '204':
           description: Thành công, không có nội dung
         '400':
           description: Tham số hoặc dữ liệu không hợp lệ
+        '403':
+          description: Thiếu X-Vcraft-Session, nguồn không hợp lệ hoặc tài khoản bị khóa
+        '409':
+          description: Xung đột trạng thái hoặc dữ liệu
+      security:
+        - session: []
       tags:
         - auth
   /api/auth/me:
@@ -408,6 +412,8 @@ paths:
           description: Định dạng hoặc MIME không hợp lệ
         '422':
           description: Không giải mã được ảnh
+        '429':
+          description: Quá nhiều yêu cầu. Thử lại sau số giây trong Retry-After.
         '502':
           description: Cloudinary từ chối upload
         '503':
@@ -569,6 +575,8 @@ paths:
           description: Định dạng hoặc MIME không hợp lệ
         '422':
           description: Không giải mã được ảnh
+        '429':
+          description: Quá nhiều yêu cầu. Thử lại sau số giây trong Retry-After.
         '502':
           description: Cloudinary từ chối upload
         '503':
@@ -873,6 +881,8 @@ paths:
           description: Định dạng hoặc MIME không hợp lệ
         '422':
           description: Không giải mã được ảnh
+        '429':
+          description: Quá nhiều yêu cầu. Thử lại sau số giây trong Retry-After.
         '502':
           description: Cloudinary từ chối upload
         '503':
@@ -1253,6 +1263,8 @@ paths:
           description: Định dạng hoặc MIME không hợp lệ
         '422':
           description: Không giải mã được ảnh
+        '429':
+          description: Quá nhiều yêu cầu. Thử lại sau số giây trong Retry-After.
         '502':
           description: Cloudinary từ chối upload
         '503':
@@ -1334,6 +1346,8 @@ paths:
           description: Không có quyền thực hiện thao tác
         '409':
           description: Xung đột trạng thái hoặc dữ liệu
+        '429':
+          description: Quá nhiều yêu cầu. Thử lại sau số giây trong Retry-After.
       security:
         - bearer: []
       tags:
@@ -1587,6 +1601,8 @@ paths:
           description: Định dạng hoặc MIME không hợp lệ
         '422':
           description: Không giải mã được ảnh
+        '429':
+          description: Quá nhiều yêu cầu. Thử lại sau số giây trong Retry-After.
         '502':
           description: Cloudinary từ chối upload
         '503':
@@ -1640,6 +1656,8 @@ paths:
           description: Định dạng hoặc MIME không hợp lệ
         '422':
           description: Không giải mã được ảnh
+        '429':
+          description: Quá nhiều yêu cầu. Thử lại sau số giây trong Retry-After.
         '502':
           description: Cloudinary từ chối upload
         '503':
@@ -1705,6 +1723,8 @@ paths:
           description: Không tìm thấy tài nguyên trong phạm vi được phép
         '409':
           description: Xung đột trạng thái hoặc dữ liệu
+        '429':
+          description: Quá nhiều yêu cầu. Thử lại sau số giây trong Retry-After.
       security:
         - bearer: []
       tags:
@@ -2928,6 +2948,10 @@ components:
       scheme: bearer
       bearerFormat: JWT
       type: http
+    session:
+      type: apiKey
+      in: cookie
+      name: vcraft_refresh
   schemas:
     RegisterDto:
       type: object
@@ -2972,14 +2996,6 @@ components:
       required:
         - email
         - password
-      additionalProperties: false
-    RefreshTokenDto:
-      type: object
-      properties:
-        refreshToken:
-          type: string
-      required:
-        - refreshToken
       additionalProperties: false
     CreateUserDto:
       type: object

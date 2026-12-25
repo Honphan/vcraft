@@ -1,3 +1,6 @@
+import { ConfigService } from '@nestjs/config';
+import type { Express, NextFunction, Request, Response } from 'express';
+import type { AppConfig } from './config/configuration.js';
 import { ValidationPipe, type INestApplication } from '@nestjs/common';
 import {
   DocumentBuilder,
@@ -19,6 +22,11 @@ export function apiDocument(app: INestApplication): OpenAPIObject {
     )
     .setVersion('1.0')
     .addBearerAuth()
+    .addCookieAuth(
+      'vcraft_refresh',
+      { type: 'apiKey', in: 'cookie' },
+      'session',
+    )
     .build();
   const doc = SwaggerModule.createDocument(app, config);
   for (const schema of Object.values(doc.components?.schemas ?? {})) {
@@ -73,7 +81,12 @@ export function apiDocument(app: INestApplication): OpenAPIObject {
       }
       if (path === '/api/auth/register')
         responses[409] = { description: 'Email đã được đăng ký' };
-      if (op.security?.length) {
+      if (op.security?.some((s) => s.session)) {
+        responses[403] = {
+          description:
+            'Thiếu X-Vcraft-Session, nguồn không hợp lệ hoặc tài khoản bị khóa',
+        };
+      } else if (op.security?.length) {
         responses[401] ??= {
           description:
             'Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò',
@@ -110,6 +123,26 @@ export function apiDocument(app: INestApplication): OpenAPIObject {
 }
 
 export function configureApi(app: INestApplication) {
+  const security = app
+    .get(ConfigService)
+    .getOrThrow<AppConfig['security']>('security');
+  const express = app.getHttpAdapter().getInstance() as Express;
+  if (security.proxyHops) express.set('trust proxy', security.proxyHops);
+  app.enableCors({ origin: security.origins, credentials: true });
+  app.use((req: Request, res: Response, next: NextFunction) => {
+    const origin = req.headers.origin;
+    if (
+      origin !== undefined &&
+      !security.origins.includes(origin) &&
+      !['GET', 'HEAD', 'OPTIONS'].includes(req.method)
+    ) {
+      res
+        .status(403)
+        .json({ statusCode: 403, message: 'Nguồn yêu cầu không được phép' });
+      return;
+    }
+    next();
+  });
   app.setGlobalPrefix('api');
   app.useGlobalPipes(
     new ValidationPipe({
