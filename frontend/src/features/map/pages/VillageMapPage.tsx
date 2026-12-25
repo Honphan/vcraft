@@ -30,7 +30,7 @@ export default function VillageMapPage() {
 
   const pins = useMemo(() => {
     const live = pinsQuery.data
-    const source = live && live.length > 0 ? live : pinsQuery.isLoading ? [] : SHOWCASE_PINS
+    const source = live ?? (pinsQuery.isLoading ? [] : SHOWCASE_PINS)
     return openOnly ? source.filter((p) => p.visitingEnabled) : source
   }, [pinsQuery.data, pinsQuery.isLoading, openOnly])
 

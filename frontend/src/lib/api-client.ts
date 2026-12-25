@@ -7,8 +7,11 @@ export const API_URL = import.meta.env.VITE_API_URL ?? '/api'
 /** Axios dùng chung. Mọi file features/<x>/api.ts đều import từ đây. */
 export const api = axios.create({ baseURL: API_URL, withCredentials: true })
 
+type SessionRequest = InternalAxiosRequestConfig & { _retry?: boolean; _userId?: string }
+
 // Gắn access token vào mọi request
-api.interceptors.request.use((config) => {
+api.interceptors.request.use((config: SessionRequest) => {
+  config._userId = useAuthStore.getState().user?.id
   const token = useAuthStore.getState().accessToken
   if (token) config.headers.Authorization = `Bearer ${token}`
   return config
@@ -62,16 +65,18 @@ export function restoreSession() {
 api.interceptors.response.use(
   (res) => res,
   async (error: AxiosError) => {
-    const original = error.config as (InternalAxiosRequestConfig & { _retry?: boolean }) | undefined
+    const original = error.config as SessionRequest | undefined
     const isAuthCall = original?.url?.startsWith('/auth/')
     if (error.response?.status !== 401 || !original || original._retry || isAuthCall) {
       return Promise.reject(error)
     }
     // Không tự gửi lại request nếu người dùng đã đăng xuất hoặc đổi phiên.
-    const current = useAuthStore.getState().accessToken
-    if (!current || original.headers.Authorization !== `Bearer ${current}`) return Promise.reject(error)
+    const { accessToken: current, user } = useAuthStore.getState()
+    if (!current || original._userId !== user?.id) return Promise.reject(error)
     original._retry = true
-    const token = await restoreSession()
+    // 401 về muộn: request song song khác đã làm mới token thì dùng luôn token đó
+    const isStale = original.headers.Authorization !== `Bearer ${current}`
+    const token = isStale ? current : await restoreSession()
     if (!token) return Promise.reject(error)
     original.headers.Authorization = `Bearer ${token}`
     return api(original)

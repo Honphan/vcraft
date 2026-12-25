@@ -16,7 +16,8 @@ export default function WorkshopListPage() {
 
   const items = useMemo(() => {
     const live = workshopsQuery.data?.items
-    const source = live && live.length > 0 ? live : workshopsQuery.isLoading ? [] : SHOWCASE_WORKSHOPS
+    // Chỉ dùng dữ liệu mẫu khi không gọi được API, không thay cho kết quả rỗng
+    const source = live ?? (workshopsQuery.isLoading ? [] : SHOWCASE_WORKSHOPS)
     const normalizedQ = normalizeVietnamese(searchQuery)
 
     return source.filter((w) => {

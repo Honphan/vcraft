@@ -231,3 +231,14 @@ describe('Xưởng tranh, Chọn tọa độ bản đồ & Trang truy xuất QR'
     })
   })
 })
+
+it('không thay kết quả lọc rỗng của API bằng xưởng mẫu', async () => {
+  vi.spyOn(workshopsApi, 'list').mockResolvedValue({
+    items: [],
+    meta: { page: 1, limit: 24, total: 0, totalPages: 0 },
+  })
+  renderRoutes('/workshops')
+  fireEvent.click(await screen.findByRole('button', { name: 'Đang mở cửa đón khách' }))
+  expect(await screen.findByText('Không tìm thấy xưởng phù hợp với bộ lọc hiện tại.')).toBeInTheDocument()
+  vi.restoreAllMocks()
+})

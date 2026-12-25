@@ -52,3 +52,47 @@ it('chỉ gọi refresh một lần cho các yêu cầu đồng thời và sử 
   await authApi.logout()
   expect(logout).toHaveBeenCalledWith('/auth/logout', {}, { headers: { 'X-Vcraft-Session': '1' } })
 })
+
+const jwt = (sub: string, n: number) => `h.${btoa(JSON.stringify({ sub, n }))}.s`
+
+function rejectOnce(status: number) {
+  // Trả 401 cho token cũ, 200 cho token hiện tại
+  const seen: string[] = []
+  api.defaults.adapter = async (config) => {
+    const auth = String(config.headers.Authorization)
+    seen.push(auth)
+    if (auth === `Bearer ${useAuthStore.getState().accessToken}`)
+      return { data: 'ok', status: 200, statusText: '', headers: {}, config }
+    throw new axios.AxiosError('401', undefined, config, null, {
+      data: {}, status, statusText: '', headers: {}, config,
+    })
+  }
+  return seen
+}
+
+describe('401 về muộn sau khi token đã được làm mới', () => {
+  const adapter = api.defaults.adapter
+  afterEach(() => {
+    api.defaults.adapter = adapter
+  })
+
+  it('gửi lại bằng token mới nếu vẫn là cùng tài khoản', async () => {
+    useAuthStore.getState().setSession({ ...session, accessToken: jwt('1', 1) })
+    const seen = rejectOnce(401)
+    const pending = api.get('/rfqs/mine')
+    await Promise.resolve()
+    useAuthStore.getState().setSession({ ...session, accessToken: jwt('1', 2) })
+    // Request đã gắn token cũ trước khi store đổi
+    await expect(pending).resolves.toMatchObject({ data: 'ok' })
+    expect(seen.at(-1)).toBe(`Bearer ${jwt('1', 2)}`)
+  })
+
+  it('không gửi lại request của tài khoản cũ khi đã đổi tài khoản', async () => {
+    useAuthStore.getState().setSession({ ...session, accessToken: jwt('1', 1) })
+    rejectOnce(401)
+    const pending = api.get('/rfqs/mine')
+    await Promise.resolve()
+    useAuthStore.getState().setSession({ accessToken: jwt('2', 1), user: { ...session.user, id: '2' } })
+    await expect(pending).rejects.toMatchObject({ response: { status: 401 } })
+  })
+})

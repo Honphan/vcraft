@@ -48,7 +48,6 @@ describe('DashboardLayout', () => {
         updatedAt: '2026-12-01T00:00:00Z',
       },
       accessToken: 'tok',
-      refreshToken: 'ref',
     })
   })
 

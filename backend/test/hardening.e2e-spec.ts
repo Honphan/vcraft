@@ -186,3 +186,12 @@ it('logs a request ID without disclosing server internals', async () => {
     log.mockRestore();
   }
 });
+
+it('accepts same-origin requests from Swagger UI', async () => {
+  await c
+    .api()
+    .post('/api/auth/logout')
+    .set('Origin', new URL(c.app.get(ConfigService).getOrThrow<string>('upload.publicBaseUrl')).origin)
+    .set('X-Vcraft-Session', '1')
+    .expect(204);
+});
