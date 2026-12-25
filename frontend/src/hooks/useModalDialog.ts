@@ -13,15 +13,15 @@ export function useModalDialog(
     const dialog = dialogRef.current
     if (!dialog) return
 
+    // Không gọi dialog.close() trong cleanup của useEffect:
+    // HTML <dialog>.close() xếp hàng sự kiện `close` bất đồng bộ, nên trong <StrictMode>
+    // (mount → cleanup → remount) sự kiện `close` từ cleanup sẽ bắn sau lần showModal()
+    // thứ hai và lập tức kích hoạt onClose khiến hộp thoại tự đóng (như CartDrawer).
+    // Khi component unmount thật, phần tử <dialog> rời DOM nên tự thoát top-layer.
     if (open && !dialog.open) {
       dialog.showModal()
     } else if (!open && dialog.open) {
       dialog.close()
-    }
-    return () => {
-      if (dialog.open) {
-        dialog.close()
-      }
     }
   }, [dialogRef, open])
 
