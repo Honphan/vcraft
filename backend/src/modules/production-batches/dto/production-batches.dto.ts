@@ -1,4 +1,4 @@
-import { PartialType } from '@nestjs/swagger';
+import { PartialType, PickType } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
   IsBoolean,
@@ -9,9 +9,17 @@ import {
   IsString,
   IsUUID,
   Matches,
+  Max,
   MaxLength,
   Min,
+  MinLength,
 } from 'class-validator';
+import {
+  IsOmittable,
+  MAX_INT,
+  MAX_QUANTITY,
+} from '../../../common/decorators/validation.decorator.js';
+import { PaginationQueryDto } from '../../../common/dto/pagination-query.dto.js';
 import { BatchStatus, StepKind } from '../../../generated/prisma/enums.js';
 
 export class CreateBatchDto {
@@ -21,6 +29,7 @@ export class CreateBatchDto {
   @Type(() => Number)
   @IsInt()
   @Min(1)
+  @Max(MAX_QUANTITY)
   quantity: number;
 
   /** Để trống thì hệ thống tự sinh, ví dụ "DH-20261201-7F3A" */
@@ -30,23 +39,34 @@ export class CreateBatchDto {
   @Matches(/^[A-Z0-9-]+$/, { message: 'batchCode chỉ gồm A-Z, 0-9 và dấu -' })
   batchCode?: string;
 
-  @IsOptional()
+  @IsOmittable()
   @IsBoolean()
   publicVisible?: boolean;
 }
 
-export class UpdateBatchDto {
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  quantity?: number;
-
+export class ListBatchesQueryDto extends PickType(PaginationQueryDto, [
+  'page',
+  'limit',
+] as const) {
   @IsOptional()
   @IsEnum(BatchStatus)
   status?: BatchStatus;
+}
 
-  @IsOptional()
+export class UpdateBatchDto {
+  @IsOmittable()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(MAX_QUANTITY)
+  quantity?: number;
+
+  /** Chỉ đi tới: PLANNED, IN_PROGRESS, COMPLETED */
+  @IsOmittable()
+  @IsEnum(BatchStatus)
+  status?: BatchStatus;
+
+  @IsOmittable()
   @IsBoolean()
   publicVisible?: boolean;
 }
@@ -57,6 +77,7 @@ export class CreateStepDto {
   kind: StepKind;
 
   @IsString()
+  @MinLength(1)
   @MaxLength(200)
   title: string;
 
@@ -68,10 +89,14 @@ export class CreateStepDto {
   @IsDate()
   occurredAt: Date;
 
-  @IsOptional()
+  @IsOmittable()
   @Type(() => Number)
   @IsInt()
+  @Min(0)
+  @Max(MAX_INT)
   sortOrder?: number;
 }
 
-export class UpdateStepDto extends PartialType(CreateStepDto) {}
+export class UpdateStepDto extends PartialType(CreateStepDto, {
+  skipNullProperties: false,
+}) {}

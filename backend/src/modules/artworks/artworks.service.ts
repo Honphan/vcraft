@@ -9,6 +9,8 @@ import {
 } from '@nestjs/common';
 import { isUUID } from 'class-validator';
 import { paginate } from '../../common/dto/paginated-response.js';
+import { openWorkshop } from '../../common/utils/open-workshop.js';
+import { searchIds } from '../../common/utils/search.js';
 import { uniqueSlug } from '../../common/utils/slugify.js';
 import { Prisma } from '../../generated/prisma/client.js';
 import {
@@ -22,8 +24,15 @@ import type {
   AdjustArtworkInventoryDto,
   CreateArtworkDto,
   ListArtworksQueryDto,
+  ListMyArtworksQueryDto,
   UpdateArtworkDto,
 } from './dto/artworks.dto.js';
+
+const publicBatches = {
+  where: { publicVisible: true },
+  select: { batchCode: true, status: true, completedAt: true },
+  orderBy: { createdAt: 'desc' },
+} satisfies Prisma.Artwork$batchesArgs;
 
 @Injectable()
 export class ArtworksService {
@@ -34,20 +43,19 @@ export class ArtworksService {
   ) {}
 
   async listPublic(query: ListArtworksQueryDto) {
-    const trimmedQ = query.q?.trim();
+    const matched = await searchIds(
+      this.prisma,
+      query.q,
+      Prisma.sql`artworks t JOIN workshops w ON w.id = t.workshop_id`,
+      [Prisma.sql`t.title`, Prisma.sql`t.theme`, Prisma.sql`w.name`],
+    );
     const where: Prisma.ArtworkWhereInput = {
       status: ArtworkStatus.PUBLISHED,
-      workshop: { approvalStatus: WorkshopApproval.APPROVED },
+      workshop: openWorkshop,
       workshopId: query.workshopId,
       theme: query.theme,
       ...(query.ids?.length && { id: { in: query.ids } }),
-      ...(trimmedQ && {
-        OR: [
-          { title: { contains: trimmedQ, mode: 'insensitive' } },
-          { theme: { contains: trimmedQ, mode: 'insensitive' } },
-          { workshop: { name: { contains: trimmedQ, mode: 'insensitive' } } },
-        ],
-      }),
+      ...(matched && { AND: { id: matched } }),
     };
     const [items, total] = await this.prisma.$transaction([
       this.prisma.artwork.findMany({
@@ -56,8 +64,9 @@ export class ArtworksService {
           workshop: {
             select: { id: true, slug: true, name: true, approvalStatus: true },
           },
+          batches: publicBatches,
         },
-        orderBy: { createdAt: 'desc' },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
         skip: query.skip,
         take: query.limit,
       }),
@@ -71,7 +80,7 @@ export class ArtworksService {
       where: {
         ...(isUUID(idOrSlug) ? { id: idOrSlug } : { slug: idOrSlug }),
         status: ArtworkStatus.PUBLISHED,
-        workshop: { approvalStatus: WorkshopApproval.APPROVED },
+        workshop: openWorkshop,
       },
       include: {
         workshop: {
@@ -84,22 +93,43 @@ export class ArtworksService {
           },
         },
         images: { orderBy: { sortOrder: 'asc' } },
-        batches: {
-          where: { publicVisible: true },
-          select: { batchCode: true, status: true, completedAt: true },
-          orderBy: { createdAt: 'desc' },
-        },
+        batches: publicBatches,
       },
     });
     if (!artwork) throw new NotFoundException('Không tìm thấy tác phẩm');
     return artwork;
   }
 
-  async listMine(ownerId: string) {
+  async listMine(ownerId: string, query: ListMyArtworksQueryDto) {
     const workshop = await this.workshops.requireOwnWorkshop(ownerId);
-    return this.prisma.artwork.findMany({
-      where: { workshopId: workshop.id },
-      orderBy: { updatedAt: 'desc' },
+    const where: Prisma.ArtworkWhereInput = {
+      workshopId: workshop.id,
+      status: query.status,
+      id: await searchIds(this.prisma, query.q, Prisma.sql`artworks t`, [
+        Prisma.sql`t.title`,
+      ]),
+    };
+    const [items, total] = await this.prisma.$transaction([
+      this.prisma.artwork.findMany({
+        where,
+        orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
+        skip: query.skip,
+        take: query.limit,
+      }),
+      this.prisma.artwork.count({ where }),
+    ]);
+    return paginate(items, total, query.page, query.limit);
+  }
+
+  /** Chi tiết để chủ xưởng sửa, gồm cả bản nháp và bản lưu trữ. */
+  async findMine(ownerId: string, id: string) {
+    await this.requireOwnArtwork(ownerId, id);
+    return this.prisma.artwork.findUniqueOrThrow({
+      where: { id },
+      include: {
+        images: { orderBy: { sortOrder: 'asc' } },
+        _count: { select: { batches: true, orderItems: true } },
+      },
     });
   }
 
@@ -243,34 +273,26 @@ export class ArtworksService {
   async remove(ownerId: string, id: string) {
     await this.requireOwnArtwork(ownerId, id);
     try {
-      const { images, steps } = await this.prisma.$transaction(async (tx) => {
+      const images = await this.prisma.$transaction(async (tx) => {
         await tx.$queryRaw`SELECT id FROM artworks WHERE id=${id}::uuid FOR UPDATE`;
-        const select = { cloudinaryPublicId: true };
         const images = await tx.artworkImage.findMany({
           where: { artworkId: id },
-          select,
-        });
-        const steps = await tx.productionStepImage.findMany({
-          where: { step: { batch: { artworkId: id } } },
-          select,
+          select: { cloudinaryPublicId: true },
         });
         await tx.artwork.delete({ where: { id } });
-        return { images, steps };
+        return images;
       });
-      await Promise.allSettled([
-        ...images.map((img) => this.images.remove(img.cloudinaryPublicId)),
-        ...steps.map((img) =>
-          this.images.removeReference(img.cloudinaryPublicId),
-        ),
-      ]);
+      await Promise.allSettled(
+        images.map((img) => this.images.remove(img.cloudinaryPublicId)),
+      );
     } catch (error) {
-      // Giữ FK làm chốt kiểm tra cả khi đơn hàng được tạo đồng thời với thao tác xóa.
+      // Khóa ngoại là chốt cuối, đúng cả khi đơn hàng hoặc lô được tạo đồng thời.
       if (
         error instanceof Prisma.PrismaClientKnownRequestError &&
         error.code === 'P2003'
       ) {
         throw new ConflictException(
-          'Tác phẩm đã có trong đơn hàng nên không thể xóa. Hãy chuyển sang trạng thái lưu trữ để ngừng trưng bày.',
+          'Tác phẩm đã có đơn hàng hoặc lô sản xuất nên không thể xóa. Hãy chuyển sang trạng thái lưu trữ để ngừng trưng bày.',
         );
       }
       throw error;

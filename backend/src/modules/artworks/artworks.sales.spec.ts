@@ -327,7 +327,10 @@ describe('Public artwork lookup compatibility', () => {
           where: {
             ...selector,
             status: ArtworkStatus.PUBLISHED,
-            workshop: { approvalStatus: WorkshopApproval.APPROVED },
+            workshop: {
+              approvalStatus: WorkshopApproval.APPROVED,
+              owner: { status: 'ACTIVE' },
+            },
           },
           include: expect.objectContaining({
             workshop: {

@@ -6,6 +6,8 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { paginate } from '../../common/dto/paginated-response.js';
+import { openWorkshop } from '../../common/utils/open-workshop.js';
+import { searchIds } from '../../common/utils/search.js';
 import type { AuthUser } from '../../common/types/auth-user.js';
 import { Prisma } from '../../generated/prisma/client.js';
 import {
@@ -15,6 +17,7 @@ import {
   UserRole,
 } from '../../generated/prisma/enums.js';
 import {
+  bumpVersion,
   lockRfq,
   requireEligibleWorkshops,
   type LockedRfq,
@@ -25,6 +28,8 @@ import { WorkshopsService } from '../workshops/workshops.service.js';
 import type {
   ChangeRfqStatusDto,
   CreateRfqDto,
+  CreateRfqsDto,
+  InviteWorkshopsDto,
   ListRfqsQueryDto,
   SendRfqDto,
   UpdateRfqDto,
@@ -32,6 +37,9 @@ import type {
 import { assertTransition, timestampFieldFor } from './rfq-state-machine.js';
 
 type Tx = Prisma.TransactionClient;
+
+const ineligibleWorkshop =
+  'Có xưởng không tồn tại hoặc không đủ điều kiện nhận lời mời';
 
 @Injectable()
 export class RfqsService {
@@ -43,8 +51,31 @@ export class RfqsService {
 
   // ───────────── Buyer ─────────────
 
-  create(buyerId: string, dto: CreateRfqDto) {
+  async create(buyerId: string, dto: CreateRfqDto) {
+    await this.requirePublicArtworks([dto.artworkId]);
     return this.prisma.rfq.create({ data: { ...dto, buyerId } });
+  }
+
+  async createMany(buyerId: string, { items }: CreateRfqsDto) {
+    await this.requirePublicArtworks(items.map((item) => item.artworkId));
+    return this.prisma.rfq.createManyAndReturn({
+      data: items.map((item) => ({ ...item, buyerId })),
+    });
+  }
+
+  /** Chỉ nhận tranh đang trưng bày, để không lộ bản nháp của xưởng qua ID. */
+  private async requirePublicArtworks(ids: (string | null | undefined)[]) {
+    const unique = [...new Set(ids.filter((id) => id != null))];
+    if (!unique.length) return;
+    const count = await this.prisma.artwork.count({
+      where: {
+        id: { in: unique },
+        status: 'PUBLISHED',
+        workshop: openWorkshop,
+      },
+    });
+    if (count !== unique.length)
+      throw new BadRequestException('Mẫu tranh không tồn tại hoặc đã ẩn');
   }
 
   async listMine(buyerId: string, query: ListRfqsQueryDto) {
@@ -88,7 +119,12 @@ export class RfqsService {
     return draft;
   }
 
-  update(buyerId: string, id: string, { version, ...fields }: UpdateRfqDto) {
+  async update(
+    buyerId: string,
+    id: string,
+    { version, ...fields }: UpdateRfqDto,
+  ) {
+    await this.requirePublicArtworks([fields.artworkId]);
     return this.prisma.$transaction(async (tx) => {
       await this.lockDraft(tx, buyerId, id, version);
       return tx.rfq.update({
@@ -224,17 +260,9 @@ export class RfqsService {
                 OR a.theme = (SELECT NULLIF(theme, '') FROM artworks
                               WHERE id = ${artworkId}::uuid AND status = 'PUBLISHED'))
           )`;
-      // Giữ quyền nhận lời mời ổn định cho tới khi transaction kết thúc.
-      const recipients = await tx.$queryRaw<{ id: string }[]>(Prisma.sql`
-        SELECT w.id FROM workshops w JOIN users u ON u.id = w.owner_id
-        WHERE w.approval_status = 'APPROVED' AND u.status = 'ACTIVE'
-          AND u.role = 'ARTISAN' AND ${filter}
-        ORDER BY w.id FOR SHARE OF w, u
-      `);
+      const recipients = await this.eligibleWorkshops(tx, filter);
       if (workshopIds && recipients.length !== workshopIds.length)
-        throw new BadRequestException(
-          'Có xưởng không tồn tại hoặc không đủ điều kiện nhận lời mời',
-        );
+        throw new BadRequestException(ineligibleWorkshop);
       if (!recipients.length)
         throw new ConflictException(
           'Chưa có xưởng phù hợp để nhận yêu cầu báo giá',
@@ -250,12 +278,96 @@ export class RfqsService {
     });
   }
 
+  /** Giữ quyền nhận lời mời ổn định cho tới khi transaction kết thúc. */
+  private eligibleWorkshops(tx: Tx, filter: Prisma.Sql) {
+    return tx.$queryRaw<{ id: string }[]>(Prisma.sql`
+      SELECT w.id FROM workshops w JOIN users u ON u.id = w.owner_id
+      WHERE w.approval_status = 'APPROVED' AND u.status = 'ACTIVE'
+        AND u.role = 'ARTISAN' AND ${filter}
+      ORDER BY w.id FOR SHARE OF w, u
+    `);
+  }
+
+  // ───────────── Ban quản lý ─────────────
+
+  /** Mọi yêu cầu đã gửi. Bản nháp là của riêng khách nên không hiện. */
+  async listForAdmin(query: ListRfqsQueryDto) {
+    const where: Prisma.RfqWhereInput = {
+      AND: [
+        { status: { not: RfqStatus.DRAFT } },
+        // Yêu cầu bị hủy khi còn là bản nháp cũng chưa từng được gửi.
+        { sentAt: { not: null } },
+      ],
+      status: query.status,
+      id: await searchIds(this.prisma, query.q, Prisma.sql`rfqs t`, [
+        Prisma.sql`t.title`,
+      ]),
+    };
+    const [items, total] = await this.prisma.$transaction([
+      this.prisma.rfq.findMany({
+        where,
+        include: {
+          buyer: { select: { id: true, fullName: true } },
+          _count: { select: { bids: true, invitations: true } },
+        },
+        orderBy: [{ sentAt: 'desc' }, { id: 'desc' }],
+        skip: query.skip,
+        take: query.limit,
+      }),
+      this.prisma.rfq.count({ where }),
+    ]);
+    return paginate(items, total, query.page, query.limit);
+  }
+
+  async invite(user: AuthUser, id: string, dto: InviteWorkshopsDto) {
+    const workshopIds = [
+      ...new Set(dto.workshopIds.map((value) => value.toLowerCase())),
+    ];
+    await this.prisma.$transaction(async (tx) => {
+      const rfq = await lockRfq(tx, id);
+      if (rfq.version !== dto.version)
+        throw new ConflictException('Yêu cầu đã thay đổi, vui lòng tải lại');
+      if (rfq.status !== RfqStatus.SENT && rfq.status !== RfqStatus.BIDDING)
+        throw new ConflictException(
+          'Chỉ mời thêm xưởng khi yêu cầu đang nhận báo giá',
+        );
+      const eligible = await this.eligibleWorkshops(
+        tx,
+        Prisma.sql`w.id = ANY(${workshopIds}::uuid[])`,
+      );
+      if (eligible.length !== workshopIds.length)
+        throw new BadRequestException(ineligibleWorkshop);
+      const { count } = await tx.rfqInvitation.createMany({
+        data: workshopIds.map((workshopId) => ({ rfqId: id, workshopId })),
+        skipDuplicates: true,
+      });
+      if (!count)
+        throw new ConflictException('Các xưởng này đã được mời trước đó');
+      await bumpVersion(tx, rfq);
+    });
+    return this.findOne(user, id);
+  }
+
+  /** Hủy khi xưởng đã bắt tay vào làm: chỉ BQL, và phải có lý do. */
+  private assertCanStopProduction(user: AuthUser, reason?: string) {
+    if (user.role !== UserRole.ADMIN)
+      throw new ConflictException(
+        'Yêu cầu đang sản xuất, hãy liên hệ Ban quản lý để hủy',
+      );
+    if (!reason)
+      throw new BadRequestException(
+        'Cần ghi lý do khi hủy yêu cầu đang sản xuất',
+      );
+  }
+
   changeStatus(user: AuthUser, id: string, dto: ChangeRfqStatusDto) {
     return this.prisma.$transaction(async (tx) => {
       const rfq = await lockRfq(tx, id);
+      // BQL bắt đầu sản xuất hoặc hủy thay khách; chỉ khách xác nhận đã nhận hàng.
       if (
-        !(user.role === UserRole.ADMIN && dto.status === RfqStatus.CANCELLED) &&
-        (user.role !== UserRole.BUYER || rfq.buyerId !== user.id)
+        user.role === UserRole.ADMIN
+          ? dto.status === RfqStatus.DELIVERED
+          : user.role !== UserRole.BUYER || rfq.buyerId !== user.id
       )
         throw new ForbiddenException();
       if (rfq.version !== dto.version)
@@ -263,8 +375,22 @@ export class RfqsService {
           'Tiến độ đã thay đổi, vui lòng tải lại yêu cầu',
         );
       assertTransition(rfq.status, dto.status);
+      if (
+        rfq.status === RfqStatus.IN_PRODUCTION &&
+        dto.status === RfqStatus.CANCELLED
+      )
+        this.assertCanStopProduction(user, dto.reason);
       await this.syncAllocations(tx, rfq, dto.status);
-      return this.transition(tx, id, dto.version, rfq.status, dto.status);
+      return this.transition(
+        tx,
+        id,
+        dto.version,
+        rfq.status,
+        dto.status,
+        dto.status === RfqStatus.CANCELLED
+          ? { cancelReason: dto.reason }
+          : undefined,
+      );
     });
   }
 
@@ -285,9 +411,14 @@ export class RfqsService {
       WHERE b.rfq_id = ${rfq.id}::uuid ORDER BY a.id FOR UPDATE OF a
     `;
     if (target === RfqStatus.CANCELLED) {
+      // Giữ nguyên phần việc xưởng đã làm xong để BQL đối chiếu công.
+      const finished = rows
+        .filter((row) => row.status === AllocationStatus.COMPLETED)
+        .map((row) => row.bidId);
       await tx.bid.updateMany({
         where: {
           rfqId: rfq.id,
+          id: { notIn: finished },
           status: { in: [BidStatus.SUBMITTED, BidStatus.ACCEPTED] },
         },
         data: { status: BidStatus.CANCELLED },
@@ -381,6 +512,7 @@ export class RfqsService {
             workshop: { select: { id: true, name: true, slug: true } },
           },
         },
+        buyer: { select: { id: true, fullName: true, email: true } },
       },
     });
     if (!rfq) throw new NotFoundException('Không tìm thấy yêu cầu báo giá');
@@ -389,8 +521,8 @@ export class RfqsService {
     if (user.role === UserRole.ARTISAN) {
       const workshop = await this.workshops.requireOwnWorkshop(user.id);
       if (rfq.invitations.some((i) => i.workshopId === workshop.id)) {
-        // Nghệ nhân không thấy danh sách xưởng khác được mời
-        return { ...rfq, invitations: undefined };
+        // Nghệ nhân không thấy các xưởng khác được mời và thông tin liên hệ của khách
+        return { ...rfq, invitations: undefined, buyer: undefined };
       }
     }
     throw new ForbiddenException();
@@ -417,6 +549,7 @@ export class RfqsService {
     expectedVersion: number,
     from: RfqStatus,
     to: RfqStatus,
+    extra?: Pick<Prisma.RfqUpdateManyMutationInput, 'cancelReason'>,
   ) {
     assertTransition(from, to);
     const stampField = timestampFieldFor(to);
@@ -426,6 +559,7 @@ export class RfqsService {
         status: to,
         version: { increment: 1 },
         ...(stampField && { [stampField]: new Date() }),
+        ...extra,
       },
     });
     if (count === 0) {

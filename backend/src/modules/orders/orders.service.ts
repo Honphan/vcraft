@@ -23,6 +23,7 @@ import {
   PaymentMethod,
   PaymentStatus,
   UserRole,
+  UserStatus,
   WorkshopApproval,
 } from '../../generated/prisma/enums.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
@@ -37,6 +38,7 @@ import {
 } from './expiry-filter.js';
 import { PaymentReceipts } from './payment-receipts.js';
 import type { AuthUser } from '../../common/types/auth-user.js';
+import { openWorkshop } from '../../common/utils/open-workshop.js';
 import { paginate } from '../../common/dto/paginated-response.js';
 import type { ListOrdersQueryDto } from './dto/list-orders-query.dto.js';
 
@@ -46,6 +48,8 @@ const transitions = {
   ship: ['PROCESSING', 'SHIPPING'],
   deliver: ['SHIPPING', 'DELIVERED'],
 } as const;
+
+const referenceUsed = 'Mã giao dịch này đã dùng để xác nhận một đơn khác';
 
 function stateConflict() {
   return new ConflictException({
@@ -126,7 +130,7 @@ export class OrdersService {
           if (!workshop)
             throw new NotFoundException('Bạn chưa tạo hồ sơ xưởng');
           where.workshopId = workshop.id;
-        } else {
+        } else if (user.role !== UserRole.ADMIN) {
           throw new ForbiddenException();
         }
 
@@ -262,6 +266,14 @@ export class OrdersService {
         throw new ConflictException(
           'Đã quá thời hạn xác nhận giao dịch chuyển khoản',
         );
+      if (
+        bank &&
+        (await tx.order.findFirst({
+          where: { paymentReference: reference },
+          select: { id: true },
+        }))
+      )
+        throw new ConflictException(referenceUsed);
       await this.receipts.prepare({
         orderId: order.id,
         actorId: ownerId,
@@ -270,14 +282,24 @@ export class OrdersService {
         method: order.paymentMethod,
         paidAt,
       });
-      const updated = await tx.order.updateMany({
-        where: { id, status: source, paymentStatus: PaymentStatus.UNPAID },
-        data: {
-          paymentStatus: PaymentStatus.PAID,
-          paidAt,
-          paymentReference: bank ? reference : null,
-        },
-      });
+      const updated = await tx.order
+        .updateMany({
+          where: { id, status: source, paymentStatus: PaymentStatus.UNPAID },
+          data: {
+            paymentStatus: PaymentStatus.PAID,
+            paidAt,
+            paymentReference: bank ? reference : null,
+          },
+        })
+        .catch((error: unknown) => {
+          // Hai đơn cùng ghi một mã đồng thời: unique index chặn đơn đến sau.
+          if (
+            error instanceof Prisma.PrismaClientKnownRequestError &&
+            error.code === 'P2002'
+          )
+            throw new ConflictException(referenceUsed);
+          throw error;
+        });
       if (updated.count !== 1) throw stateConflict();
       return {
         order: await tx.order.findUniqueOrThrow({
@@ -301,7 +323,7 @@ export class OrdersService {
             .filter((id) => !id.startsWith('art-')),
         },
         status: ArtworkStatus.PUBLISHED,
-        workshop: { approvalStatus: WorkshopApproval.APPROVED },
+        workshop: openWorkshop,
       },
       select: {
         id: true,
@@ -768,16 +790,23 @@ export class OrdersService {
     });
     // INSERT Order đã giữ FK KEY SHARE; NO KEY UPDATE tránh deadlock nâng khóa.
     const [workshop] = await tx.$queryRaw<
-      { id: string; approvalStatus: WorkshopApproval }[]
+      {
+        id: string;
+        approvalStatus: WorkshopApproval;
+        ownerStatus: UserStatus;
+      }[]
     >`
-      SELECT "id", "approval_status" AS "approvalStatus" FROM "workshops"
-      WHERE "id" = ${workshopId}::uuid
-      FOR NO KEY UPDATE
+      SELECT w.id, w.approval_status AS "approvalStatus", u.status AS "ownerStatus"
+      FROM workshops w JOIN users u ON u.id = w.owner_id
+      WHERE w.id = ${workshopId}::uuid
+      FOR NO KEY UPDATE OF w FOR SHARE OF u
     `;
     if (!workshop) throw new NotFoundException('Không tìm thấy xưởng');
     if (workshop.approvalStatus !== WorkshopApproval.APPROVED) {
       throw new ConflictException('Xưởng chưa được duyệt để bán trực tiếp');
     }
+    if (workshop.ownerStatus !== UserStatus.ACTIVE)
+      throw new ConflictException('Xưởng đang tạm ngừng nhận đơn');
     const locked = await tx.$queryRaw<{ id: string }[]>(Prisma.sql`
       SELECT "id" FROM "artworks"
       WHERE "id" IN (${Prisma.join(ids.map((id) => Prisma.sql`${id}::uuid`))})

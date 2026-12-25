@@ -25,7 +25,7 @@ it('RFQ-02 bản đã gửi không cho phép sửa', async () => {
     version: 1,
   });
 });
-it('RFQ-06 chỉ chủ RFQ phân bổ đủ tổng và không vượt năng lực xưởng', async () => {
+it('RFQ-06 phân bổ phải đủ tổng và không vượt năng lực xưởng', async () => {
   const { id, bidId } = await c.bidding();
   await c
     .api()
@@ -45,7 +45,7 @@ it('RFQ-06 chỉ chủ RFQ phân bổ đủ tổng và không vượt năng lự
     .patch('/api/rfqs/' + id + '/status')
     .set('Authorization', c.auth.admin)
     .send({ version: 3, status: 'IN_PRODUCTION' })
-    .expect(403);
+    .expect(409);
   const allocate = (allocatedQuantity: number, token = c.auth.buyer) =>
     c
       .api()

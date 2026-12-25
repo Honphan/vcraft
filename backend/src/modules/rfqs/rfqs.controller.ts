@@ -27,6 +27,8 @@ import { RfqStatus, UserRole } from '../../generated/prisma/enums.js';
 import {
   ChangeRfqStatusDto,
   CreateRfqDto,
+  CreateRfqsDto,
+  InviteWorkshopsDto,
   ListRfqsQueryDto,
   SendRfqDto,
   UpdateRfqDto,
@@ -45,6 +47,13 @@ export class RfqsController {
   @LimitRequests('rfq')
   create(@CurrentUser('id') userId: string, @Body() dto: CreateRfqDto) {
     return this.rfqs.create(userId, dto);
+  }
+
+  @Roles(UserRole.BUYER)
+  @Post('bulk')
+  @LimitRequests('rfq')
+  createMany(@CurrentUser('id') userId: string, @Body() dto: CreateRfqsDto) {
+    return this.rfqs.createMany(userId, dto);
   }
 
   @Roles(UserRole.BUYER)
@@ -160,5 +169,28 @@ export class RfqsController {
     @Body() dto: ChangeRfqStatusDto,
   ) {
     return this.rfqs.changeStatus(user, id, dto);
+  }
+}
+
+/** BQL theo dõi và điều phối đơn sỉ của cả làng. */
+@ApiTags('admin / rfqs')
+@ApiBearerAuth()
+@Roles(UserRole.ADMIN)
+@Controller('admin/rfqs')
+export class AdminRfqsController {
+  constructor(private readonly rfqs: RfqsService) {}
+
+  @Get()
+  list(@Query() query: ListRfqsQueryDto) {
+    return this.rfqs.listForAdmin(query);
+  }
+
+  @Post(':id/invitations')
+  invite(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: InviteWorkshopsDto,
+  ) {
+    return this.rfqs.invite(user, id, dto);
   }
 }

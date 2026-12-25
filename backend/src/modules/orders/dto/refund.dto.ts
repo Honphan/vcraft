@@ -6,10 +6,7 @@ import {
   Length,
   Matches,
 } from 'class-validator';
-
-function trim({ value }: { value: unknown }) {
-  return typeof value === 'string' ? value.trim() : value;
-}
+import { trim } from '../../../common/decorators/validation.decorator.js';
 
 export class RefundReasonDto {
   @Transform(trim)

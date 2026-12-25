@@ -5,11 +5,17 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { bumpVersion, lockRfq, type LockedRfq } from '../rfqs/rfq-lock.js';
-import { BidStatus, RfqStatus } from '../../generated/prisma/enums.js';
+import { paginate } from '../../common/dto/paginated-response.js';
+import type { AuthUser } from '../../common/types/auth-user.js';
+import {
+  BidStatus,
+  RfqStatus,
+  UserRole,
+} from '../../generated/prisma/enums.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { RfqsService } from '../rfqs/rfqs.service.js';
 import { WorkshopsService } from '../workshops/workshops.service.js';
-import type { CreateBidDto } from './dto/bids.dto.js';
+import type { CreateBidDto, ListMyBidsQueryDto } from './dto/bids.dto.js';
 
 @Injectable()
 export class BidsService {
@@ -76,9 +82,10 @@ export class BidsService {
     });
   }
 
-  /** Buyer chủ RFQ xem các bid đã nhận. */
-  async listForRfq(buyerId: string, rfqId: string) {
-    await this.rfqs.requireOwnRfq(buyerId, rfqId);
+  /** Khách chủ RFQ hoặc BQL xem các báo giá đã nhận. */
+  async listForRfq(user: AuthUser, rfqId: string) {
+    if (user.role === UserRole.ADMIN) await this.rfqs.findOne(user, rfqId);
+    else await this.rfqs.requireOwnRfq(user.id, rfqId);
     return this.prisma.bid.findMany({
       where: { rfqId },
       include: {
@@ -89,18 +96,25 @@ export class BidsService {
     });
   }
 
-  async listMine(ownerId: string) {
-    const workshop = await this.workshops.requireOwnWorkshop(ownerId);
-    return this.prisma.bid.findMany({
-      where: { workshopId: workshop.id },
-      include: {
-        rfq: {
-          select: { id: true, title: true, quantity: true, status: true },
+  async listMine(ownerId: string, { page, limit }: ListMyBidsQueryDto) {
+    const { id: workshopId } = await this.workshops.requireOwnWorkshop(ownerId);
+    const where = { workshopId };
+    const [items, total] = await this.prisma.$transaction([
+      this.prisma.bid.findMany({
+        where,
+        include: {
+          rfq: {
+            select: { id: true, title: true, quantity: true, status: true },
+          },
+          allocation: true,
         },
-        allocation: true,
-      },
-      orderBy: { createdAt: 'desc' },
-    });
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        skip: (page - 1) * limit,
+        take: limit,
+      }),
+      this.prisma.bid.count({ where }),
+    ]);
+    return paginate(items, total, page, limit);
   }
 
   withdraw(ownerId: string, bidId: string) {

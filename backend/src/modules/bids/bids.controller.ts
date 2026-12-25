@@ -7,13 +7,15 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Query,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
 import { Roles } from '../../common/decorators/roles.decorator.js';
+import type { AuthUser } from '../../common/types/auth-user.js';
 import { UserRole } from '../../generated/prisma/enums.js';
 import { BidsService } from './bids.service.js';
-import { CreateBidDto } from './dto/bids.dto.js';
+import { CreateBidDto, ListMyBidsQueryDto } from './dto/bids.dto.js';
 
 @ApiTags('bids (chào giá)')
 @ApiBearerAuth()
@@ -31,19 +33,22 @@ export class BidsController {
     return this.bids.submit(userId, rfqId, dto);
   }
 
-  @Roles(UserRole.BUYER)
+  @Roles(UserRole.BUYER, UserRole.ADMIN)
   @Get('rfqs/:rfqId/bids')
   listForRfq(
-    @CurrentUser('id') userId: string,
+    @CurrentUser() user: AuthUser,
     @Param('rfqId', ParseUUIDPipe) rfqId: string,
   ) {
-    return this.bids.listForRfq(userId, rfqId);
+    return this.bids.listForRfq(user, rfqId);
   }
 
   @Roles(UserRole.ARTISAN)
   @Get('bids/mine')
-  listMine(@CurrentUser('id') userId: string) {
-    return this.bids.listMine(userId);
+  listMine(
+    @CurrentUser('id') userId: string,
+    @Query() query: ListMyBidsQueryDto,
+  ) {
+    return this.bids.listMine(userId, query);
   }
 
   @Roles(UserRole.ARTISAN)
