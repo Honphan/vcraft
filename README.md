@@ -20,7 +20,7 @@ Chỉ cần Docker. Một lệnh dựng toàn bộ: Postgres, migrate + dữ li�
 docker compose -f docker-compose.app.yml up -d --build
 ```
 
-Mở http://localhost:8080 (Swagger: http://localhost:8080/api/docs, thử truy xuất: http://localhost:8080/trace/DH-SEED-0001).
+Mở http://localhost:8080 (Swagger: http://localhost:8080/api/docs, thử truy xuất: http://localhost:8080/trace/DH-2026-001).
 
 | Việc | Lệnh |
 |---|---|
@@ -62,7 +62,7 @@ npm run dev
 ```
 
 Tài khoản mẫu (mật khẩu `Vcraft@123`): `admin@vcraft.vn`, `nghenhan1@vcraft.vn`, `nghenhan2@vcraft.vn`, `buyer@vcraft.vn`.
-Thử truy xuất: http://localhost:5173/trace/DH-SEED-0001
+Thử truy xuất: http://localhost:5173/trace/DH-2026-001
 
 ## Cấu trúc
 

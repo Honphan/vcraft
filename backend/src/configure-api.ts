@@ -123,9 +123,14 @@ export function apiDocument(app: INestApplication): OpenAPIObject {
 }
 
 export function configureApi(app: INestApplication) {
-  const security = app
-    .get(ConfigService)
-    .getOrThrow<AppConfig['security']>('security');
+  const config = app.get(ConfigService);
+  const security = config.getOrThrow<AppConfig['security']>('security');
+  // Swagger UI chạy cùng origin với API nên cũng được gửi yêu cầu thay đổi dữ liệu.
+  const publicUrl = URL.parse(config.get<string>('upload.publicBaseUrl') ?? '');
+  const trusted = new Set([
+    ...security.origins,
+    ...(publicUrl ? [publicUrl.origin] : []),
+  ]);
   const express = app.getHttpAdapter().getInstance() as Express;
   if (security.proxyHops) express.set('trust proxy', security.proxyHops);
   app.enableCors({ origin: security.origins, credentials: true });
@@ -133,7 +138,7 @@ export function configureApi(app: INestApplication) {
     const origin = req.headers.origin;
     if (
       origin !== undefined &&
-      !security.origins.includes(origin) &&
+      !trusted.has(origin) &&
       !['GET', 'HEAD', 'OPTIONS'].includes(req.method)
     ) {
       res

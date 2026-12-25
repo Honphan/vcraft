@@ -116,7 +116,6 @@ describe('Auth Pages (Login & Register)', () => {
   it('đăng nhập BUYER không có redirect thì về Trang chủ (/), có redirect thì về đúng trang yêu cầu', async () => {
     const loginSpy = vi.spyOn(authApi, 'login').mockResolvedValue({
       accessToken: 'token-1',
-      refreshToken: 'refresh-1',
       user: {
         id: 'u-buyer',
         email: 'buyer@vcraft.vn',
@@ -155,7 +154,6 @@ describe('Auth Pages (Login & Register)', () => {
   it('đăng nhập ARTISAN và ADMIN vẫn điều hướng vào đúng cổng quản trị', async () => {
     const loginSpy = vi.spyOn(authApi, 'login').mockResolvedValueOnce({
       accessToken: 'token-a',
-      refreshToken: 'refresh-a',
       user: {
         id: 'u-artisan',
         email: 'nghenhan1@vcraft.vn',
@@ -180,7 +178,6 @@ describe('Auth Pages (Login & Register)', () => {
 
     loginSpy.mockResolvedValueOnce({
       accessToken: 'token-ad',
-      refreshToken: 'refresh-ad',
       user: {
         id: 'u-admin',
         email: 'admin@vcraft.vn',

@@ -284,13 +284,22 @@ async function main() {
     workshopIds.push(workshop.id);
   }
 
-  // Dọn 2 slug mẫu cũ (dam-cuoi-chuot-1, dam-cuoi-chuot-2) nếu chưa phát sinh RFQ hoặc đơn hàng
+  // Dọn 2 slug mẫu cũ (dam-cuoi-chuot-1, dam-cuoi-chuot-2) nếu chưa phát sinh RFQ, đơn hàng
+  // hoặc lô do nghệ nhân tự tạo (xoá tranh sẽ xoá theo cả lô)
   for (const legacySlug of ['dam-cuoi-chuot-1', 'dam-cuoi-chuot-2']) {
     const legacy = await prisma.artwork.findUnique({
       where: { slug: legacySlug },
-      include: { _count: { select: { rfqs: true, orderItems: true } } },
+      include: {
+        batches: { select: { batchCode: true } },
+        _count: { select: { rfqs: true, orderItems: true } },
+      },
     });
-    if (legacy && legacy._count.rfqs === 0 && legacy._count.orderItems === 0) {
+    if (
+      legacy &&
+      legacy._count.rfqs === 0 &&
+      legacy._count.orderItems === 0 &&
+      legacy.batches.every((b) => b.batchCode.startsWith('DH-SEED-'))
+    ) {
       await prisma.artwork.delete({ where: { id: legacy.id } });
     }
   }
@@ -313,6 +322,7 @@ async function main() {
         stockQuantity: 25,
         coverUrl: item.coverUrl,
         status: ArtworkStatus.PUBLISHED,
+        firstPublishedAt: new Date(),
       },
     });
 
