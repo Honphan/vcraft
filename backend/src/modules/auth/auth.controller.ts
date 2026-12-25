@@ -15,6 +15,7 @@ import {
 import { ConfigService } from '@nestjs/config';
 import type { Request, Response } from 'express';
 import type { AppConfig } from '../../config/configuration.js';
+import { AllowBeforePasswordChange } from '../../common/guards/password-change.guard.js';
 import { LimitRequests } from '../../common/guards/rate-limit.guard.js';
 import {
   ApiBearerAuth,
@@ -25,8 +26,8 @@ import {
 import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
 import { Public } from '../../common/decorators/public.decorator.js';
 import { AuthService } from './auth.service.js';
+import { ChangePasswordDto } from './dto/change-password.dto.js';
 import { LoginDto } from './dto/login.dto.js';
-
 import { RegisterDto } from './dto/register.dto.js';
 
 @ApiTags('auth')
@@ -65,6 +66,7 @@ export class AuthController {
 
   @Public()
   @Post('register')
+  @LimitRequests('register')
   register(@Body() dto: RegisterDto) {
     return this.auth.register(dto);
   }
@@ -111,6 +113,21 @@ export class AuthController {
   }
 
   @ApiBearerAuth()
+  @Post('change-password')
+  @AllowBeforePasswordChange()
+  @LimitRequests('password')
+  @Header('Cache-Control', 'no-store')
+  @HttpCode(HttpStatus.OK)
+  async changePassword(
+    @CurrentUser('id') userId: string,
+    @Body() dto: ChangePasswordDto,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    return this.issueCookie(res, await this.auth.changePassword(userId, dto));
+  }
+
+  @ApiBearerAuth()
+  @AllowBeforePasswordChange()
   @Get('me')
   me(@CurrentUser('id') userId: string) {
     return this.auth.me(userId);

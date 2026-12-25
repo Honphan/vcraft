@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   ForbiddenException,
   Injectable,
@@ -10,11 +11,13 @@ import { createHmac, randomBytes } from 'node:crypto';
 import type { JwtPayload } from '../../common/types/auth-user.js';
 import {
   hashPassword,
+  rejectPassword,
   verifyPassword,
 } from '../../common/utils/password.util.js';
 import type { Prisma, User } from '../../generated/prisma/client.js';
 import { UserRole, UserStatus } from '../../generated/prisma/enums.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
+import type { ChangePasswordDto } from './dto/change-password.dto.js';
 import type { LoginDto } from './dto/login.dto.js';
 import type { RegisterDto } from './dto/register.dto.js';
 
@@ -75,14 +78,54 @@ export class AuthService {
     const user = await this.prisma.user.findUnique({
       where: { email: dto.email.toLowerCase() },
     });
-    if (!user || !(await verifyPassword(dto.password, user.passwordHash))) {
+    const valid = user
+      ? await verifyPassword(dto.password, user.passwordHash)
+      : await rejectPassword(dto.password);
+    if (!user || !valid) {
       throw new UnauthorizedException('Email hoặc mật khẩu không đúng');
     }
     if (user.status === UserStatus.LOCKED) {
       throw new ForbiddenException('Tài khoản đã bị khoá');
     }
+    // Dọn phiên cũ của chính người này, để bảng không phình ra theo thời gian.
+    await this.prisma.authSession.deleteMany({
+      where: { userId: user.id, expiresAt: { lt: new Date() } },
+    });
     const tokens = await this.issueTokens(user, dto.deviceLabel);
     return { ...tokens, user: toPublicUser(user) };
+  }
+
+  /** Đổi mật khẩu, đăng xuất mọi thiết bị khác và cấp phiên mới cho thiết bị này. */
+  async changePassword(
+    userId: string,
+    { currentPassword, newPassword }: ChangePasswordDto,
+  ) {
+    const user = await this.prisma.user.findUniqueOrThrow({
+      where: { id: userId },
+    });
+    // Trả 400 thay vì 401, vì 401 làm frontend hiểu là phiên đã hết hạn.
+    if (!(await verifyPassword(currentPassword, user.passwordHash)))
+      throw new BadRequestException('Mật khẩu hiện tại không đúng');
+    if (currentPassword === newPassword)
+      throw new BadRequestException('Mật khẩu mới phải khác mật khẩu hiện tại');
+    const passwordHash = await hashPassword(newPassword);
+    return this.prisma.$transaction(async (tx) => {
+      const { count } = await tx.user.updateMany({
+        where: { id: userId, passwordHash: user.passwordHash },
+        data: { passwordHash, mustChangePassword: false },
+      });
+      if (!count)
+        throw new ConflictException('Mật khẩu vừa được đổi ở nơi khác');
+      await tx.authSession.updateMany({
+        where: { userId, revokedAt: null },
+        data: { revokedAt: new Date() },
+      });
+      const updated = await tx.user.findUniqueOrThrow({
+        where: { id: userId },
+      });
+      const tokens = await this.issueTokens(updated, undefined, tx);
+      return { ...tokens, user: toPublicUser(updated) };
+    });
   }
 
   async refresh(refreshToken: string) {

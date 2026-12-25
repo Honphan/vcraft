@@ -1,5 +1,7 @@
 import { ConfigService } from '@nestjs/config';
 import type { Express, NextFunction, Request, Response } from 'express';
+import helmet from 'helmet';
+import { RejectNullBytesPipe } from './common/pipes/reject-null-bytes.pipe.js';
 import type { AppConfig } from './config/configuration.js';
 import { ValidationPipe, type INestApplication } from '@nestjs/common';
 import {
@@ -91,7 +93,9 @@ export function apiDocument(app: INestApplication): OpenAPIObject {
           description:
             'Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò',
         };
-        responses[403] ??= { description: 'Không có quyền thực hiện thao tác' };
+        responses[403] ??= {
+          description: 'Không có quyền, hoặc cần đổi mật khẩu tạm trước',
+        };
       }
       if (path.includes('{'))
         responses[404] ??= {
@@ -133,6 +137,14 @@ export function configureApi(app: INestApplication) {
   ]);
   const express = app.getHttpAdapter().getInstance() as Express;
   if (security.proxyHops) express.set('trust proxy', security.proxyHops);
+  app.use(
+    helmet({
+      // Swagger chỉ có ở môi trường dev và cần script inline.
+      contentSecurityPolicy: docsEnabled() ? false : undefined,
+      // Frontend dev chạy khác cổng vẫn phải tải được ảnh /uploads.
+      crossOriginResourcePolicy: { policy: 'cross-origin' },
+    }),
+  );
   app.enableCors({ origin: security.origins, credentials: true });
   app.use((req: Request, res: Response, next: NextFunction) => {
     const origin = req.headers.origin;
@@ -150,6 +162,7 @@ export function configureApi(app: INestApplication) {
   });
   app.setGlobalPrefix('api');
   app.useGlobalPipes(
+    new RejectNullBytesPipe(),
     new ValidationPipe({
       whitelist: true,
       forbidNonWhitelisted: true,

@@ -13,6 +13,7 @@ const databaseErrors: Record<string, [number, string]> = {
   P2002: [409, 'Dữ liệu đã tồn tại'],
   P2025: [404, 'Không tìm thấy dữ liệu'],
   P2003: [400, 'Tham chiếu tới dữ liệu không tồn tại'],
+  P2020: [400, 'Giá trị vượt giới hạn cho phép'],
 };
 
 @Catch()
@@ -54,6 +55,7 @@ export class ApiExceptionFilter implements ExceptionFilter {
           'OUT_OF_STOCK',
           'ORDER_STATE_CONFLICT',
           'IDEMPOTENCY_CONFLICT',
+          'PASSWORD_CHANGE_REQUIRED',
         ].includes(detail.code)
           ? detail.code
           : undefined;

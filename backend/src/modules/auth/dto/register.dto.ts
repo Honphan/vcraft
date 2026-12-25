@@ -1,4 +1,5 @@
 import { IsEmail, IsIn, IsString, MaxLength, MinLength } from 'class-validator';
+import { MaxBytes } from '../../../common/decorators/validation.decorator.js';
 import { UserRole } from '../../../generated/prisma/enums.js';
 
 /** Tự đăng ký: chỉ BUYER hoặc ARTISAN (ARTISAN chờ BQL duyệt). */
@@ -9,7 +10,7 @@ export class RegisterDto {
 
   @IsString()
   @MinLength(8)
-  @MaxLength(72)
+  @MaxBytes(72)
   password: string;
 
   @IsString()

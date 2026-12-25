@@ -1,10 +1,14 @@
 /**
- * Dữ liệu mẫu cho môi trường dev: npm run prisma:seed
- * Mật khẩu mọi tài khoản: Vcraft@123
+ * Nạp dữ liệu ban đầu: npm run prisma:seed
+ *
+ * - Máy cá nhân: tài khoản, xưởng và tranh mẫu, mật khẩu Vcraft@123.
+ * - Triển khai thật (CORS_ORIGIN là tên miền): chỉ tạo admin từ ADMIN_EMAIL và
+ *   ADMIN_PASSWORD, vì ai cũng biết mật khẩu mẫu. Đặt SEED_DEMO=true nếu vẫn cần.
  */
 import 'dotenv/config';
 import { PrismaPg } from '@prisma/adapter-pg';
 import bcrypt from 'bcrypt';
+import { isPublicDeployment } from '../src/config/security.js';
 import { PrismaClient } from '../src/generated/prisma/client.js';
 import {
   ArtworkStatus,
@@ -226,7 +230,38 @@ const SEED_ARTWORKS: SeedArtwork[] = [
   },
 ];
 
+/** Admin đầu tiên của bản triển khai thật, phải đổi mật khẩu khi đăng nhập. */
+async function seedFirstAdmin() {
+  const email = process.env.ADMIN_EMAIL?.trim().toLowerCase();
+  const password = process.env.ADMIN_PASSWORD;
+  if (!email || !password) return false;
+  if (password.length < 8 || Buffer.byteLength(password) > 72)
+    throw new Error('ADMIN_PASSWORD phải dài từ 8 ký tự đến 72 byte');
+  await prisma.user.upsert({
+    where: { email },
+    update: {},
+    create: {
+      email,
+      passwordHash: await bcrypt.hash(password, 10),
+      fullName: 'Ban quản lý',
+      role: UserRole.ADMIN,
+      status: UserStatus.ACTIVE,
+      mustChangePassword: true,
+    },
+  });
+  return true;
+}
+
 async function main() {
+  const hasAdmin = await seedFirstAdmin();
+  if (isPublicDeployment(process.env) && process.env.SEED_DEMO !== 'true') {
+    console.log(
+      hasAdmin
+        ? 'Đã có tài khoản admin. Bỏ qua dữ liệu mẫu.'
+        : 'Chưa đặt ADMIN_EMAIL và ADMIN_PASSWORD nên chưa tạo admin. Bỏ qua dữ liệu mẫu.',
+    );
+    return;
+  }
   const passwordHash = await bcrypt.hash('Vcraft@123', 10);
 
   const admin = await prisma.user.upsert({
@@ -288,8 +323,20 @@ async function main() {
     workshopIds.push(workshop.id);
   }
 
+  if (!(await prisma.workshopCertificate.count()))
+    await prisma.workshopCertificate.create({
+      data: {
+        workshopId: workshopIds[0],
+        name: 'Nghệ nhân ưu tú (dữ liệu mẫu)',
+        issuer: 'Ban quản lý làng tranh Đông Hồ',
+        issuedOn: new Date('2025-01-15'),
+        verifiedAt: new Date(),
+        verifiedById: admin.id,
+      },
+    });
+
   // Dọn 2 slug mẫu cũ (dam-cuoi-chuot-1, dam-cuoi-chuot-2) nếu chưa phát sinh RFQ, đơn hàng
-  // hoặc lô do nghệ nhân tự tạo (xoá tranh sẽ xoá theo cả lô)
+  // hoặc lô do nghệ nhân tự tạo
   for (const legacySlug of ['dam-cuoi-chuot-1', 'dam-cuoi-chuot-2']) {
     const legacy = await prisma.artwork.findUnique({
       where: { slug: legacySlug },
@@ -304,7 +351,10 @@ async function main() {
       legacy._count.orderItems === 0 &&
       legacy.batches.every((b) => b.batchCode.startsWith('DH-SEED-'))
     ) {
-      await prisma.artwork.delete({ where: { id: legacy.id } });
+      await prisma.$transaction([
+        prisma.productionBatch.deleteMany({ where: { artworkId: legacy.id } }),
+        prisma.artwork.delete({ where: { id: legacy.id } }),
+      ]);
     }
   }
 

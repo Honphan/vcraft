@@ -1,4 +1,12 @@
-import { IsEmail, IsEnum, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
+import {
+  IsEmail,
+  IsEnum,
+  IsOptional,
+  IsString,
+  MaxLength,
+  MinLength,
+} from 'class-validator';
+import { MaxBytes } from '../../../common/decorators/validation.decorator.js';
 import { PaginationQueryDto } from '../../../common/dto/pagination-query.dto.js';
 import { UserRole, UserStatus } from '../../../generated/prisma/enums.js';
 
@@ -28,6 +36,7 @@ export class CreateUserDto {
 
   @IsString()
   @MinLength(8)
+  @MaxBytes(72)
   temporaryPassword: string;
 }
 
