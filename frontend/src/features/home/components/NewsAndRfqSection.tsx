@@ -3,6 +3,7 @@ import { ArrowRight, Calendar, Clock, MapPin, QrCode, Send } from 'lucide-react'
 import { NEWS_EXTRA_BY_SLUG } from '@/data/dongHoShowcase'
 import { formatDate } from '@/lib/format'
 import type { NewsPost } from '@/types/api'
+import { siteImage } from '@/lib/siteImage'
 
 export function NewsAndRfqSection({ news }: { news: NewsPost[] }) {
   return (
@@ -61,7 +62,7 @@ export function NewsAndRfqSection({ news }: { news: NewsPost[] }) {
                   className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center"
                 >
                   <img
-                    src={extra?.coverUrl ?? '/images/craft/workshop-courtyard.webp'}
+                    src={extra?.coverUrl ?? siteImage('craft/workshop-courtyard.webp')}
                     alt={post.title}
                     width={160}
                     height={110}

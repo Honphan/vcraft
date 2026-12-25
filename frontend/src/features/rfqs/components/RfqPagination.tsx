@@ -6,18 +6,29 @@ interface RfqPaginationProps {
   totalPages: number
   total: number
   onPageChange: (page: number) => void
+  /** Tên danh sách cho trình đọc màn hình */
+  label?: string
+  /** Đơn vị đếm, ví dụ "đơn" */
+  unit?: string
 }
 
-export function RfqPagination({ page, totalPages, total, onPageChange }: RfqPaginationProps) {
+export function RfqPagination({
+  page,
+  totalPages,
+  total,
+  onPageChange,
+  label = 'yêu cầu báo giá',
+  unit = 'yêu cầu',
+}: RfqPaginationProps) {
   if (totalPages <= 1) return null
 
   return (
     <nav
-      aria-label="Phân trang yêu cầu báo giá"
+      aria-label={`Phân trang ${label}`}
       className="mt-8 flex items-center justify-between border-t border-border pt-6"
     >
       <p className="text-xs font-medium text-muted-foreground tabular-nums">
-        Trang <strong>{page}</strong> / {totalPages} · {total} yêu cầu
+        Trang <strong>{page}</strong> / {totalPages} · {total} {unit}
       </p>
       <div className="flex items-center gap-2.5">
         <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => onPageChange(page - 1)}>

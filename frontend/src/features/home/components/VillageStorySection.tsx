@@ -1,4 +1,5 @@
 import { VILLAGE_TIMELINE } from '@/features/home/data/homeContent'
+import { siteImage } from '@/lib/siteImage'
 
 export function VillageStorySection() {
   return (
@@ -8,7 +9,7 @@ export function VillageStorySection() {
           <div className="relative pb-16 sm:pb-20">
             <div className="overflow-hidden rounded-2xl border border-border bg-card p-2 shadow-[0_20px_45px_rgba(27,23,22,0.09)]">
               <img
-                src="/images/craft/workshop-courtyard.webp"
+                src={siteImage('craft/workshop-courtyard.webp')}
                 alt="Sân gạch mái ngói xưởng làm tranh dân gian Đông Hồ tại Song Hồ"
                 width={800}
                 height={600}
@@ -18,7 +19,7 @@ export function VillageStorySection() {
             </div>
             <div className="absolute right-0 bottom-0 w-3/5 overflow-hidden rounded-xl border-4 border-background bg-card shadow-[0_18px_36px_rgba(27,23,22,0.16)]">
               <img
-                src="/images/craft/step-diep-paper.webp"
+                src={siteImage('craft/step-diep-paper.webp')}
                 alt="Nghệ nhân chải lớp bột điệp óng ánh lên nền giấy dó"
                 width={480}
                 height={360}

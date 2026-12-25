@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 import { MapPin } from 'lucide-react'
 import { imageVariant } from '@/lib/format'
 import type { Workshop } from '@/types/api'
+import { siteImage } from '@/lib/siteImage'
 
 export function WorkshopsSection({ workshops }: { workshops: Workshop[] }) {
   return (
@@ -25,7 +26,7 @@ export function WorkshopsSection({ workshops }: { workshops: Workshop[] }) {
       <div className="mt-10 grid gap-6 md:grid-cols-2 lg:grid-cols-4">
         {workshops.slice(0, 4).map((ws) => {
           const thumbSrc =
-            imageVariant(ws.images?.[0]?.url, 'medium') ?? '/images/craft/workshop-courtyard.webp'
+            imageVariant(ws.images?.[0]?.url, 'medium') ?? siteImage('craft/workshop-courtyard.webp')
           return (
             <article
               key={ws.id}

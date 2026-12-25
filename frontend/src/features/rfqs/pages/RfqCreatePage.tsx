@@ -79,6 +79,8 @@ export default function RfqCreatePage() {
       description: initialDraft.description,
       quantity: initialDraft.quantity,
       artworkId: initialDraft.artworkId,
+      requiredDate: '',
+      deliveryAddress: '',
     },
   })
 
@@ -93,6 +95,8 @@ export default function RfqCreatePage() {
         description: initialDraft.description,
         quantity: initialDraft.quantity,
         artworkId: initialDraft.artworkId,
+        requiredDate: '',
+        deliveryAddress: '',
       })
     }
   }, [initialDraft, isDirty, reset, resolvedItems.length])
@@ -296,7 +300,6 @@ export default function RfqCreatePage() {
         <FormField id="deliveryAddress" label="Địa chỉ giao hàng" error={errors.deliveryAddress?.message}>
           <Input id="deliveryAddress" autoComplete="street-address" {...register('deliveryAddress')} />
         </FormField>
-        <input type="hidden" {...register('artworkId')} />
         <div>
           <Button type="submit" disabled={create.isPending || isSplitting}>
             {isSplitMode ? `Tạo ${resolvedItems.length} nháp RFQ` : 'Lưu nháp'}
