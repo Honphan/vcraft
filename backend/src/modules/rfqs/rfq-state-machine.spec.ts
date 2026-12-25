@@ -31,11 +31,12 @@ describe('RFQ state machine', () => {
     );
   });
 
-  it('chỉ huỷ được trước khi vào sản xuất', () => {
+  it('huỷ được cả khi đang sản xuất, nhưng không huỷ sau khi giao', () => {
     expect(canTransition(RfqStatus.ACCEPTED, RfqStatus.CANCELLED)).toBe(true);
     expect(canTransition(RfqStatus.IN_PRODUCTION, RfqStatus.CANCELLED)).toBe(
-      false,
+      true,
     );
+    expect(canTransition(RfqStatus.DELIVERED, RfqStatus.CANCELLED)).toBe(false);
   });
 
   it('DELIVERED và CANCELLED là trạng thái cuối', () => {

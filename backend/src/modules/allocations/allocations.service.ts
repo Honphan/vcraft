@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -14,10 +15,15 @@ import {
 } from '../../generated/prisma/enums.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { RfqsService } from '../rfqs/rfqs.service.js';
-import { bumpVersion, lockRfq } from '../rfqs/rfq-lock.js';
+import {
+  bumpVersion,
+  lockRfq,
+  requireEligibleWorkshops,
+} from '../rfqs/rfq-lock.js';
 import type {
   AcceptBidsDto,
   AllocateBidsDto,
+  AllocateWorkshopsDto,
   UpdateAllocationStatusDto,
 } from './dto/allocations.dto.js';
 
@@ -65,6 +71,7 @@ export class AllocationsService {
           throw new BadRequestException(
             'Số lượng yêu cầu không thể phân bổ cho các báo giá đã chọn',
           );
+        await requireEligibleWorkshops(tx, bidIds);
         const accepted = await this.rfqs.transition(
           tx,
           rfqId,
@@ -94,9 +101,9 @@ export class AllocationsService {
     );
   }
 
-  async acceptedBids(id: string) {
+  async acceptedBids(buyerId: string, id: string) {
     const rfq = await this.prisma.rfq.findUnique({
-      where: { id },
+      where: { id, buyerId },
       select: {
         id: true,
         version: true,
@@ -117,49 +124,148 @@ export class AllocationsService {
     return rfq;
   }
 
-  allocate(rfqId: string, { version, items }: AllocateBidsDto) {
+  select(user: AuthUser, rfqId: string, dto: AllocateBidsDto) {
+    // BQL được điều phối mọi yêu cầu nên không giới hạn theo khách.
+    const buyerId = user.role === UserRole.ADMIN ? null : user.id;
+    return this.saveAllocations(buyerId, rfqId, dto, 'selection');
+  }
+
+  allocate(buyerId: string, rfqId: string, dto: AllocateBidsDto) {
+    return this.saveAllocations(buyerId, rfqId, dto, 'bid');
+  }
+
+  allocateWorkshops(buyerId: string, rfqId: string, dto: AllocateWorkshopsDto) {
+    return this.saveAllocations(buyerId, rfqId, dto, 'workshop');
+  }
+
+  private saveAllocations(
+    buyerId: string | null,
+    rfqId: string,
+    { version, items }: AllocateBidsDto | AllocateWorkshopsDto,
+    source: 'bid' | 'workshop' | 'selection',
+  ) {
     return this.prisma.$transaction(async (tx) => {
       const rfq = await lockRfq(tx, rfqId);
-      if (rfq.status !== RfqStatus.ACCEPTED || rfq.version !== version)
+      if (buyerId !== null && rfq.buyerId !== buyerId)
+        throw new ForbiddenException();
+      const selecting = source === 'selection';
+      const firstSelection = selecting && rfq.status === RfqStatus.BIDDING;
+      if (
+        (!firstSelection && rfq.status !== RfqStatus.ACCEPTED) ||
+        rfq.version !== version
+      )
         throw new ConflictException(
           'Yêu cầu chưa được chấp nhận hoặc đã thay đổi',
         );
+      const eligibleStatuses = firstSelection
+        ? [BidStatus.SUBMITTED]
+        : selecting
+          ? [BidStatus.ACCEPTED, BidStatus.REJECTED]
+          : [BidStatus.ACCEPTED];
       const bids = await tx.$queryRaw<
-        { id: string; offeredQuantity: number }[]
+        { id: string; workshopId: string; offeredQuantity: number }[]
       >`
-        SELECT id, offered_quantity AS "offeredQuantity" FROM bids
-        WHERE rfq_id=${rfqId}::uuid AND status='ACCEPTED' ORDER BY id FOR UPDATE`;
+        SELECT id, workshop_id AS "workshopId", offered_quantity AS "offeredQuantity" FROM bids
+        WHERE rfq_id=${rfqId}::uuid AND status::text = ANY(${eligibleStatuses}::text[]) ORDER BY id FOR UPDATE`;
       if (
-        await tx.orderAllocation.findFirst({
+        !selecting &&
+        (await tx.orderAllocation.findFirst({
           where: { bid: { rfqId } },
           select: { id: true },
-        })
+        }))
       )
         throw new ConflictException('Yêu cầu đã có phân bổ');
-      const capacity = new Map(bids.map((b) => [b.id, b.offeredQuantity]));
-      let total = 0;
-      for (const { bidId, allocatedQuantity } of items) {
-        const available = capacity.get(bidId);
-        if (available === undefined || allocatedQuantity > available)
+      const startProduction = source === 'workshop';
+      const remaining = new Map(
+        bids.map((bid) => [startProduction ? bid.workshopId : bid.id, bid]),
+      );
+      const matched = items.map((item) => {
+        const key = 'workshopId' in item ? item.workshopId : item.bidId;
+        const bid = remaining.get(key);
+        if (!bid)
           throw new BadRequestException(
-            'Báo giá không hợp lệ hoặc vượt số lượng xưởng đã chào',
+            'Báo giá chưa được chấp nhận hoặc bị trùng',
           );
-        capacity.delete(bidId);
-        total += allocatedQuantity;
-      }
-      if (capacity.size || total !== rfq.quantity)
+        remaining.delete(key);
+        return { bid, allocatedQuantity: item.allocatedQuantity };
+      });
+      const total = matched.reduce(
+        (sum, item) => sum + item.allocatedQuantity,
+        0,
+      );
+      if ((!selecting && remaining.size) || total !== rfq.quantity)
         throw new BadRequestException(
           'Phải phân bổ đủ tổng số lượng cho tất cả báo giá đã chấp nhận',
         );
+      if (
+        matched.some(
+          ({ bid, allocatedQuantity }) =>
+            allocatedQuantity > bid.offeredQuantity,
+        )
+      )
+        throw new BadRequestException('Vượt số lượng xưởng đã chào');
+      const ids = matched.map(({ bid }) => bid.id);
+      await requireEligibleWorkshops(tx, ids);
+      if (selecting) {
+        // Chỉ được sửa trước khi sản xuất. Không thay thế phần việc đã bắt đầu.
+        const existing = await tx.orderAllocation.findMany({
+          where: { bid: { rfqId } },
+          select: { status: true },
+        });
+        if (existing.some((row) => row.status !== AllocationStatus.ASSIGNED))
+          throw new ConflictException(
+            'Không thể thay đổi phần việc đã bắt đầu',
+          );
+        await tx.orderAllocation.deleteMany({
+          where: { bid: { rfqId }, status: AllocationStatus.ASSIGNED },
+        });
+        const selected = await tx.bid.updateMany({
+          where: { rfqId, id: { in: ids } },
+          data: { status: BidStatus.ACCEPTED },
+        });
+        const rejected = await tx.bid.updateMany({
+          where: { rfqId, id: { in: [...remaining.keys()] } },
+          data: { status: BidStatus.REJECTED },
+        });
+        if (selected.count !== ids.length || rejected.count !== remaining.size)
+          throw new ConflictException('Danh sách báo giá đã thay đổi');
+      }
       const created = await tx.orderAllocation.createMany({
-        data: items.map(({ bidId, allocatedQuantity }) => ({
-          bidId,
+        data: matched.map(({ bid, allocatedQuantity }) => ({
+          bidId: bid.id,
           allocatedQuantity,
+          status: startProduction
+            ? AllocationStatus.IN_PRODUCTION
+            : AllocationStatus.ASSIGNED,
         })),
         skipDuplicates: true,
       });
       if (created.count !== items.length)
         throw new ConflictException('Không thể tạo đủ phân bổ');
+      if (firstSelection) {
+        return this.rfqs.transition(
+          tx,
+          rfqId,
+          version,
+          rfq.status,
+          RfqStatus.ACCEPTED,
+        );
+      }
+      if (startProduction) {
+        const updated = await this.rfqs.transition(
+          tx,
+          rfqId,
+          version,
+          rfq.status,
+          RfqStatus.IN_PRODUCTION,
+        );
+        return {
+          id: rfqId,
+          status: updated.status,
+          version: updated.version,
+          items,
+        };
+      }
       await bumpVersion(tx, rfq);
       return { id: rfqId, version: version + 1, items };
     });

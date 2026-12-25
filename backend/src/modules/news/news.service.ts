@@ -1,8 +1,9 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import type { PaginationQueryDto } from '../../common/dto/pagination-query.dto.js';
 import { paginate } from '../../common/dto/paginated-response.js';
+import { searchIds } from '../../common/utils/search.js';
 import { uniqueSlug } from '../../common/utils/slugify.js';
-import type { Prisma } from '../../generated/prisma/client.js';
+import { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import type { CreateNewsDto, UpdateNewsDto } from './dto/news.dto.js';
 
@@ -15,7 +16,9 @@ export class NewsService {
   async list(query: PaginationQueryDto, onlyPublished: boolean) {
     const where: Prisma.NewsPostWhereInput = {
       ...(onlyPublished && { isPublished: true }),
-      ...(query.q && { title: { contains: query.q, mode: 'insensitive' } }),
+      id: await searchIds(this.prisma, query.q, Prisma.sql`news_posts t`, [
+        Prisma.sql`t.title`,
+      ]),
     };
     const [items, total] = await this.prisma.$transaction([
       this.prisma.newsPost.findMany({
@@ -51,7 +54,9 @@ export class NewsService {
   }
 
   async update(id: string, dto: UpdateNewsDto) {
-    const current = await this.prisma.newsPost.findUniqueOrThrow({ where: { id } });
+    const current = await this.prisma.newsPost.findUniqueOrThrow({
+      where: { id },
+    });
     const publishingNow = dto.isPublished && !current.isPublished;
     return this.prisma.newsPost.update({
       where: { id },

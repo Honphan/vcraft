@@ -30,6 +30,7 @@ import {
   AdjustArtworkInventoryDto,
   CreateArtworkDto,
   ListArtworksQueryDto,
+  ListMyArtworksQueryDto,
   UpdateArtworkDto,
 } from './dto/artworks.dto.js';
 
@@ -47,8 +48,21 @@ export class ArtworksController {
   @ApiBearerAuth()
   @Roles(UserRole.ARTISAN)
   @Get('mine')
-  listMine(@CurrentUser('id') userId: string) {
-    return this.artworks.listMine(userId);
+  listMine(
+    @CurrentUser('id') userId: string,
+    @Query() query: ListMyArtworksQueryDto,
+  ) {
+    return this.artworks.listMine(userId, query);
+  }
+
+  @ApiBearerAuth()
+  @Roles(UserRole.ARTISAN)
+  @Get('mine/:id')
+  findMine(
+    @CurrentUser('id') userId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return this.artworks.findMine(userId, id);
   }
 
   @Public()

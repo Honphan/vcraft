@@ -1,32 +1,27 @@
 import { create } from 'zustand'
-import { persist } from 'zustand/middleware'
 import type { User } from '@/types/api'
 
+export type Session = { user: User; accessToken: string }
 interface AuthState {
   user: User | null
   accessToken: string | null
-  refreshToken: string | null
-  setSession: (session: { user: User; accessToken: string; refreshToken: string }) => void
-  setTokens: (tokens: { accessToken: string; refreshToken: string }) => void
+  setSession: (session: Session) => void
   setUser: (user: User) => void
   clear: () => void
 }
 
-/**
- * State đăng nhập phía client, lưu vào localStorage ("vcraft-auth").
- * Dữ liệu từ server (sản phẩm, xưởng...) KHÔNG để ở đây mà dùng react-query.
- */
-export const useAuthStore = create<AuthState>()(
-  persist(
-    (set) => ({
-      user: null,
-      accessToken: null,
-      refreshToken: null,
-      setSession: ({ user, accessToken, refreshToken }) => set({ user, accessToken, refreshToken }),
-      setTokens: ({ accessToken, refreshToken }) => set({ accessToken, refreshToken }),
-      setUser: (user) => set({ user }),
-      clear: () => set({ user: null, accessToken: null, refreshToken: null }),
-    }),
-    { name: 'vcraft-auth' },
-  ),
-)
+// Chỉ ghi dấu hiệu có phiên để khôi phục sau khi tải lại trang.
+export const sessionMarker = 'vcraft-session'
+export const useAuthStore = create<AuthState>((set) => ({
+  user: null,
+  accessToken: null,
+  setSession: ({ user, accessToken }) => {
+    localStorage.setItem(sessionMarker, '1')
+    set({ user, accessToken })
+  },
+  setUser: (user) => set({ user }),
+  clear: () => {
+    localStorage.removeItem(sessionMarker)
+    set({ user: null, accessToken: null })
+  },
+}))

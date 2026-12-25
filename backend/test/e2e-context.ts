@@ -15,7 +15,7 @@ import { PaymentReceipts } from '../src/modules/orders/payment-receipts.js';
 import { STORAGE_PROVIDER } from '../src/storage/storage.provider.js';
 import { configureApi } from '../src/configure-api.js';
 
-export function useApi() {
+export function useApi(env: Record<string, string> = {}) {
   const url = process.env.TEST_DATABASE_URL;
   if (
     !url ||
@@ -64,6 +64,7 @@ export function useApi() {
   let buyerId = '',
     artworkId = '',
     workshopId = '',
+    outsiderWorkshopId = '',
     ownerId = '';
   const api = () => request(app.getHttpServer());
   beforeAll(async () => {
@@ -99,6 +100,7 @@ export function useApi() {
     vi.stubEnv('BANK_NAME', 'Test Bank');
     vi.stubEnv('BANK_ACCOUNT_NUMBER', '001234');
     vi.stubEnv('BANK_ACCOUNT_HOLDER', 'TEST ONLY');
+    for (const [name, value] of Object.entries(env)) vi.stubEnv(name, value);
     const { AppModule } = await import('../src/app.module.js');
     const module = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(PrismaService)
@@ -153,6 +155,7 @@ export function useApi() {
           },
         });
         if (name === 'owner') workshopId = w.id;
+        if (name === 'outsider') outsiderWorkshopId = w.id;
       }
     }
     artworkId = (await artwork(10)).id;
@@ -166,6 +169,7 @@ export function useApi() {
         displayPrice: 100000,
         saleEnabled: true,
         status: 'PUBLISHED',
+        firstPublishedAt: new Date(),
         stockQuantity,
       },
     });
@@ -254,6 +258,9 @@ export function useApi() {
     },
     get workshopId() {
       return workshopId;
+    },
+    get outsiderWorkshopId() {
+      return outsiderWorkshopId;
     },
     get buyerId() {
       return buyerId;

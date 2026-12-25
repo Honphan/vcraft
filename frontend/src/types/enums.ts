@@ -52,6 +52,7 @@ export const BidStatus = {
   ACCEPTED: 'ACCEPTED',
   REJECTED: 'REJECTED',
   WITHDRAWN: 'WITHDRAWN',
+  CANCELLED: 'CANCELLED',
 } as const
 export type BidStatus = (typeof BidStatus)[keyof typeof BidStatus]
 
@@ -62,6 +63,43 @@ export const AllocationStatus = {
   CANCELLED: 'CANCELLED',
 } as const
 export type AllocationStatus = (typeof AllocationStatus)[keyof typeof AllocationStatus]
+
+export const OrderStatus = {
+  PENDING: 'PENDING',
+  CONFIRMED: 'CONFIRMED',
+  PROCESSING: 'PROCESSING',
+  SHIPPING: 'SHIPPING',
+  DELIVERED: 'DELIVERED',
+  CANCELLED: 'CANCELLED',
+} as const
+export type OrderStatus = (typeof OrderStatus)[keyof typeof OrderStatus]
+
+export const PaymentMethod = { COD: 'COD', BANK_TRANSFER: 'BANK_TRANSFER' } as const
+export type PaymentMethod = (typeof PaymentMethod)[keyof typeof PaymentMethod]
+
+export const PaymentStatus = { UNPAID: 'UNPAID', PAID: 'PAID', REFUNDED: 'REFUNDED' } as const
+export type PaymentStatus = (typeof PaymentStatus)[keyof typeof PaymentStatus]
+
+/** Nhãn riêng cho đơn mua lẻ: PENDING ở đây là chờ xưởng, không phải chờ duyệt. */
+export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
+  PENDING: 'Chờ xác nhận',
+  CONFIRMED: 'Đã xác nhận',
+  PROCESSING: 'Đang chuẩn bị',
+  SHIPPING: 'Đang giao',
+  DELIVERED: 'Đã giao',
+  CANCELLED: 'Đã huỷ',
+}
+
+export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
+  COD: 'Thanh toán khi nhận hàng (COD)',
+  BANK_TRANSFER: 'Chuyển khoản',
+}
+
+export const PAYMENT_STATUS_LABELS: Record<PaymentStatus, string> = {
+  UNPAID: 'Chưa thanh toán',
+  PAID: 'Đã thanh toán',
+  REFUNDED: 'Đã hoàn tiền',
+}
 
 /** Nhãn tiếng Việt để hiển thị */
 export const LABELS: Record<string, string> = {

@@ -1,86 +1,44 @@
-import { zodResolver } from '@hookform/resolvers/zod'
-import { useForm } from 'react-hook-form'
-import { useNavigate } from 'react-router-dom'
-import { toast } from 'sonner'
-import { FormField } from '@/components/common/FormField'
+import { useParams } from 'react-router-dom'
 import { PageHeader } from '@/components/common/PageHeader'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Textarea } from '@/components/ui/textarea'
-import { getErrorMessage } from '@/lib/api-client'
-import { useCreateArtwork } from '../hooks'
-import { artworkSchema, type ArtworkFormValues, type ArtworkInput } from '../schemas'
+import { QueryState } from '@/components/common/QueryState'
+import { StatusBadge } from '@/components/common/StatusBadge'
+import { ArtworkForm } from '../components/ArtworkForm'
+import { ArtworkImagesSection, DeleteArtworkButton, InventorySection } from '../components/ArtworkManageSections'
+import { useMyArtwork } from '../hooks'
 
-/** Gợi ý chủ đề tranh Đông Hồ — dùng cho datalist (tự gợi ý khi gõ) */
-const THEMES = ['Chúc tụng', 'Sinh hoạt', 'Lịch sử', 'Thờ', 'Truyện', 'Phong cảnh']
+function EditArtwork({ id }: { id: string }) {
+  const artwork = useMyArtwork(id)
+  return (
+    <QueryState query={artwork}>
+      {(a) => (
+        <>
+          <PageHeader
+            title={a.title}
+            description="Sửa thông tin, tồn kho và ảnh của tác phẩm"
+            actions={<StatusBadge status={a.status} />}
+          />
+          <div className="grid gap-10 lg:grid-cols-[1fr_360px]">
+            <ArtworkForm artwork={a} />
+            <div className="space-y-8">
+              <InventorySection artwork={a} />
+              <ArtworkImagesSection artwork={a} />
+              <DeleteArtworkButton artwork={a} />
+            </div>
+          </div>
+        </>
+      )}
+    </QueryState>
+  )
+}
 
+/** Dùng cho cả thêm mới (`/artworks/new`) và sửa (`/artworks/:id/edit`). */
 export default function ArtworkFormPage() {
-  const navigate = useNavigate()
-  const create = useCreateArtwork()
-  const {
-    register,
-    handleSubmit,
-    formState: { errors },
-  } = useForm<ArtworkFormValues, unknown, ArtworkInput>({
-    resolver: zodResolver(artworkSchema),
-    defaultValues: { paperType: 'Giấy dó quét điệp', status: 'DRAFT' },
-  })
-
-  const onSubmit = handleSubmit(async (values) => {
-    try {
-      await create.mutateAsync(values)
-      toast.success('Đã thêm tác phẩm')
-      navigate('/artisan/artworks')
-    } catch (err) {
-      toast.error(getErrorMessage(err))
-    }
-  })
-
+  const { id } = useParams()
+  if (id) return <EditArtwork key={id} id={id} />
   return (
     <>
-      <PageHeader title="Thêm tác phẩm" description="Ảnh tác phẩm được tải lên sau khi tạo" />
-      <form onSubmit={onSubmit} className="grid max-w-2xl gap-4" noValidate>
-        <FormField id="title" label="Tên tranh" error={errors.title?.message}>
-          <Input id="title" {...register('title')} />
-        </FormField>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <FormField id="theme" label="Chủ đề" error={errors.theme?.message}>
-            <Input id="theme" list="themes" {...register('theme')} />
-            <datalist id="themes">
-              {THEMES.map((t) => (
-                <option key={t} value={t} />
-              ))}
-            </datalist>
-          </FormField>
-          <FormField id="displayPrice" label="Giá trưng bày (VND)" error={errors.displayPrice?.message}>
-            <Input id="displayPrice" type="number" inputMode="numeric" min={0} {...register('displayPrice')} />
-          </FormField>
-          <FormField id="paperType" label="Loại giấy" error={errors.paperType?.message}>
-            <Input id="paperType" {...register('paperType')} />
-          </FormField>
-          <FormField id="technique" label="Kỹ thuật" error={errors.technique?.message}>
-            <Input id="technique" {...register('technique')} />
-          </FormField>
-        </div>
-        <FormField id="story" label="Câu chuyện tác phẩm" error={errors.story?.message}>
-          <Textarea id="story" rows={5} {...register('story')} />
-        </FormField>
-        <FormField id="status" label="Trạng thái" error={errors.status?.message}>
-          <select
-            id="status"
-            {...register('status')}
-            className="h-8 w-48 rounded-md border bg-transparent px-2 text-sm"
-          >
-            <option value="DRAFT">Nháp</option>
-            <option value="PUBLISHED">Trưng bày ngay</option>
-          </select>
-        </FormField>
-        <div>
-          <Button type="submit" disabled={create.isPending}>
-            Lưu tác phẩm
-          </Button>
-        </div>
-      </form>
+      <PageHeader title="Thêm tác phẩm" description="Lưu xong bạn có thể tải ảnh và nhập tồn kho" />
+      <ArtworkForm />
     </>
   )
 }

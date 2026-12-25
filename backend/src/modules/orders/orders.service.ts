@@ -23,14 +23,22 @@ import {
   PaymentMethod,
   PaymentStatus,
   UserRole,
+  UserStatus,
   WorkshopApproval,
 } from '../../generated/prisma/enums.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { CreateOrderDto } from './dto/create-order.dto.js';
 import { CancelOrderDto } from './dto/cancel-order.dto.js';
 import { ConfirmPaymentDto } from './dto/confirm-payment.dto.js';
+import {
+  overdueUnpaid,
+  paymentConfirmationDeadline,
+  PENDING_CONFIRMATION_WINDOW_MS,
+  PAYMENT_WINDOW_MS,
+} from './expiry-filter.js';
 import { PaymentReceipts } from './payment-receipts.js';
 import type { AuthUser } from '../../common/types/auth-user.js';
+import { openWorkshop } from '../../common/utils/open-workshop.js';
 import { paginate } from '../../common/dto/paginated-response.js';
 import type { ListOrdersQueryDto } from './dto/list-orders-query.dto.js';
 
@@ -40,6 +48,8 @@ const transitions = {
   ship: ['PROCESSING', 'SHIPPING'],
   deliver: ['SHIPPING', 'DELIVERED'],
 } as const;
+
+const referenceUsed = 'Mã giao dịch này đã dùng để xác nhận một đơn khác';
 
 function stateConflict() {
   return new ConflictException({
@@ -63,7 +73,11 @@ const orderInclude = {
     ],
     take: 1,
   },
-  items: { orderBy: { artworkId: 'asc' } },
+  workshop: { select: { name: true, slug: true } },
+  items: {
+    orderBy: { artworkId: 'asc' },
+    include: { artwork: { select: { title: true, slug: true } } },
+  },
 } satisfies Prisma.OrderInclude;
 type OrderWithItems = Prisma.OrderGetPayload<{ include: typeof orderInclude }>;
 type CheckoutInput = Pick<
@@ -76,9 +90,14 @@ type CheckoutInput = Pick<
   | 'paymentMethod'
 >;
 
-const shippingFee = new Prisma.Decimal('30000.00');
+const standardShippingFee = new Prisma.Decimal('30000.00');
+const freeShippingFrom = new Prisma.Decimal('1000000.00');
+/** Phí vận chuyển của một đơn (một xưởng), tính trên tiền tranh. */
+export const shippingFeeFor = (subtotal: Prisma.Decimal) =>
+  subtotal.greaterThanOrEqualTo(freeShippingFrom)
+    ? new Prisma.Decimal(0)
+    : standardShippingFee;
 const maxMoney = new Prisma.Decimal('999999999999.99');
-const expiryMilliseconds = 24 * 60 * 60 * 1000;
 const maxAttempts = 3;
 
 @Injectable()
@@ -111,7 +130,7 @@ export class OrdersService {
           if (!workshop)
             throw new NotFoundException('Bạn chưa tạo hồ sơ xưởng');
           where.workshopId = workshop.id;
-        } else {
+        } else if (user.role !== UserRole.ADMIN) {
           throw new ForbiddenException();
         }
 
@@ -190,9 +209,19 @@ export class OrdersService {
         order.paymentStatus !== PaymentStatus.PAID
       )
         throw stateConflict();
+      const paymentExpiresAt =
+        action === 'confirm' &&
+        order.paymentMethod === PaymentMethod.BANK_TRANSFER &&
+        order.paymentStatus === PaymentStatus.UNPAID
+          ? new Date(now.getTime() + PAYMENT_WINDOW_MS)
+          : undefined;
       const updated = await tx.order.updateMany({
         where: { id, status: from, paymentStatus: order.paymentStatus },
-        data: { status: to, ...(action === 'confirm' && { confirmedAt: now }) },
+        data: {
+          status: to,
+          ...(action === 'confirm' && { confirmedAt: now }),
+          ...(paymentExpiresAt && { expiresAt: paymentExpiresAt }),
+        },
       });
       if (updated.count !== 1) throw stateConflict();
       return this.toResponse(
@@ -217,10 +246,34 @@ export class OrdersService {
         throw new BadRequestException('Cần mã giao dịch chuyển khoản');
       if (order.status === 'CANCELLED' || order.paymentStatus === 'REFUNDED')
         throw stateConflict();
-      if (order.paymentStatus === 'PAID') return { order, fresh: false };
+      if (order.paymentStatus === 'PAID') {
+        if (
+          bank &&
+          order.paymentReference &&
+          order.paymentReference !== reference
+        )
+          throw new ConflictException('Đơn đã ghi nhận mã giao dịch khác');
+        return { order, fresh: false };
+      }
       const source = bank ? OrderStatus.CONFIRMED : OrderStatus.DELIVERED;
       if (order.status !== source) throw stateConflict();
       const paidAt = new Date();
+      if (
+        bank &&
+        order.expiresAt &&
+        paymentConfirmationDeadline(order.expiresAt) <= paidAt
+      )
+        throw new ConflictException(
+          'Đã quá thời hạn xác nhận giao dịch chuyển khoản',
+        );
+      if (
+        bank &&
+        (await tx.order.findFirst({
+          where: { paymentReference: reference },
+          select: { id: true },
+        }))
+      )
+        throw new ConflictException(referenceUsed);
       await this.receipts.prepare({
         orderId: order.id,
         actorId: ownerId,
@@ -229,10 +282,24 @@ export class OrdersService {
         method: order.paymentMethod,
         paidAt,
       });
-      const updated = await tx.order.updateMany({
-        where: { id, status: source, paymentStatus: PaymentStatus.UNPAID },
-        data: { paymentStatus: PaymentStatus.PAID, paidAt },
-      });
+      const updated = await tx.order
+        .updateMany({
+          where: { id, status: source, paymentStatus: PaymentStatus.UNPAID },
+          data: {
+            paymentStatus: PaymentStatus.PAID,
+            paidAt,
+            paymentReference: bank ? reference : null,
+          },
+        })
+        .catch((error: unknown) => {
+          // Hai đơn cùng ghi một mã đồng thời: unique index chặn đơn đến sau.
+          if (
+            error instanceof Prisma.PrismaClientKnownRequestError &&
+            error.code === 'P2002'
+          )
+            throw new ConflictException(referenceUsed);
+          throw error;
+        });
       if (updated.count !== 1) throw stateConflict();
       return {
         order: await tx.order.findUniqueOrThrow({
@@ -256,7 +323,7 @@ export class OrdersService {
             .filter((id) => !id.startsWith('art-')),
         },
         status: ArtworkStatus.PUBLISHED,
-        workshop: { approvalStatus: WorkshopApproval.APPROVED },
+        workshop: openWorkshop,
       },
       select: {
         id: true,
@@ -264,6 +331,7 @@ export class OrdersService {
         displayPrice: true,
         saleEnabled: true,
         stockQuantity: true,
+        workshop: { select: { name: true } },
       },
     });
     const byId = new Map(rows.map((row) => [row.id, row]));
@@ -283,10 +351,32 @@ export class OrdersService {
         groups.set(artwork.workshopId, group);
       }
     }
-    const checkoutGroups: { workshopId: string; items: CartItemDto[] }[] = [];
+    const checkoutGroups: {
+      workshopId: string;
+      workshopName: string;
+      items: CartItemDto[];
+      subtotal: string;
+      shippingFee: string;
+      totalAmount: string;
+    }[] = [];
     for (const [workshopId, group] of groups) {
-      for (let i = 0; i < group.length; i += 20)
-        checkoutGroups.push({ workshopId, items: group.slice(i, i + 20) });
+      for (let i = 0; i < group.length; i += 20) {
+        const part = group.slice(i, i + 20);
+        const subtotal = part.reduce(
+          (sum, item) =>
+            sum.add(byId.get(item.artworkId)!.displayPrice!.mul(item.quantity)),
+          new Prisma.Decimal(0),
+        );
+        const shippingFee = shippingFeeFor(subtotal);
+        checkoutGroups.push({
+          workshopId,
+          workshopName: byId.get(part[0].artworkId)!.workshop.name,
+          items: part,
+          subtotal: subtotal.toFixed(2),
+          shippingFee: shippingFee.toFixed(2),
+          totalAmount: subtotal.add(shippingFee).toFixed(2),
+        });
+      }
     }
     return { checkoutGroups, rfqItems, unavailable };
   }
@@ -403,13 +493,13 @@ export class OrdersService {
   }
 
   // Chỉ worker nội bộ được gọi nhánh hết hạn, không lấy actor từ request body.
-  async expirePending(id: string) {
+  async expireOverdue(id: string) {
     return Boolean(
       await this.cancelAndRestore(
         id,
         null,
-        OrderStatus.PENDING,
-        'Hết hạn chờ xác nhận sau 24 giờ',
+        null,
+        'Hết hạn chờ xác nhận hoặc thanh toán',
       ),
     );
   }
@@ -417,7 +507,7 @@ export class OrdersService {
   private async cancelAndRestore(
     id: string,
     actor: AuthUser | null,
-    expectedStatus: OrderStatus,
+    expectedStatus: OrderStatus | null,
     cancelReason: string | null,
   ): Promise<OrderWithItems | null> {
     const scope: Prisma.OrderWhereInput = { id };
@@ -431,9 +521,9 @@ export class OrdersService {
       const changed = await tx.order.updateMany({
         where: {
           ...scope,
-          status: expectedStatus,
-          paymentStatus: PaymentStatus.UNPAID,
-          ...(actor === null && { expiresAt: { lte: now } }),
+          ...(expectedStatus === null
+            ? overdueUnpaid(now)
+            : { status: expectedStatus, paymentStatus: PaymentStatus.UNPAID }),
         },
         data: {
           status: OrderStatus.CANCELLED,
@@ -688,26 +778,35 @@ export class OrdersService {
         paymentMethod: input.paymentMethod,
         paymentStatus: PaymentStatus.UNPAID,
         status: OrderStatus.PENDING,
-        shippingFee,
+        shippingFee: standardShippingFee,
         totalAmount: new Prisma.Decimal(0),
         createdAt,
-        expiresAt: new Date(createdAt.getTime() + expiryMilliseconds),
+        expiresAt: new Date(
+          createdAt.getTime() + PENDING_CONFIRMATION_WINDOW_MS,
+        ),
         idempotencyKey,
         requestFingerprint,
       },
     });
     // INSERT Order đã giữ FK KEY SHARE; NO KEY UPDATE tránh deadlock nâng khóa.
     const [workshop] = await tx.$queryRaw<
-      { id: string; approvalStatus: WorkshopApproval }[]
+      {
+        id: string;
+        approvalStatus: WorkshopApproval;
+        ownerStatus: UserStatus;
+      }[]
     >`
-      SELECT "id", "approval_status" AS "approvalStatus" FROM "workshops"
-      WHERE "id" = ${workshopId}::uuid
-      FOR NO KEY UPDATE
+      SELECT w.id, w.approval_status AS "approvalStatus", u.status AS "ownerStatus"
+      FROM workshops w JOIN users u ON u.id = w.owner_id
+      WHERE w.id = ${workshopId}::uuid
+      FOR NO KEY UPDATE OF w FOR SHARE OF u
     `;
     if (!workshop) throw new NotFoundException('Không tìm thấy xưởng');
     if (workshop.approvalStatus !== WorkshopApproval.APPROVED) {
       throw new ConflictException('Xưởng chưa được duyệt để bán trực tiếp');
     }
+    if (workshop.ownerStatus !== UserStatus.ACTIVE)
+      throw new ConflictException('Xưởng đang tạm ngừng nhận đơn');
     const locked = await tx.$queryRaw<{ id: string }[]>(Prisma.sql`
       SELECT "id" FROM "artworks"
       WHERE "id" IN (${Prisma.join(ids.map((id) => Prisma.sql`${id}::uuid`))})
@@ -717,7 +816,7 @@ export class OrdersService {
       throw new NotFoundException('Không tìm thấy tác phẩm');
     const artworks = await tx.artwork.findMany({ where: { id: { in: ids } } });
     const byId = new Map(artworks.map((artwork) => [artwork.id, artwork]));
-    let totalAmount = shippingFee;
+    let subtotal = new Prisma.Decimal(0);
 
     for (const item of input.items) {
       const artwork = byId.get(item.artworkId);
@@ -738,7 +837,8 @@ export class OrdersService {
       }
       const unitPrice = artwork.displayPrice;
       const lineTotal = unitPrice.mul(item.quantity);
-      totalAmount = totalAmount.add(lineTotal);
+      subtotal = subtotal.add(lineTotal);
+      const totalAmount = subtotal.add(shippingFeeFor(subtotal));
       if (
         [unitPrice, lineTotal, totalAmount].some(
           (money) =>
@@ -776,9 +876,11 @@ export class OrdersService {
         },
       });
     }
+    // Phí chỉ chốt được sau khi cộng đủ giá đọc dưới khóa.
+    const shippingFee = shippingFeeFor(subtotal);
     return tx.order.update({
       where: { id: order.id },
-      data: { totalAmount },
+      data: { shippingFee, totalAmount: subtotal.add(shippingFee) },
       include: orderInclude,
     });
   }
@@ -787,6 +889,7 @@ export class OrdersService {
     if (
       order.paymentMethod !== 'BANK_TRANSFER' ||
       order.paymentStatus !== 'UNPAID' ||
+      (order.expiresAt && order.expiresAt <= new Date()) ||
       !['PENDING', 'CONFIRMED'].includes(order.status)
     )
       return null;
@@ -820,6 +923,7 @@ export class OrdersService {
       orderCode: order.orderCode,
       buyerId: order.buyerId,
       workshopId: order.workshopId,
+      workshop: order.workshop,
       receiverName: order.receiverName,
       receiverPhone: order.receiverPhone,
       deliveryAddress: order.deliveryAddress,
@@ -856,6 +960,7 @@ export class OrdersService {
         id: item.id,
         orderId: item.orderId,
         artworkId: item.artworkId,
+        artwork: item.artwork,
         quantity: item.quantity,
         unitPrice: item.unitPrice.toFixed(2),
         lineTotal: item.lineTotal.toFixed(2),

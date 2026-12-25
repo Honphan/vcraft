@@ -23,6 +23,8 @@ const mockArtwork: Artwork = {
   paperType: 'Giấy dó quét điệp',
   technique: 'In mộc bản',
   displayPrice: '480000.00',
+  saleEnabled: true,
+  stockQuantity: 10,
   coverUrl: null,
   status: ArtworkStatus.PUBLISHED,
   createdAt: '2026-12-01T00:00:00Z',
@@ -86,8 +88,8 @@ describe('Lô sản xuất & Nhật ký công đoạn (Artisan)', () => {
   })
 
   it('cho phép tạo lô mới từ BatchListPage, chuẩn hoá mã lô in hoa và điều hướng sang trang chi tiết', async () => {
-    vi.spyOn(traceabilityApi, 'mine').mockResolvedValue([mockBatch])
-    vi.spyOn(artworksApi, 'mine').mockResolvedValue([mockArtwork])
+    vi.spyOn(traceabilityApi, 'mine').mockResolvedValue({ items: [mockBatch], meta: { page: 1, limit: 20, total: 1, totalPages: 1 } })
+    vi.spyOn(artworksApi, 'mine').mockResolvedValue({ items: [mockArtwork], meta: { page: 1, limit: 20, total: 1, totalPages: 1 } })
     const createSpy = vi.spyOn(traceabilityApi, 'create').mockResolvedValue({
       ...mockBatch,
       id: NEW_BATCH_ID,
@@ -109,6 +111,8 @@ describe('Lô sản xuất & Nhật ký công đoạn (Artisan)', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /Tạo lô mới/i }))
     expect(await screen.findByRole('heading', { name: /Tạo lô sản xuất mới/i })).toBeInTheDocument()
+
+    await screen.findByRole('option', { name: 'Đám cưới chuột' })
 
     // Gửi khi chưa chọn tác phẩm sẽ báo lỗi validate
     fireEvent.click(screen.getByRole('button', { name: /Tạo lô sản xuất/i }))
@@ -136,8 +140,8 @@ describe('Lô sản xuất & Nhật ký công đoạn (Artisan)', () => {
   })
 
   it('hướng dẫn thêm tác phẩm trước khi tạo lô nếu xưởng chưa có tranh nào', async () => {
-    vi.spyOn(traceabilityApi, 'mine').mockResolvedValue([])
-    vi.spyOn(artworksApi, 'mine').mockResolvedValue([])
+    vi.spyOn(traceabilityApi, 'mine').mockResolvedValue({ items: [], meta: { page: 1, limit: 20, total: 0, totalPages: 1 } })
+    vi.spyOn(artworksApi, 'mine').mockResolvedValue({ items: [], meta: { page: 1, limit: 20, total: 0, totalPages: 1 } })
 
     renderBatchesApp('/artisan/batches')
 
@@ -227,5 +231,64 @@ describe('Lô sản xuất & Nhật ký công đoạn (Artisan)', () => {
     await waitFor(() => {
       expect(removeStepSpy).toHaveBeenCalledWith(BATCH_ID, STEP_ID)
     })
+  })
+
+  it('chặn tải quá 6 ảnh minh chứng cho một công đoạn và trừ đi số ảnh đã có sẵn', async () => {
+    const existingImages = Array.from({ length: 4 }, (_, i) => ({
+      id: `img-${i + 1}`,
+      cloudinaryPublicId: `steps/${STEP_ID}/img-${i + 1}`,
+      url: `/api/v1/trace/images/img-${i + 1}`,
+      alt: null,
+      sortOrder: i,
+    }))
+    vi.spyOn(traceabilityApi, 'byId').mockResolvedValue({
+      ...mockBatch,
+      steps: [{ ...mockStep, images: existingImages }],
+    })
+    vi.spyOn(traceabilityApi, 'qrObjectUrl').mockResolvedValue('blob:mock-qr')
+    const uploadSpy = vi.spyOn(traceabilityApi, 'uploadStepImages').mockResolvedValue([])
+
+    renderBatchesApp(`/artisan/batches/${BATCH_ID}`)
+
+    expect(await screen.findByText('Quét điệp lớp 1')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /Thêm ảnh minh chứng/i }))
+
+    // Đã có 4/6 ảnh -> chỉ cho chọn thêm tối đa 2 ảnh
+    expect(screen.getByText(/4\/6 ảnh/)).toBeInTheDocument()
+    expect(screen.getByText(/Chọn ảnh \(tối đa 2 ảnh\)/)).toBeInTheDocument()
+
+    const fileInput = document.querySelector('input[type="file"]') as HTMLInputElement
+    const threeFiles = [1, 2, 3].map(
+      (n) => new File(['img'], `proof-${n}.webp`, { type: 'image/webp' }),
+    )
+    fireEvent.change(fileInput, { target: { files: threeFiles } })
+
+    expect(await screen.findByText('Tối đa 2 ảnh mỗi lần')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Tải lên/i })).not.toBeInTheDocument()
+    expect(uploadSpy).not.toHaveBeenCalled()
+  })
+
+  it('báo lỗi khi chọn 7 ảnh minh chứng ở công đoạn chưa có ảnh nào', async () => {
+    vi.spyOn(traceabilityApi, 'byId').mockResolvedValue(mockBatch)
+    vi.spyOn(traceabilityApi, 'qrObjectUrl').mockResolvedValue('blob:mock-qr')
+    const uploadSpy = vi.spyOn(traceabilityApi, 'uploadStepImages').mockResolvedValue([])
+
+    renderBatchesApp(`/artisan/batches/${BATCH_ID}`)
+
+    expect(await screen.findByText('Quét điệp lớp 1')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /Thêm ảnh minh chứng/i }))
+
+    expect(screen.getByText(/Chọn ảnh \(tối đa 6 ảnh\)/)).toBeInTheDocument()
+
+    const fileInput = document.querySelector('input[type="file"]') as HTMLInputElement
+    const sevenFiles = Array.from(
+      { length: 7 },
+      (_, i) => new File(['img'], `proof-${i + 1}.jpg`, { type: 'image/jpeg' }),
+    )
+    fireEvent.change(fileInput, { target: { files: sevenFiles } })
+
+    expect(await screen.findByText('Tối đa 6 ảnh mỗi lần')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Tải lên/i })).not.toBeInTheDocument()
+    expect(uploadSpy).not.toHaveBeenCalled()
   })
 })

@@ -83,6 +83,7 @@ function storedOrder(overrides: Record<string, unknown> = {}) {
     orderCode: 'VC-TEST-001',
     buyerId,
     workshopId,
+    workshop: { name: 'Xưởng Mẫu', slug: 'xuong-mau' },
     receiverName: 'Nguyễn Văn A',
     receiverPhone: '0900000000',
     deliveryAddress: 'Hà Nội',
@@ -134,7 +135,13 @@ function setup(rows?: Partial<TestArtwork>[]) {
         (Array.isArray(query) ? query : (query as Prisma.Sql).strings)
           .join(' ')
           .includes('workshops')
-          ? [{ id: workshopId, approvalStatus: WorkshopApproval.APPROVED }]
+          ? [
+              {
+                id: workshopId,
+                approvalStatus: WorkshopApproval.APPROVED,
+                ownerStatus: 'ACTIVE',
+              },
+            ]
           : artworks.map(({ id }) => ({ id })),
       ),
     artwork: {
@@ -264,6 +271,7 @@ describe('Checkout snapshots and transaction boundary', () => {
         'orderCode',
         'buyerId',
         'workshopId',
+        'workshop',
         'receiverName',
         'receiverPhone',
         'deliveryAddress',
@@ -507,14 +515,35 @@ describe('Checkout eligibility and input trust', () => {
     expect(tx.order.update).not.toHaveBeenCalled();
   });
 
-  it('rejects totals outside Decimal(14,2), including the shipping fee', async () => {
+  it.each([
+    ['999999.99', 1, '30000.00', '1029999.99'],
+    ['1000000.00', 1, '0.00', '1000000.00'],
+    ['250000.00', 4, '0.00', '1000000.00'],
+  ])(
+    'charges shipping by the artwork subtotal: %s x %i',
+    async (price, quantity, fee, total) => {
+      const { service, tx } = setup([
+        { displayPrice: new Prisma.Decimal(price) },
+      ]);
+      const { order } = await service.create(
+        buyerId,
+        payload({ items: [{ artworkId, quantity }] }),
+        key,
+      );
+      expect(order).toMatchObject({ shippingFee: fee, totalAmount: total });
+      const { data } = tx.order.update.mock.calls[0][0];
+      expect(data.shippingFee.toFixed(2)).toBe(fee);
+    },
+  );
+
+  it('rejects totals outside Decimal(14,2)', async () => {
     const { service, tx, artworks } = setup([
       { displayPrice: new Prisma.Decimal('999999999999.99') },
     ]);
     await expect(
       service.create(
         buyerId,
-        payload({ items: [{ artworkId, quantity: 1 }] }),
+        payload({ items: [{ artworkId, quantity: 2 }] }),
         key,
       ),
     ).rejects.toBeInstanceOf(BadRequestException);

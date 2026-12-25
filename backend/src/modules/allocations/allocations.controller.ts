@@ -6,6 +6,7 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Put,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
@@ -17,6 +18,7 @@ import { AllocationsService } from './allocations.service.js';
 import {
   AcceptBidsDto,
   AllocateBidsDto,
+  AllocateWorkshopsDto,
   UpdateAllocationStatusDto,
 } from './dto/allocations.dto.js';
 
@@ -39,19 +41,44 @@ export class AllocationsController {
     return this.allocations.accept(userId, rfqId, dto);
   }
 
-  @Roles(UserRole.ADMIN)
-  @Get('admin/rfqs/:rfqId/accepted-bids')
-  acceptedBids(@Param('rfqId', ParseUUIDPipe) rfqId: string) {
-    return this.allocations.acceptedBids(rfqId);
-  }
-
-  @Roles(UserRole.ADMIN)
-  @Post('admin/rfqs/:rfqId/allocations')
-  allocate(
+  /** Khách tự chọn, hoặc BQL điều phối thay khách. */
+  @Roles(UserRole.BUYER, UserRole.ADMIN)
+  @Put('rfqs/:rfqId/selection')
+  select(
+    @CurrentUser() user: AuthUser,
     @Param('rfqId', ParseUUIDPipe) rfqId: string,
     @Body() dto: AllocateBidsDto,
   ) {
-    return this.allocations.allocate(rfqId, dto);
+    return this.allocations.select(user, rfqId, dto);
+  }
+
+  @Roles(UserRole.BUYER)
+  @Get('rfqs/:rfqId/accepted-bids')
+  acceptedBids(
+    @CurrentUser('id') buyerId: string,
+    @Param('rfqId', ParseUUIDPipe) rfqId: string,
+  ) {
+    return this.allocations.acceptedBids(buyerId, rfqId);
+  }
+
+  @Roles(UserRole.BUYER)
+  @Post('rfqs/:rfqId/assignments')
+  allocate(
+    @CurrentUser('id') buyerId: string,
+    @Param('rfqId', ParseUUIDPipe) rfqId: string,
+    @Body() dto: AllocateBidsDto,
+  ) {
+    return this.allocations.allocate(buyerId, rfqId, dto);
+  }
+
+  @Roles(UserRole.BUYER)
+  @Post('rfqs/:rfqId/allocations')
+  allocateWorkshops(
+    @CurrentUser('id') buyerId: string,
+    @Param('rfqId', ParseUUIDPipe) rfqId: string,
+    @Body() dto: AllocateWorkshopsDto,
+  ) {
+    return this.allocations.allocateWorkshops(buyerId, rfqId, dto);
   }
 
   @Get('rfqs/:rfqId/allocations')

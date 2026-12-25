@@ -1,33 +1,27 @@
-import * as React from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { ChevronLeft, ChevronRight, Search, X } from 'lucide-react'
+import { Search, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { SHOWCASE_ARTWORKS } from '@/data/dongHoShowcase'
+import { Skeleton } from '@/components/ui/skeleton'
+import { Pagination } from '@/components/common/Pagination'
+import { LoadError } from '@/components/common/QueryState'
 import { ArtworkCard } from '@/features/artworks/components/ArtworkCard'
 import { useArtworks } from '@/features/artworks/hooks'
-import { normalizeVietnamese } from '@/lib/format'
-
-const THEME_FILTERS = [
-  'Tất cả',
-  'Chúc tụng',
-  'Sinh hoạt dân gian',
-  'Châm biếm & Phê phán',
-  'Lịch sử & Anh hùng',
-  'Thờ cúng & Nghi lễ',
-] as const
+import { ALL_THEMES, THEME_FILTERS } from '@/features/artworks/themes'
+import { usePageTitle } from '@/hooks/usePageTitle'
 
 const PAGE_SIZE = 9
 
 export default function ArtworkListPage() {
+  usePageTitle('Bộ sưu tập tranh')
   const [params, setParams] = useSearchParams()
   const page = Math.max(1, Number(params.get('page') ?? 1) || 1)
   const q = params.get('q') ?? ''
-  const selectedTheme = params.get('theme') ?? 'Tất cả'
+  const selectedTheme = params.get('theme') ?? ALL_THEMES
 
   const artworksQuery = useArtworks({
     page,
     q: q || undefined,
-    theme: selectedTheme === 'Tất cả' ? undefined : selectedTheme,
+    theme: selectedTheme === ALL_THEMES ? undefined : selectedTheme,
     limit: PAGE_SIZE,
   })
 
@@ -41,38 +35,9 @@ export default function ArtworkListPage() {
     setParams({})
   }
 
-  const liveData = artworksQuery.data
-  const useLiveApi = Boolean(liveData && !artworksQuery.isError)
-
-  const fallbackFiltered = React.useMemo(() => {
-    const normalizedQ = normalizeVietnamese(q)
-    return SHOWCASE_ARTWORKS.filter((item) => {
-      if (selectedTheme !== 'Tất cả' && item.theme !== selectedTheme) {
-        return false
-      }
-      if (!normalizedQ) return true
-      const searchable = [
-        item.title,
-        item.theme ?? '',
-        item.paperType ?? '',
-        item.story ?? '',
-        item.workshop?.name ?? '',
-      ]
-        .map(normalizeVietnamese)
-        .join(' ')
-      return searchable.includes(normalizedQ)
-    })
-  }, [q, selectedTheme])
-
-  const items =
-    useLiveApi && liveData
-      ? liveData.items
-      : fallbackFiltered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
-  const totalCount = useLiveApi && liveData ? liveData.meta.total : fallbackFiltered.length
-  const totalPages =
-    useLiveApi && liveData
-      ? Math.max(1, liveData.meta.totalPages)
-      : Math.max(1, Math.ceil(fallbackFiltered.length / PAGE_SIZE))
+  const items = artworksQuery.data?.items ?? []
+  const totalCount = artworksQuery.data?.meta.total ?? 0
+  const totalPages = artworksQuery.data?.meta.totalPages ?? 1
 
   return (
     <div className="bg-background py-12 lg:py-16">
@@ -134,7 +99,7 @@ export default function ArtworkListPage() {
                   type="button"
                   onClick={() => updateParams({ q: undefined, page: undefined })}
                   aria-label="Xóa từ khóa"
-                  className="flex size-6 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
+                  className="flex size-8 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
                 >
                   <X className="size-3.5" aria-hidden="true" />
                 </button>
@@ -164,19 +129,19 @@ export default function ArtworkListPage() {
                 aria-pressed={active}
                 onClick={() =>
                   updateParams({
-                    theme: theme === 'Tất cả' ? undefined : theme,
+                    theme: theme === ALL_THEMES ? undefined : theme,
                     page: undefined,
                   })
                 }
                 className="stamp-filter-btn px-4 py-2 text-sm font-medium"
               >
-                {theme === 'Tất cả' ? `Tất cả (${totalCount || SHOWCASE_ARTWORKS.length})` : theme}
+                {theme}
               </button>
             )
           })}
         </div>
 
-        {(q || selectedTheme !== 'Tất cả') && (
+        {(q || selectedTheme !== ALL_THEMES) && (
           <div className="mt-5 flex flex-wrap items-center gap-2 text-xs">
             {q && (
               <button
@@ -188,7 +153,7 @@ export default function ArtworkListPage() {
                 <X className="size-3.5" aria-hidden="true" />
               </button>
             )}
-            {selectedTheme !== 'Tất cả' && (
+            {selectedTheme !== ALL_THEMES && (
               <button
                 type="button"
                 onClick={() => updateParams({ theme: undefined, page: undefined })}
@@ -208,7 +173,17 @@ export default function ArtworkListPage() {
           </div>
         )}
 
-        {items.length === 0 ? (
+        {artworksQuery.isError ? (
+          <div className="mt-10">
+            <LoadError error={artworksQuery.error} onRetry={() => void artworksQuery.refetch()} />
+          </div>
+        ) : artworksQuery.isPending ? (
+          <div className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-3 lg:gap-8">
+            {Array.from({ length: 6 }, (_, i) => (
+              <Skeleton key={i} className="h-96 w-full rounded-xl" />
+            ))}
+          </div>
+        ) : items.length === 0 ? (
           <div className="mt-10 rounded-xl border border-dashed border-border bg-card p-10 text-center">
             <h2 className="font-serif text-xl font-semibold">Chưa tìm thấy tác phẩm phù hợp</h2>
             <p className="mt-2 text-sm text-muted-foreground">
@@ -226,36 +201,14 @@ export default function ArtworkListPage() {
               ))}
             </div>
 
-            {totalPages > 1 && (
-              <nav
-                aria-label="Phân trang bộ sưu tập"
-                className="mt-12 flex items-center justify-between border-t border-border pt-7"
-              >
-                <p className="text-xs font-medium text-muted-foreground tabular-nums">
-                  Trang <strong>{page}</strong> / {totalPages} · {totalCount} tác phẩm
-                </p>
-                <div className="flex items-center gap-2.5">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={page <= 1}
-                    onClick={() => updateParams({ page: String(page - 1) })}
-                  >
-                    <ChevronLeft className="size-4" aria-hidden="true" />
-                    Trang trước
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={page >= totalPages}
-                    onClick={() => updateParams({ page: String(page + 1) })}
-                  >
-                    Trang sau
-                    <ChevronRight className="size-4" aria-hidden="true" />
-                  </Button>
-                </div>
-              </nav>
-            )}
+            <Pagination
+              page={page}
+              totalPages={totalPages}
+              total={totalCount}
+              onPageChange={(next) => updateParams({ page: next === 1 ? undefined : String(next) })}
+              label="bộ sưu tập"
+              unit="tác phẩm"
+            />
           </>
         )}
       </div>

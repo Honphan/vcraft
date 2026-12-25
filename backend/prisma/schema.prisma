@@ -1,6 +1,5 @@
 // vCraft — tranh Đông Hồ
-// Thiết kế 16 bảng: docs/database/ERD-v1.drawio và docs/database/DB_DESIGN.md.
-// Giữ quy ước 14 bảng hiện có, bổ sung đơn mua trực tiếp độc lập với RFQ.
+// 18 bảng, sơ đồ và giải thích: docs/03-co-so-du-lieu.md
 // Quy ước: model PascalCase, field camelCase, @@map / @map về snake_case trong DB.
 // CHECK cho tồn kho, số lượng và tiền nằm trong migration 20261207000100_numeric_constraints.
 // Prisma chưa biểu diễn CHECK trong schema: triển khai bằng migrate deploy, không dùng db push.
@@ -88,6 +87,7 @@ enum BidStatus {
   ACCEPTED
   REJECTED
   WITHDRAWN
+  CANCELLED
 
   @@map("bid_status")
 }
@@ -148,6 +148,10 @@ model User {
   rfqs              Rfq[]
   orders            Order[]
 
+  verifiedCertificates WorkshopCertificate[]
+  requestedRefunds     OrderRefund[]         @relation("RefundRequester")
+  resolvedRefunds      OrderRefund[]         @relation("RefundResolver")
+
   @@map("users")
 }
 
@@ -200,16 +204,19 @@ model Workshop {
   approvalStatus  WorkshopApproval @default(PENDING) @map("approval_status")
   approvedById    String?          @map("approved_by_id") @db.Uuid
   approvedAt      DateTime?        @map("approved_at")
+  /// Lý do BQL từ chối; xóa khi xưởng được duyệt
+  reviewNote      String?          @map("review_note") @db.VarChar(500)
   createdAt       DateTime         @default(now()) @map("created_at")
   updatedAt       DateTime         @updatedAt @map("updated_at")
 
-  owner       User            @relation("WorkshopOwner", fields: [ownerId], references: [id])
-  approvedBy  User?           @relation("WorkshopApprover", fields: [approvedById], references: [id])
-  images      WorkshopImage[]
-  artworks    Artwork[]
-  invitations RfqInvitation[]
-  bids        Bid[]
-  orders      Order[]
+  owner        User                  @relation("WorkshopOwner", fields: [ownerId], references: [id])
+  approvedBy   User?                 @relation("WorkshopApprover", fields: [approvedById], references: [id])
+  images       WorkshopImage[]
+  certificates WorkshopCertificate[]
+  artworks     Artwork[]
+  invitations  RfqInvitation[]
+  bids         Bid[]
+  orders       Order[]
 
   @@index([approvalStatus])
   @@map("workshops")
@@ -230,22 +237,43 @@ model WorkshopImage {
   @@map("workshop_images")
 }
 
+/// Chứng nhận chất lượng do xưởng khai; chỉ hiện công khai sau khi BQL xác minh.
+model WorkshopCertificate {
+  id           String    @id @default(uuid()) @db.Uuid
+  workshopId   String    @map("workshop_id") @db.Uuid
+  name         String    @db.VarChar(200)
+  issuer       String    @db.VarChar(200)
+  issuedOn     DateTime? @map("issued_on") @db.Date
+  imageKey     String?   @unique @map("image_key") @db.VarChar(220)
+  imageUrl     String?   @map("image_url") @db.Text
+  verifiedAt   DateTime? @map("verified_at")
+  verifiedById String?   @map("verified_by_id") @db.Uuid
+  createdAt    DateTime  @default(now()) @map("created_at")
+
+  workshop   Workshop @relation(fields: [workshopId], references: [id], onDelete: Cascade)
+  verifiedBy User?    @relation(fields: [verifiedById], references: [id])
+
+  @@index([workshopId])
+  @@map("workshop_certificates")
+}
+
 model Artwork {
-  id            String        @id @default(uuid()) @db.Uuid
-  workshopId    String        @map("workshop_id") @db.Uuid
-  slug          String        @unique @db.VarChar(180)
-  title         String        @db.VarChar(240)
-  theme         String?       @db.VarChar(120)
-  story         String?       @db.Text
-  paperType     String?       @map("paper_type") @db.VarChar(120)
-  technique     String?       @db.VarChar(160)
-  displayPrice  Decimal?      @map("display_price") @db.Decimal(14, 2)
-  saleEnabled   Boolean       @default(false) @map("sale_enabled")
-  stockQuantity Int           @default(0) @map("stock_quantity")
-  coverUrl      String?       @map("cover_url") @db.Text
-  status        ArtworkStatus @default(DRAFT)
-  createdAt     DateTime      @default(now()) @map("created_at")
-  updatedAt     DateTime      @updatedAt @map("updated_at")
+  id               String        @id @default(uuid()) @db.Uuid
+  workshopId       String        @map("workshop_id") @db.Uuid
+  slug             String        @unique @db.VarChar(180)
+  title            String        @db.VarChar(240)
+  theme            String?       @db.VarChar(120)
+  story            String?       @db.Text
+  paperType        String?       @map("paper_type") @db.VarChar(120)
+  technique        String?       @db.VarChar(160)
+  displayPrice     Decimal?      @map("display_price") @db.Decimal(14, 2)
+  saleEnabled      Boolean       @default(false) @map("sale_enabled")
+  stockQuantity    Int           @default(0) @map("stock_quantity")
+  coverUrl         String?       @map("cover_url") @db.Text
+  status           ArtworkStatus @default(DRAFT)
+  firstPublishedAt DateTime?     @map("first_published_at")
+  createdAt        DateTime      @default(now()) @map("created_at")
+  updatedAt        DateTime      @updatedAt @map("updated_at")
 
   workshop   Workshop          @relation(fields: [workshopId], references: [id], onDelete: Cascade)
   images     ArtworkImage[]
@@ -286,7 +314,8 @@ model ProductionBatch {
   createdAt     DateTime    @default(now()) @map("created_at")
   updatedAt     DateTime    @updatedAt @map("updated_at")
 
-  artwork Artwork          @relation(fields: [artworkId], references: [id], onDelete: Cascade)
+  /// Restrict: mã QR đã in phải luôn mở được, nên không xóa tranh đã có lô.
+  artwork Artwork          @relation(fields: [artworkId], references: [id], onDelete: Restrict)
   steps   ProductionStep[]
 
   @@index([artworkId])
@@ -311,7 +340,7 @@ model ProductionStep {
 }
 
 model ProductionStepImage {
-  legacyUrl         String? @map("legacy_url") @db.Text @ignore
+  legacyUrl          String? @map("legacy_url") @ignore @db.Text
   id                 String  @id @default(uuid()) @db.Uuid
   stepId             String  @map("step_id") @db.Uuid
   cloudinaryPublicId String  @unique @map("cloudinary_public_id") @db.VarChar(220)
@@ -328,25 +357,26 @@ model ProductionStepImage {
 // ───────────────────── 04. BÁO GIÁ ─────────────────────
 
 model Rfq {
-  id                String    @id @default(uuid()) @db.Uuid
-  buyerId           String    @map("buyer_id") @db.Uuid
-  artworkId         String?   @map("artwork_id") @db.Uuid
-  title             String    @db.VarChar(240)
-  description       String?   @db.Text
-  quantity          Int
-  requiredDate      DateTime? @map("required_date") @db.Date
-  deliveryAddress   String?   @map("delivery_address") @db.VarChar(400)
-  legacyReferenceImageUrl String? @map("legacy_reference_image_url") @db.Text @ignore
-  referenceImagePublicId String? @map("reference_image_public_id") @db.VarChar(220)
-  referenceImageUrl String?   @map("reference_image_url") @db.Text
-  status            RfqStatus @default(DRAFT)
+  id                      String    @id @default(uuid()) @db.Uuid
+  buyerId                 String    @map("buyer_id") @db.Uuid
+  artworkId               String?   @map("artwork_id") @db.Uuid
+  title                   String    @db.VarChar(240)
+  description             String?   @db.Text
+  quantity                Int
+  requiredDate            DateTime? @map("required_date") @db.Date
+  deliveryAddress         String?   @map("delivery_address") @db.VarChar(400)
+  legacyReferenceImageUrl String?   @map("legacy_reference_image_url") @ignore @db.Text
+  referenceImagePublicId  String?   @map("reference_image_public_id") @db.VarChar(220)
+  referenceImageUrl       String?   @map("reference_image_url") @db.Text
+  status                  RfqStatus @default(DRAFT)
   /// Optimistic lock: mọi lần đổi trạng thái phải kèm version hiện tại
-  version           Int       @default(0)
-  sentAt            DateTime? @map("sent_at")
-  acceptedAt        DateTime? @map("accepted_at")
-  deliveredAt       DateTime? @map("delivered_at")
-  createdAt         DateTime  @default(now()) @map("created_at")
-  updatedAt         DateTime  @updatedAt @map("updated_at")
+  version                 Int       @default(0)
+  sentAt                  DateTime? @map("sent_at")
+  acceptedAt              DateTime? @map("accepted_at")
+  deliveredAt             DateTime? @map("delivered_at")
+  cancelReason            String?   @map("cancel_reason") @db.VarChar(500)
+  createdAt               DateTime  @default(now()) @map("created_at")
+  updatedAt               DateTime  @updatedAt @map("updated_at")
 
   buyer       User            @relation(fields: [buyerId], references: [id])
   artwork     Artwork?        @relation(fields: [artworkId], references: [id], onDelete: SetNull)
@@ -420,7 +450,7 @@ model Order {
   receiverPhone      String        @map("receiver_phone") @db.VarChar(30)
   deliveryAddress    String        @map("delivery_address") @db.VarChar(400)
   note               String?       @db.Text
-  /// Snapshot phí giao hàng: đơn mới 30.000 VND; dữ liệu trước D6 giữ phí lịch sử.
+  /// Snapshot phí giao hàng: đơn mới 30.000 VND; đơn cũ giữ phí lúc đặt.
   shippingFee        Decimal       @default(30000) @map("shipping_fee") @db.Decimal(14, 2)
   totalAmount        Decimal       @map("total_amount") @db.Decimal(14, 2)
   status             OrderStatus   @default(PENDING)
@@ -432,14 +462,16 @@ model Order {
   idempotencyKey     String?       @map("idempotency_key") @db.VarChar(128)
   requestFingerprint String?       @map("request_fingerprint") @db.Char(64)
   confirmedAt        DateTime?     @map("confirmed_at")
+  /// Mỗi mã giao dịch chỉ xác nhận được một đơn; COD để null.
+  paymentReference   String?       @unique @map("payment_reference") @db.VarChar(160)
   paidAt             DateTime?     @map("paid_at")
   cancelledAt        DateTime?     @map("cancelled_at")
   cancelReason       String?       @map("cancel_reason") @db.VarChar(500)
   createdAt          DateTime      @default(now()) @map("created_at")
   updatedAt          DateTime      @updatedAt @map("updated_at")
 
-  buyer    User        @relation(fields: [buyerId], references: [id], onDelete: Restrict)
-  workshop Workshop    @relation(fields: [workshopId], references: [id], onDelete: Restrict)
+  buyer    User          @relation(fields: [buyerId], references: [id], onDelete: Restrict)
+  workshop Workshop      @relation(fields: [workshopId], references: [id], onDelete: Restrict)
   items    OrderItem[]
   refunds  OrderRefund[]
 
@@ -452,19 +484,21 @@ model Order {
 
 /// Nhật ký hoàn toàn bộ tiền. Mỗi đơn chỉ có một yêu cầu đang chờ.
 model OrderRefund {
-  id             String    @id @default(uuid()) @db.Uuid
-  orderId        String    @map("order_id") @db.Uuid
-  requestedBy    String    @map("requested_by") @db.Uuid
-  requestedAt    DateTime  @default(now()) @map("requested_at")
-  reason         String    @db.VarChar(500)
-  resolvedBy     String?   @map("resolved_by") @db.Uuid
-  resolvedAt     DateTime? @map("resolved_at")
-  rejection      String?   @db.VarChar(500)
-  reference      String?   @unique @db.VarChar(160)
-  amount         Decimal?  @db.Decimal(14, 2)
-  goodsReturned  Boolean   @default(false) @map("goods_returned")
+  id            String    @id @default(uuid()) @db.Uuid
+  orderId       String    @map("order_id") @db.Uuid
+  requestedBy   String    @map("requested_by") @db.Uuid
+  requestedAt   DateTime  @default(now()) @map("requested_at")
+  reason        String    @db.VarChar(500)
+  resolvedBy    String?   @map("resolved_by") @db.Uuid
+  resolvedAt    DateTime? @map("resolved_at")
+  rejection     String?   @db.VarChar(500)
+  reference     String?   @unique @db.VarChar(160)
+  amount        Decimal?  @db.Decimal(14, 2)
+  goodsReturned Boolean   @default(false) @map("goods_returned")
 
-  order Order @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  order     Order @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  requester User  @relation("RefundRequester", fields: [requestedBy], references: [id], onDelete: Restrict)
+  resolver  User? @relation("RefundResolver", fields: [resolvedBy], references: [id], onDelete: Restrict)
 
   @@index([orderId, requestedAt])
   @@map("order_refunds")

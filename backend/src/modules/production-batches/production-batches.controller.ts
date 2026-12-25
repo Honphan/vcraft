@@ -12,6 +12,7 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Query,
   StreamableFile,
   UploadedFiles,
   UseInterceptors,
@@ -29,6 +30,7 @@ import {
 import {
   CreateBatchDto,
   CreateStepDto,
+  ListBatchesQueryDto,
   UpdateBatchDto,
   UpdateStepDto,
 } from './dto/production-batches.dto.js';
@@ -46,8 +48,11 @@ export class ProductionBatchesController {
   ) {}
 
   @Get()
-  listMine(@CurrentUser('id') userId: string) {
-    return this.batches.listMine(userId);
+  listMine(
+    @CurrentUser('id') userId: string,
+    @Query() query: ListBatchesQueryDto,
+  ) {
+    return this.batches.listMine(userId, query);
   }
 
   @Post()

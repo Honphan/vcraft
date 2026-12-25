@@ -1,3 +1,4 @@
+import { LimitRequests } from '../../common/guards/rate-limit.guard.js';
 import { ApiImageUpload } from '../../storage/upload-api.js';
 import {
   Body,
@@ -8,6 +9,8 @@ import {
   UseInterceptors,
   Get,
   Header,
+  HttpCode,
+  HttpStatus,
   Param,
   ParseUUIDPipe,
   Patch,
@@ -20,13 +23,16 @@ import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
 import { Roles } from '../../common/decorators/roles.decorator.js';
 import type { AuthUser } from '../../common/types/auth-user.js';
-import { UserRole } from '../../generated/prisma/enums.js';
+import { RfqStatus, UserRole } from '../../generated/prisma/enums.js';
 import {
   ChangeRfqStatusDto,
   CreateRfqDto,
+  CreateRfqsDto,
+  InviteWorkshopsDto,
   ListRfqsQueryDto,
   SendRfqDto,
   UpdateRfqDto,
+  VersionedDto,
 } from './dto/rfqs.dto.js';
 import { RfqsService } from './rfqs.service.js';
 
@@ -38,8 +44,16 @@ export class RfqsController {
 
   @Roles(UserRole.BUYER)
   @Post()
+  @LimitRequests('rfq')
   create(@CurrentUser('id') userId: string, @Body() dto: CreateRfqDto) {
     return this.rfqs.create(userId, dto);
+  }
+
+  @Roles(UserRole.BUYER)
+  @Post('bulk')
+  @LimitRequests('rfq')
+  createMany(@CurrentUser('id') userId: string, @Body() dto: CreateRfqsDto) {
+    return this.rfqs.createMany(userId, dto);
   }
 
   @Roles(UserRole.BUYER)
@@ -124,12 +138,27 @@ export class RfqsController {
 
   @Roles(UserRole.BUYER)
   @Post(':id/send')
+  @LimitRequests('rfq')
   send(
     @CurrentUser('id') userId: string,
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: SendRfqDto,
   ) {
     return this.rfqs.send(userId, id, dto);
+  }
+
+  @Roles(UserRole.BUYER)
+  @Post(':id/complete')
+  @HttpCode(HttpStatus.OK)
+  complete(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: VersionedDto,
+  ) {
+    return this.rfqs.changeStatus(user, id, {
+      version: dto.version,
+      status: RfqStatus.DELIVERED,
+    });
   }
 
   @Roles(UserRole.BUYER, UserRole.ADMIN)
@@ -140,5 +169,28 @@ export class RfqsController {
     @Body() dto: ChangeRfqStatusDto,
   ) {
     return this.rfqs.changeStatus(user, id, dto);
+  }
+}
+
+/** BQL theo dõi và điều phối đơn sỉ của cả làng. */
+@ApiTags('admin / rfqs')
+@ApiBearerAuth()
+@Roles(UserRole.ADMIN)
+@Controller('admin/rfqs')
+export class AdminRfqsController {
+  constructor(private readonly rfqs: RfqsService) {}
+
+  @Get()
+  list(@Query() query: ListRfqsQueryDto) {
+    return this.rfqs.listForAdmin(query);
+  }
+
+  @Post(':id/invitations')
+  invite(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: InviteWorkshopsDto,
+  ) {
+    return this.rfqs.invite(user, id, dto);
   }
 }

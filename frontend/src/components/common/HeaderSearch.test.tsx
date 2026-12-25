@@ -41,6 +41,8 @@ describe('HeaderSearch', () => {
           paperType: 'Giấy điệp',
           technique: null,
           displayPrice: '550000.00',
+          saleEnabled: true,
+          stockQuantity: 10,
           coverUrl: null,
           status: 'PUBLISHED',
           createdAt: '2026-11-01T00:00:00Z',
@@ -64,7 +66,7 @@ describe('HeaderSearch', () => {
     expect(listSpy).toHaveBeenCalledWith({ q: 'ngoai', limit: 5 })
   })
 
-  it('tự fallback về showcase khi API tìm kiếm lỗi (offline)', async () => {
+  it('báo chưa tìm được khi API lỗi, không hiện tranh mẫu', async () => {
     vi.spyOn(artworksApi, 'list').mockRejectedValue(new Error('Network offline'))
 
     renderSearch()
@@ -72,8 +74,7 @@ describe('HeaderSearch', () => {
     fireEvent.focus(input)
     fireEvent.change(input, { target: { value: 'dam cuoi' } })
 
-    expect(
-      await screen.findByText('Đám cưới chuột', {}, { timeout: 2000 }),
-    ).toBeInTheDocument()
+    expect(await screen.findByText(/Chưa tìm được/, {}, { timeout: 2000 })).toBeInTheDocument()
+    expect(screen.queryByText('Đám cưới chuột')).not.toBeInTheDocument()
   })
 })

@@ -1,13 +1,15 @@
 import { Link } from 'react-router-dom'
 import { PageHeader } from '@/components/common/PageHeader'
-import { QueryState } from '@/components/common/QueryState'
-import { StatusBadge } from '@/components/common/StatusBadge'
 import { Button } from '@/components/ui/button'
-import { formatDate } from '@/lib/format'
+import { usePageParam } from '@/hooks/usePageParam'
+import { RfqList } from '../components/RfqList'
 import { useMyRfqs } from '../hooks'
 
+const PAGE_SIZE = 20
+
 export default function MyRfqsPage() {
-  const rfqs = useMyRfqs({ limit: 50 })
+  const { page, setPage } = usePageParam()
+  const rfqs = useMyRfqs({ page, limit: PAGE_SIZE })
 
   return (
     <>
@@ -20,26 +22,7 @@ export default function MyRfqsPage() {
           </Button>
         }
       />
-      <QueryState query={rfqs} isEmpty={(d) => d.items.length === 0} empty="Bạn chưa tạo yêu cầu báo giá nào">
-        {(data) => (
-          <ul className="divide-y rounded-lg border">
-            {data.items.map((r) => (
-              <li key={r.id}>
-                <Link to={`/buyer/rfqs/${r.id}`} className="flex flex-wrap items-center gap-4 p-4 hover:bg-muted/30">
-                  <div className="min-w-0 flex-1">
-                    <p className="font-medium">{r.title}</p>
-                    <p className="text-sm text-muted-foreground">
-                      {r.quantity.toLocaleString('vi-VN')} bản · cần trước {formatDate(r.requiredDate)} ·{' '}
-                      {r._count?.bids ?? 0} báo giá
-                    </p>
-                  </div>
-                  <StatusBadge status={r.status} />
-                </Link>
-              </li>
-            ))}
-          </ul>
-        )}
-      </QueryState>
+      <RfqList query={rfqs} basePath="/buyer/rfqs" empty="Bạn chưa tạo yêu cầu báo giá nào" onPageChange={setPage} />
     </>
   )
 }

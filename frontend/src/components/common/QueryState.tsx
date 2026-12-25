@@ -1,5 +1,6 @@
 import type { UseQueryResult } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
+import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { getErrorMessage } from '@/lib/api-client'
 
@@ -23,16 +24,27 @@ export function QueryState<T>({ query, isEmpty, empty, children }: QueryStatePro
     )
   }
   if (query.isError) {
-    return (
-      <p role="alert" className="rounded-md border border-destructive/30 bg-destructive/10 p-4 text-destructive">
-        {getErrorMessage(query.error)}
-      </p>
-    )
+    return <LoadError error={query.error} onRetry={() => void query.refetch()} />
   }
   if (isEmpty?.(query.data)) {
     return <EmptyState>{empty ?? 'Chưa có dữ liệu'}</EmptyState>
   }
   return <>{children(query.data)}</>
+}
+
+/** Lỗi tải dữ liệu kèm nút thử lại. */
+export function LoadError({ error, onRetry }: { error: unknown; onRetry: () => void }) {
+  return (
+    <div
+      role="alert"
+      className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-destructive/30 bg-destructive/10 p-4 text-destructive"
+    >
+      <p>{getErrorMessage(error)}</p>
+      <Button type="button" variant="outline" size="sm" onClick={onRetry}>
+        Thử lại
+      </Button>
+    </div>
+  )
 }
 
 export function EmptyState({ children }: { children: ReactNode }) {

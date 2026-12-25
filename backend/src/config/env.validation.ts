@@ -1,3 +1,4 @@
+import { isPublicDeployment, securityConfig } from './security.js';
 import { plainToInstance } from 'class-transformer';
 import {
   IsIn,
@@ -89,6 +90,13 @@ export function validateEnv(config: Record<string, unknown>) {
       .join('\n  ');
     throw new Error(`Biến môi trường không hợp lệ:\n  ${details}`);
   }
+  if (isPublicDeployment(config)) {
+    const secrets = [validated.JWT_ACCESS_SECRET, validated.JWT_REFRESH_SECRET];
+    if (secrets.some((s) => /change-me/i.test(s)) || secrets[0] === secrets[1])
+      throw new Error(
+        'Triển khai thật cần đặt JWT_ACCESS_SECRET và JWT_REFRESH_SECRET riêng, khác nhau và khác giá trị mẫu',
+      );
+  }
   if (validated.STORAGE_DRIVER === 'cloudinary') {
     const missing = [
       !validated.CLOUDINARY_CLOUD_NAME?.trim() && 'CLOUDINARY_CLOUD_NAME',
@@ -101,5 +109,6 @@ export function validateEnv(config: Record<string, unknown>) {
       );
     }
   }
+  securityConfig(config);
   return config;
 }

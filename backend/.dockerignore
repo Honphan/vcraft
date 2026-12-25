@@ -3,6 +3,7 @@ dist
 coverage
 src/generated
 uploads
+private-uploads
 *.tsbuildinfo
 *.log
 .env

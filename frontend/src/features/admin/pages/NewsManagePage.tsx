@@ -1,30 +1,22 @@
 import { Trash2 } from 'lucide-react'
-import { useState } from 'react'
 import { toast } from 'sonner'
+import { ConfirmDialog } from '@/components/common/ConfirmDialog'
 import { PageHeader } from '@/components/common/PageHeader'
+import { Pagination } from '@/components/common/Pagination'
 import { QueryState } from '@/components/common/QueryState'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { useAdminNews, useDeleteNews, useTogglePublishNews } from '@/features/news/hooks'
+import { usePageParam } from '@/hooks/usePageParam'
 import { getErrorMessage } from '@/lib/api-client'
 import { formatDate } from '@/lib/format'
 import { NewsFormDialog } from '../components/NewsFormDialog'
 
 export default function NewsManagePage() {
-  const news = useAdminNews({ limit: 50 })
+  const { page, setPage } = usePageParam()
+  const news = useAdminNews({ page, limit: 20 })
   const toggle = useTogglePublishNews()
   const remove = useDeleteNews()
-  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null)
-
-  async function handleDelete(id: string) {
-    try {
-      await remove.mutateAsync(id)
-      setConfirmDeleteId(null)
-      toast.success('Đã xoá bài tin')
-    } catch (err) {
-      toast.error(getErrorMessage(err))
-    }
-  }
 
   return (
     <>
@@ -35,10 +27,9 @@ export default function NewsManagePage() {
       />
       <QueryState query={news} isEmpty={(d) => d.items.length === 0} empty="Chưa có tin nào">
         {(data) => (
-          <ul className="divide-y rounded-lg border bg-card">
-            {data.items.map((n) => {
-              const isConfirming = confirmDeleteId === n.id
-              return (
+          <>
+            <ul className="divide-y rounded-lg border bg-card">
+              {data.items.map((n) => (
                 <li key={n.id} className="flex flex-wrap items-center gap-4 p-4">
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
@@ -70,42 +61,36 @@ export default function NewsManagePage() {
                       {n.isPublished ? 'Gỡ xuống' : 'Đăng'}
                     </Button>
 
-                    {isConfirming ? (
-                      <div className="flex items-center gap-1.5">
-                        <Button
-                          size="sm"
-                          variant="destructive"
-                          disabled={remove.isPending}
-                          onClick={() => void handleDelete(n.id)}
-                        >
-                          Xác nhận xoá
-                        </Button>
+                    <ConfirmDialog
+                      trigger={
                         <Button
                           size="sm"
                           variant="ghost"
-                          disabled={remove.isPending}
-                          onClick={() => setConfirmDeleteId(null)}
+                          className="text-muted-foreground hover:text-destructive"
+                          aria-label={`Xoá bài tin ${n.title}`}
                         >
-                          Huỷ
+                          <Trash2 className="size-3.5" aria-hidden="true" />
+                          Xoá
                         </Button>
-                      </div>
-                    ) : (
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        className="text-muted-foreground hover:text-destructive"
-                        aria-label={`Xoá bài tin ${n.title}`}
-                        onClick={() => setConfirmDeleteId(n.id)}
-                      >
-                        <Trash2 className="size-3.5" aria-hidden="true" />
-                        Xoá
-                      </Button>
-                    )}
+                      }
+                      title={`Xoá bài “${n.title}”?`}
+                      description="Bài tin sẽ bị xoá hẳn. Nếu chỉ muốn ẩn, hãy chọn Gỡ xuống."
+                      confirmLabel="Xác nhận xoá"
+                      onConfirm={() => remove.mutateAsync(n.id).then(() => toast.success('Đã xoá bài tin'))}
+                    />
                   </div>
                 </li>
-              )
-            })}
-          </ul>
+              ))}
+            </ul>
+            <Pagination
+              page={data.meta.page}
+              totalPages={data.meta.totalPages}
+              total={data.meta.total}
+              onPageChange={setPage}
+              label="tin tức"
+              unit="bài"
+            />
+          </>
         )}
       </QueryState>
     </>

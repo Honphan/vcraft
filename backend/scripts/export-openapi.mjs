@@ -8,6 +8,7 @@ import request from 'supertest';
 // Không gọi app.init(), không kết nối PostgreSQL hoặc khởi chạy worker.
 Object.assign(process.env, {
   NODE_ENV: 'test',
+  CORS_ORIGIN: 'https://frontend.example.com',
   DATABASE_URL: 'postgresql://localhost/export_test',
   JWT_ACCESS_SECRET: randomUUID(),
   JWT_REFRESH_SECRET: randomUUID(),
@@ -53,7 +54,7 @@ try {
   assert.equal(
     operations.filter((op) => op.requestBody?.content['multipart/form-data'])
       .length,
-    6,
+    7,
   );
   assert.deepEqual(
     body.paths['/api/batches/{id}/steps/{stepId}/images'].post['x-roles'],
@@ -64,14 +65,12 @@ try {
     ['/api/workshops/me/images', 10],
     ['/api/batches/{id}/steps/{stepId}/images', 6],
   ]) {
-    const form = body.paths[path].post.requestBody.content['multipart/form-data'];
+    const form =
+      body.paths[path].post.requestBody.content['multipart/form-data'];
     assert.equal(form.schema.properties.images.maxItems, limit);
   }
-  await writeFile(
-    new URL('../docs/openapi.yaml', import.meta.url),
-    text,
-  );
-  const contract = new URL('../docs/API_CONTRACT.md', import.meta.url);
+  await writeFile(new URL('../../docs/openapi.yaml', import.meta.url), text);
+  const contract = new URL('../../docs/04-api.md', import.meta.url);
   const markdown = await readFile(contract, 'utf8');
   const rows = [
     '| HTTP | Đường dẫn | Quyền | Dữ liệu | Thành công |',
@@ -82,11 +81,15 @@ try {
       const content = op.requestBody?.content;
       const input =
         content?.['application/json']?.schema.$ref?.split('/').pop() ??
-        content?.['multipart/form-data']?.schema.required.join(', ') ??
+        content?.['multipart/form-data']?.schema.required?.join(', ') ??
         '—';
       const roles =
         op['x-roles']?.join(', ') ??
-        (op.security?.length ? 'JWT' : 'Công khai');
+        (op.security?.some((s) => s.session)
+          ? 'Cookie'
+          : op.security?.length
+            ? 'JWT'
+            : 'Công khai');
       const success = Object.keys(op.responses)
         .filter((code) => code.startsWith('2'))
         .join(', ');

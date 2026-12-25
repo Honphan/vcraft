@@ -17,6 +17,7 @@ import {
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { useMyArtworks } from '@/features/artworks/hooks'
+import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import { getErrorMessage } from '@/lib/api-client'
 import { useCreateBatch } from '../hooks'
 import {
@@ -29,7 +30,9 @@ import {
 export function CreateBatchDialog() {
   const [open, setOpen] = useState(false)
   const navigate = useNavigate()
-  const artworks = useMyArtworks()
+  const [search, setSearch] = useState('')
+  const q = useDebouncedValue(search.trim(), 300)
+  const artworks = useMyArtworks({ limit: 50, q: q || undefined }, { enabled: open })
   const create = useCreateBatch()
 
   const {
@@ -47,8 +50,9 @@ export function CreateBatchDialog() {
     },
   })
 
-  const artworkList = artworks.data ?? []
+  const artworkList = artworks.data?.items ?? []
   const hasArtworks = artworkList.length > 0
+  const showSearch = Boolean(q) || (artworks.data?.meta.totalPages ?? 1) > 1
 
   const onSubmit = handleSubmit(async (values) => {
     try {
@@ -78,7 +82,7 @@ export function CreateBatchDialog() {
           </DialogDescription>
         </DialogHeader>
 
-        {artworks.isSuccess && !hasArtworks ? (
+        {artworks.isSuccess && !hasArtworks && !q ? (
           <div className="space-y-4 py-2 text-sm text-muted-foreground">
             <p>Xưởng chưa có tác phẩm nào. Hãy tạo ít nhất một tác phẩm trước khi mở lô sản xuất.</p>
             <Button asChild size="sm">
@@ -89,6 +93,15 @@ export function CreateBatchDialog() {
           </div>
         ) : (
           <form id="create-batch-form" onSubmit={onSubmit} className="grid gap-4" noValidate>
+            {showSearch && (
+              <Input
+                type="search"
+                aria-label="Lọc danh sách tác phẩm"
+                placeholder="Gõ tên tranh để lọc danh sách…"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+            )}
             <FormField id="batch-artwork" label="Tác phẩm" error={errors.artworkId?.message}>
               <select
                 id="batch-artwork"

@@ -6,6 +6,8 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { paginate } from '../../common/dto/paginated-response.js';
+import { openWorkshop } from '../../common/utils/open-workshop.js';
+import { searchIds } from '../../common/utils/search.js';
 import { uniqueSlug } from '../../common/utils/slugify.js';
 import { Prisma } from '../../generated/prisma/client.js';
 import { UserStatus, WorkshopApproval } from '../../generated/prisma/enums.js';
@@ -13,11 +15,34 @@ import { PrismaService } from '../../prisma/prisma.service.js';
 import { ImageProcessingService } from '../../storage/image-processing.service.js';
 import type {
   AdminListWorkshopsQueryDto,
+  CreateCertificateDto,
   CreateWorkshopDto,
   ListWorkshopsQueryDto,
   ReviewWorkshopDto,
   UpdateWorkshopDto,
 } from './dto/workshops.dto.js';
+
+const MAX_CERTIFICATES = 10;
+
+/** Trường nội bộ, không trả ra trang công khai. */
+const internalFields = {
+  approvedById: true,
+  reviewNote: true,
+} satisfies Prisma.WorkshopOmit;
+
+const certificateSelect = {
+  id: true,
+  name: true,
+  issuer: true,
+  issuedOn: true,
+  imageUrl: true,
+  verifiedAt: true,
+} satisfies Prisma.WorkshopCertificateSelect;
+
+const ownCertificates = {
+  select: certificateSelect,
+  orderBy: { createdAt: 'asc' },
+} satisfies Prisma.Workshop$certificatesArgs;
 
 @Injectable()
 export class WorkshopsService {
@@ -30,15 +55,16 @@ export class WorkshopsService {
 
   async listPublic(query: ListWorkshopsQueryDto) {
     const where: Prisma.WorkshopWhereInput = {
-      approvalStatus: WorkshopApproval.APPROVED,
+      ...openWorkshop,
       ...(query.visiting && { visitingEnabled: query.visiting === 'true' }),
-      ...(query.q && { name: { contains: query.q, mode: 'insensitive' } }),
+      id: await this.searchByName(query.q),
     };
     const [items, total] = await this.prisma.$transaction([
       this.prisma.workshop.findMany({
         where,
+        omit: internalFields,
         include: { images: { orderBy: { sortOrder: 'asc' }, take: 1 } },
-        orderBy: { name: 'asc' },
+        orderBy: [{ name: 'asc' }, { id: 'asc' }],
         skip: query.skip,
         take: query.limit,
       }),
@@ -51,7 +77,7 @@ export class WorkshopsService {
   mapPins() {
     return this.prisma.workshop.findMany({
       where: {
-        approvalStatus: WorkshopApproval.APPROVED,
+        ...openWorkshop,
         latitude: { not: null },
         longitude: { not: null },
       },
@@ -75,18 +101,37 @@ export class WorkshopsService {
 
   async findBySlug(slug: string) {
     const workshop = await this.prisma.workshop.findFirst({
-      where: { slug, approvalStatus: WorkshopApproval.APPROVED },
+      where: { slug, ...openWorkshop },
+      omit: internalFields,
       include: {
         owner: { select: { fullName: true } },
         images: { orderBy: { sortOrder: 'asc' } },
+        certificates: {
+          ...ownCertificates,
+          where: { verifiedAt: { not: null } },
+        },
         artworks: {
           where: { status: 'PUBLISHED' },
+          include: {
+            batches: {
+              where: { publicVisible: true },
+              select: { batchCode: true, status: true, completedAt: true },
+              orderBy: { createdAt: 'desc' },
+              take: 1,
+            },
+          },
           orderBy: { createdAt: 'desc' },
         },
       },
     });
     if (!workshop) throw new NotFoundException('Không tìm thấy xưởng');
     return workshop;
+  }
+
+  private searchByName(q?: string) {
+    return searchIds(this.prisma, q, Prisma.sql`workshops t`, [
+      Prisma.sql`t.name`,
+    ]);
   }
 
   // ───────────── Artisan (xưởng của tôi) ─────────────
@@ -105,7 +150,10 @@ export class WorkshopsService {
   findMine(ownerId: string) {
     return this.prisma.workshop.findUnique({
       where: { ownerId },
-      include: { images: { orderBy: { sortOrder: 'asc' } } },
+      include: {
+        images: { orderBy: { sortOrder: 'asc' } },
+        certificates: ownCertificates,
+      },
     });
   }
 
@@ -123,6 +171,104 @@ export class WorkshopsService {
     return this.prisma.workshop.update({
       where: { id: workshop.id },
       data: dto,
+    });
+  }
+
+  async resubmit(ownerId: string) {
+    const { id } = await this.requireOwnWorkshop(ownerId);
+    const { count } = await this.prisma.workshop.updateMany({
+      where: { id, approvalStatus: WorkshopApproval.REJECTED },
+      data: { approvalStatus: WorkshopApproval.PENDING },
+    });
+    if (!count)
+      throw new ConflictException('Chỉ gửi duyệt lại được hồ sơ bị từ chối');
+    return this.findMine(ownerId);
+  }
+
+  // ───────────── Chứng nhận chất lượng ─────────────
+
+  async addCertificate(ownerId: string, dto: CreateCertificateDto) {
+    const { id: workshopId } = await this.requireOwnWorkshop(ownerId);
+    return this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM workshops WHERE id=${workshopId}::uuid FOR UPDATE`;
+      if (
+        (await tx.workshopCertificate.count({ where: { workshopId } })) >=
+        MAX_CERTIFICATES
+      )
+        throw new ConflictException(
+          `Mỗi xưởng lưu tối đa ${MAX_CERTIFICATES} chứng nhận`,
+        );
+      return tx.workshopCertificate.create({
+        data: { ...dto, workshopId },
+        select: certificateSelect,
+      });
+    });
+  }
+
+  private async requireOwnCertificate(ownerId: string, id: string) {
+    const certificate = await this.prisma.workshopCertificate.findFirst({
+      where: { id, workshop: { ownerId } },
+      select: { id: true, workshopId: true, imageKey: true },
+    });
+    if (!certificate) throw new NotFoundException('Không tìm thấy chứng nhận');
+    return certificate;
+  }
+
+  /** Đổi ảnh thì BQL phải xác minh lại. */
+  async setCertificateImage(
+    ownerId: string,
+    id: string,
+    file: Express.Multer.File,
+  ) {
+    const { workshopId, imageKey } = await this.requireOwnCertificate(
+      ownerId,
+      id,
+    );
+    const stored = await this.images.storeGalleryImage(
+      await this.images.validateImage(file),
+      `workshops/${workshopId}/certificates`,
+    );
+    const { count } = await this.prisma.workshopCertificate
+      .updateMany({
+        where: { id, imageKey },
+        data: {
+          imageKey: stored.key,
+          imageUrl: stored.url,
+          verifiedAt: null,
+          verifiedById: null,
+        },
+      })
+      .catch(async (error: unknown) => {
+        await this.images.remove(stored.key);
+        throw error;
+      });
+    if (!count) {
+      await this.images.remove(stored.key);
+      throw new ConflictException('Chứng nhận vừa thay đổi, vui lòng tải lại');
+    }
+    if (imageKey) await this.images.remove(imageKey);
+    return this.prisma.workshopCertificate.findUniqueOrThrow({
+      where: { id },
+      select: certificateSelect,
+    });
+  }
+
+  async removeCertificate(ownerId: string, id: string) {
+    await this.requireOwnCertificate(ownerId, id);
+    const { imageKey } = await this.prisma.workshopCertificate.delete({
+      where: { id },
+    });
+    if (imageKey) await this.images.remove(imageKey);
+  }
+
+  verifyCertificate(adminId: string, id: string, verified: boolean) {
+    return this.prisma.workshopCertificate.update({
+      where: { id },
+      data: {
+        verifiedAt: verified ? new Date() : null,
+        verifiedById: verified ? adminId : null,
+      },
+      select: certificateSelect,
     });
   }
 
@@ -168,7 +314,7 @@ export class WorkshopsService {
   async listForAdmin(query: AdminListWorkshopsQueryDto) {
     const where: Prisma.WorkshopWhereInput = {
       approvalStatus: query.approvalStatus,
-      ...(query.q && { name: { contains: query.q, mode: 'insensitive' } }),
+      id: await this.searchByName(query.q),
     };
     const [items, total] = await this.prisma.$transaction([
       this.prisma.workshop.findMany({
@@ -177,8 +323,10 @@ export class WorkshopsService {
           owner: {
             select: { id: true, email: true, fullName: true, status: true },
           },
+          images: { orderBy: { sortOrder: 'asc' } },
+          certificates: ownCertificates,
         },
-        orderBy: { createdAt: 'desc' },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
         skip: query.skip,
         take: query.limit,
       }),
@@ -196,6 +344,8 @@ export class WorkshopsService {
           approvalStatus: dto.approvalStatus,
           approvedById: adminId,
           approvedAt: new Date(),
+          reviewNote:
+            dto.approvalStatus === WorkshopApproval.REJECTED ? dto.note : null,
         },
       });
       if (dto.approvalStatus === WorkshopApproval.APPROVED) {

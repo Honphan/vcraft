@@ -1,55 +1,37 @@
 import * as React from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowRight, Calendar, Clock, Search, X } from 'lucide-react'
+import { Pagination } from '@/components/common/Pagination'
+import { LoadError } from '@/components/common/QueryState'
 import { Button } from '@/components/ui/button'
-import { NEWS_EXTRA_BY_SLUG, SHOWCASE_NEWS } from '@/data/dongHoShowcase'
+import { Skeleton } from '@/components/ui/skeleton'
+import { NEWS_EXTRA_BY_SLUG } from '@/data/editorial'
 import { useNewsList } from '@/features/news/hooks'
-import { formatDate, normalizeVietnamese } from '@/lib/format'
+import { useDebouncedValue } from '@/hooks/useDebouncedValue'
+import { usePageParam } from '@/hooks/usePageParam'
+import { usePageTitle } from '@/hooks/usePageTitle'
+import { formatDate } from '@/lib/format'
+import { siteImage } from '@/lib/siteImage'
 
-const NEWS_CATEGORIES = [
-  'Tất cả',
-  'Sự kiện làng nghề',
-  'Chuyển đổi số di sản',
-  'Bảo tồn di sản',
-  'Kỹ nghệ & Chất liệu',
-] as const
+const PAGE_SIZE = 10
 
 export default function NewsListPage() {
-  const newsQuery = useNewsList({ limit: 20 })
-  const [selectedCategory, setSelectedCategory] = React.useState<string>('Tất cả')
+  usePageTitle('Tin tức làng nghề')
+  const { page, setPage } = usePageParam()
   const [searchQuery, setSearchQuery] = React.useState('')
+  const q = useDebouncedValue(searchQuery.trim(), 300)
+  const newsQuery = useNewsList({ page, limit: PAGE_SIZE, q: q || undefined })
+  const posts = newsQuery.data?.items ?? []
 
-  const posts = React.useMemo(() => {
-    const live = newsQuery.data?.items
-    return live && live.length > 0 ? live : SHOWCASE_NEWS
-  }, [newsQuery.data])
+  function handleSearch(value: string) {
+    setSearchQuery(value)
+    if (page > 1) setPage(1)
+  }
 
-  const filteredPosts = React.useMemo(() => {
-    const normalizedQ = normalizeVietnamese(searchQuery)
-    return posts.filter((post) => {
-      const extra = NEWS_EXTRA_BY_SLUG[post.slug]
-      const category = extra?.category ?? 'Tin làng nghề'
-      if (selectedCategory !== 'Tất cả' && category !== selectedCategory) {
-        return false
-      }
-      if (!normalizedQ) return true
-      const haystack = [
-        post.title,
-        post.body,
-        category,
-        post.author?.fullName ?? '',
-        ...(extra?.tags ?? []),
-      ]
-        .map(normalizeVietnamese)
-        .join(' ')
-      return haystack.includes(normalizedQ)
-    })
-  }, [posts, selectedCategory, searchQuery])
-
-  const showLead =
-    selectedCategory === 'Tất cả' && !searchQuery.trim() && filteredPosts.length > 0
-  const leadPost = showLead ? filteredPosts[0] : null
-  const gridPosts = showLead ? filteredPosts.slice(1) : filteredPosts
+  // Bài mới nhất được làm nổi bật ở trang đầu
+  const showLead = page === 1 && !q
+  const leadPost = showLead ? posts[0] : undefined
+  const gridPosts = showLead ? posts.slice(1) : posts
 
   return (
     <div className="bg-background py-12 lg:py-16">
@@ -95,16 +77,16 @@ export default function NewsListPage() {
                 id="news-search-input"
                 type="search"
                 value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
+                onChange={(e) => handleSearch(e.target.value)}
                 placeholder="Tìm tin triển lãm, giấy điệp, QR…"
                 className="min-w-0 flex-1 bg-transparent px-2 text-sm text-foreground placeholder:text-muted-foreground/80 focus:outline-none [&::-webkit-search-cancel-button]:hidden"
               />
               {searchQuery && (
                 <button
                   type="button"
-                  onClick={() => setSearchQuery('')}
+                  onClick={() => handleSearch('')}
                   aria-label="Xóa từ khóa lọc tin"
-                  className="flex size-6 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
+                  className="flex size-8 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
                 >
                   <X className="size-3.5" aria-hidden="true" />
                 </button>
@@ -113,44 +95,26 @@ export default function NewsListPage() {
           </div>
         </header>
 
-        {/* Category Filter Stamps */}
-        <div
-          role="group"
-          aria-label="Lọc tin tức theo chuyên mục"
-          className="mt-8 flex flex-wrap items-center gap-2.5"
-        >
-          {NEWS_CATEGORIES.map((category) => {
-            const active = selectedCategory === category
-            return (
-              <button
-                key={category}
-                type="button"
-                aria-pressed={active}
-                onClick={() => setSelectedCategory(category)}
-                className="stamp-filter-btn px-4 py-2 text-sm font-medium"
-              >
-                {category}
-              </button>
-            )
-          })}
-        </div>
-
-        {filteredPosts.length === 0 ? (
+        {newsQuery.isError ? (
+          <div className="mt-10">
+            <LoadError error={newsQuery.error} onRetry={() => void newsQuery.refetch()} />
+          </div>
+        ) : newsQuery.isPending ? (
+          <div className="mt-10 grid gap-7 sm:grid-cols-2 lg:grid-cols-3">
+            {Array.from({ length: 3 }, (_, i) => (
+              <Skeleton key={i} className="h-80 w-full rounded-xl" />
+            ))}
+          </div>
+        ) : posts.length === 0 ? (
           <div className="mt-10 rounded-xl border border-dashed border-border bg-card p-10 text-center">
-            <h2 className="font-serif text-xl font-semibold">Chưa tìm thấy bài viết phù hợp</h2>
-            <p className="mt-2 text-sm text-muted-foreground">
-              Thử chuyển về chuyên mục Tất cả hoặc tìm với từ khóa ngắn hơn.
-            </p>
-            <Button
-              variant="outline"
-              className="mt-5"
-              onClick={() => {
-                setSelectedCategory('Tất cả')
-                setSearchQuery('')
-              }}
-            >
-              Xem toàn bộ tin tức
-            </Button>
+            <h2 className="font-serif text-xl font-semibold">
+              {q ? 'Chưa tìm thấy bài viết phù hợp' : 'Chưa có tin tức nào'}
+            </h2>
+            {q && (
+              <Button variant="outline" className="mt-5" onClick={() => handleSearch('')}>
+                Xem toàn bộ tin tức
+              </Button>
+            )}
           </div>
         ) : (
           <div className="mt-10 space-y-10">
@@ -159,14 +123,14 @@ export default function NewsListPage() {
                 <Link to={`/news/${leadPost.slug}`} className="grid items-stretch lg:grid-cols-12">
                   <div className="overflow-hidden bg-muted lg:col-span-6">
                     <img
-                      src={NEWS_EXTRA_BY_SLUG[leadPost.slug]?.coverUrl ?? '/images/craft/workshop-courtyard.webp'}
+                      src={NEWS_EXTRA_BY_SLUG[leadPost.slug]?.coverUrl ?? siteImage('craft/workshop-courtyard.webp')}
                       alt={leadPost.title}
                       width={800}
                       height={500}
                       className="aspect-[16/10] h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
                     />
                   </div>
-                  <div className="flex flex-col justify-between p-7 sm:p-9 lg:col-span-6">
+                  <div className="flex flex-col justify-between p-5 sm:p-9 lg:col-span-6">
                     <div>
                       <div className="flex flex-wrap items-center gap-3 text-xs font-medium text-muted-foreground">
                         <span className="rounded-full border border-primary/30 bg-primary-soft px-3 py-0.5 font-semibold text-primary">
@@ -219,7 +183,7 @@ export default function NewsListPage() {
                       <Link to={`/news/${post.slug}`} className="flex flex-1 flex-col">
                         <div className="overflow-hidden bg-muted">
                           <img
-                            src={extra?.coverUrl ?? '/images/craft/step-diep-paper.webp'}
+                            src={extra?.coverUrl ?? siteImage('craft/step-diep-paper.webp')}
                             alt={post.title}
                             width={640}
                             height={400}
@@ -262,6 +226,16 @@ export default function NewsListPage() {
                   )
                 })}
               </div>
+            )}
+            {newsQuery.data && (
+              <Pagination
+                page={newsQuery.data.meta.page}
+                totalPages={newsQuery.data.meta.totalPages}
+                total={newsQuery.data.meta.total}
+                onPageChange={setPage}
+                label="tin tức"
+                unit="bài"
+              />
             )}
           </div>
         )}

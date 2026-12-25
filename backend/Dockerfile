@@ -34,7 +34,7 @@ COPY --from=prod-deps /app/package.json ./
 COPY --from=prod-deps /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
 # Thư mục ảnh upload thuộc user node, để volume mount vào vẫn ghi được
-RUN mkdir -p uploads payment-receipts cloudinary-cleanup && chown node:node uploads payment-receipts cloudinary-cleanup && chmod 700 payment-receipts cloudinary-cleanup
+RUN mkdir -p uploads private-uploads payment-receipts cloudinary-cleanup && chown node:node uploads private-uploads payment-receipts cloudinary-cleanup && chmod 700 private-uploads payment-receipts cloudinary-cleanup
 USER node
 EXPOSE 3000
 CMD ["node", "dist/main.js"]

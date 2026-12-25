@@ -1,10 +1,11 @@
 import * as React from 'react'
 import { ArrowRight, Search, X } from 'lucide-react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { ARCHIVAL_META, SHOWCASE_ARTWORKS, getArtworkCoverUrl } from '@/data/dongHoShowcase'
+import { ArtworkThumb } from '@/features/artworks/components/ArtworkThumb'
 import { useArtworks } from '@/features/artworks/hooks'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
-import { formatVnd, imageVariant, normalizeVietnamese } from '@/lib/format'
+import { getStock } from '@/features/artworks/stock'
+import { formatVnd } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import type { Artwork } from '@/types/api'
 
@@ -12,21 +13,6 @@ export interface HeaderSearchProps {
   variant?: 'desktop' | 'mobile'
   onSelect?: () => void
   className?: string
-}
-
-function matchesArtworkQuery(artwork: Artwork, rawQuery: string): boolean {
-  const q = normalizeVietnamese(rawQuery)
-  if (!q) return true
-  const searchable = [
-    artwork.title,
-    artwork.theme ?? '',
-    artwork.paperType ?? '',
-    artwork.story ?? '',
-    artwork.workshop?.name ?? '',
-  ]
-    .map(normalizeVietnamese)
-    .join(' ')
-  return searchable.includes(q)
 }
 
 export function HeaderSearch({
@@ -55,16 +41,7 @@ export function HeaderSearch({
     { enabled: debouncedQuery.length > 0 },
   )
 
-  const suggestions = React.useMemo(() => {
-    if (!debouncedQuery) return []
-    if (artworksQuery.isSuccess) {
-      return artworksQuery.data.items.slice(0, 5)
-    }
-    if (artworksQuery.isError) {
-      return SHOWCASE_ARTWORKS.filter((item) => matchesArtworkQuery(item, debouncedQuery)).slice(0, 5)
-    }
-    return []
-  }, [debouncedQuery, artworksQuery.isSuccess, artworksQuery.isError, artworksQuery.data])
+  const suggestions = (debouncedQuery && artworksQuery.data?.items.slice(0, 5)) || []
 
   const effectiveActiveIndex =
     activeIndex >= 0 && activeIndex < suggestions.length ? activeIndex : -1
@@ -184,6 +161,11 @@ export function HeaderSearch({
           aria-controls={showDropdown ? listId : undefined}
           aria-expanded={showDropdown}
           aria-autocomplete="list"
+          aria-activedescendant={
+            showDropdown && effectiveActiveIndex >= 0
+              ? `${listId}-option-${effectiveActiveIndex}`
+              : undefined
+          }
           className="min-w-0 flex-1 bg-transparent px-2 text-sm text-foreground placeholder:text-muted-foreground/80 focus:outline-none [&::-webkit-search-cancel-button]:hidden"
         />
         {query && (
@@ -195,7 +177,7 @@ export function HeaderSearch({
               inputRef.current?.focus()
             }}
             aria-label="Xóa từ khóa tìm kiếm"
-            className="flex size-6 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
+            className="flex size-8 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
           >
             <X className="size-3.5" aria-hidden="true" />
           </button>
@@ -231,7 +213,13 @@ export function HeaderSearch({
           ) : suggestions.length === 0 ? (
             <div className="px-4 py-5 text-center">
               <p className="text-xs text-muted-foreground">
-                Chưa thấy tranh khớp với “<strong>{trimmedQuery}</strong>”.
+                {artworksQuery.isError ? (
+                  'Chưa tìm được, vui lòng thử lại sau.'
+                ) : (
+                  <>
+                    Chưa thấy tranh khớp với “<strong>{trimmedQuery}</strong>”.
+                  </>
+                )}
               </p>
               <button
                 type="button"
@@ -244,14 +232,16 @@ export function HeaderSearch({
             </div>
           ) : (
             <>
-              <ul className="divide-y divide-border/70">
+              <ul role="listbox" aria-label="Danh sách tranh gợi ý" className="divide-y divide-border/70">
                 {suggestions.map((item, idx) => {
                   const isActive = idx === effectiveActiveIndex
-                  const coverSrc =
-                    imageVariant(item.coverUrl, 'thumb') ?? getArtworkCoverUrl(item)
-                  const dimensions = ARCHIVAL_META[item.slug]?.dimensions ?? '37 × 26 cm'
                   return (
-                    <li key={item.id}>
+                    <li
+                      key={item.id}
+                      id={`${listId}-option-${idx}`}
+                      role="option"
+                      aria-selected={isActive}
+                    >
                       <button
                         type="button"
                         onMouseEnter={() => setActiveIndex(idx)}
@@ -261,20 +251,12 @@ export function HeaderSearch({
                           isActive ? 'bg-muted' : 'hover:bg-muted/70',
                         )}
                       >
-                        <img
-                          src={coverSrc}
-                          alt={item.title}
-                          width={48}
-                          height={36}
-                          className="h-10 w-12 shrink-0 rounded border border-frame-border bg-paper-mat object-contain p-0.5"
-                        />
+                        <ArtworkThumb artwork={item} className="h-10 w-12" />
                         <div className="min-w-0 flex-1">
                           <p className="truncate font-[family-name:var(--font-artwork)] text-sm font-bold text-ink-warm">
                             {item.title}
                           </p>
-                          <p className="truncate font-mono text-[11px] text-muted-foreground">
-                            {dimensions}
-                          </p>
+                          <p className="truncate text-[11px] text-muted-foreground">{getStock(item).label}</p>
                         </div>
                         <span className="shrink-0 font-serif text-xs font-bold text-primary tabular-nums">
                           {formatVnd(item.displayPrice)}

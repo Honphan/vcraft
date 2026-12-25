@@ -1,26 +1,15 @@
 import * as React from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowRight } from 'lucide-react'
+import { QueryState } from '@/components/common/QueryState'
 import { ArtworkCard } from '@/features/artworks/components/ArtworkCard'
-import { HOME_THEME_TABS } from '@/features/home/data/homeContent'
-import type { Artwork } from '@/types/api'
+import { useArtworks } from '@/features/artworks/hooks'
+import { ALL_THEMES, THEME_FILTERS } from '@/features/artworks/themes'
 
-interface FeaturedCollectionSectionProps {
-  artworks: Artwork[]
-  totalCount: number
-}
-
-export function FeaturedCollectionSection({
-  artworks,
-  totalCount,
-}: FeaturedCollectionSectionProps) {
-  const [selectedTheme, setSelectedTheme] = React.useState<string>('Tất cả')
-
-  const filteredArtworks = React.useMemo(() => {
-    const base =
-      selectedTheme === 'Tất cả' ? artworks : artworks.filter((a) => a.theme === selectedTheme)
-    return base.slice(0, 6)
-  }, [artworks, selectedTheme])
+/** `totalCount` là tổng số tranh đang trưng bày, bỏ trống khi chưa tải xong. */
+export function FeaturedCollectionSection({ totalCount }: { totalCount?: number }) {
+  const [selectedTheme, setSelectedTheme] = React.useState<string>(ALL_THEMES)
+  const artworks = useArtworks({ limit: 6, theme: selectedTheme === ALL_THEMES ? undefined : selectedTheme })
 
   return (
     <section id="bo-suu-tap" className="border-y border-border bg-muted py-20 lg:py-28">
@@ -42,7 +31,7 @@ export function FeaturedCollectionSection({
           aria-label="Lọc nhanh theo chủ đề tranh"
           className="mt-8 flex flex-wrap items-center gap-2.5"
         >
-          {HOME_THEME_TABS.map((theme) => {
+          {THEME_FILTERS.map((theme) => {
             const active = selectedTheme === theme
             return (
               <button
@@ -52,16 +41,26 @@ export function FeaturedCollectionSection({
                 aria-pressed={active}
                 className="stamp-filter-btn px-5 py-2 text-sm font-medium"
               >
-                {theme === 'Tất cả' ? `Tất cả (${totalCount})` : theme}
+                {theme === ALL_THEMES && totalCount ? `${theme} (${totalCount})` : theme}
               </button>
             )
           })}
         </div>
 
-        <div className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-3 lg:gap-8">
-          {filteredArtworks.map((artwork) => (
-            <ArtworkCard key={artwork.id} artwork={artwork} />
-          ))}
+        <div className="mt-10">
+          <QueryState
+            query={artworks}
+            isEmpty={(d) => d.items.length === 0}
+            empty="Chưa có tranh nào trong chủ đề này"
+          >
+            {(data) => (
+              <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 lg:gap-8">
+                {data.items.map((artwork) => (
+                  <ArtworkCard key={artwork.id} artwork={artwork} />
+                ))}
+              </div>
+            )}
+          </QueryState>
         </div>
 
         <div className="mt-12 flex justify-center">
@@ -69,7 +68,7 @@ export function FeaturedCollectionSection({
             to="/artworks"
             className="antique-btn antique-btn-outline inline-flex min-h-12 items-center gap-2 rounded-[3px] px-7 py-3.5 text-sm font-medium"
           >
-            Xem toàn bộ {totalCount} tác phẩm &amp; bộ lọc chuyên sâu
+            Xem toàn bộ tác phẩm
             <ArrowRight className="size-4" aria-hidden="true" />
           </Link>
         </div>

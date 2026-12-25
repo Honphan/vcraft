@@ -1,3 +1,8 @@
+import { ConfigService } from '@nestjs/config';
+import type { Express, NextFunction, Request, Response } from 'express';
+import helmet from 'helmet';
+import { RejectNullBytesPipe } from './common/pipes/reject-null-bytes.pipe.js';
+import type { AppConfig } from './config/configuration.js';
 import { ValidationPipe, type INestApplication } from '@nestjs/common';
 import {
   DocumentBuilder,
@@ -19,6 +24,11 @@ export function apiDocument(app: INestApplication): OpenAPIObject {
     )
     .setVersion('1.0')
     .addBearerAuth()
+    .addCookieAuth(
+      'vcraft_refresh',
+      { type: 'apiKey', in: 'cookie' },
+      'session',
+    )
     .build();
   const doc = SwaggerModule.createDocument(app, config);
   for (const schema of Object.values(doc.components?.schemas ?? {})) {
@@ -73,12 +83,19 @@ export function apiDocument(app: INestApplication): OpenAPIObject {
       }
       if (path === '/api/auth/register')
         responses[409] = { description: 'Email đã được đăng ký' };
-      if (op.security?.length) {
+      if (op.security?.some((s) => s.session)) {
+        responses[403] = {
+          description:
+            'Thiếu X-Vcraft-Session, nguồn không hợp lệ hoặc tài khoản bị khóa',
+        };
+      } else if (op.security?.length) {
         responses[401] ??= {
           description:
             'Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò',
         };
-        responses[403] ??= { description: 'Không có quyền thực hiện thao tác' };
+        responses[403] ??= {
+          description: 'Không có quyền, hoặc cần đổi mật khẩu tạm trước',
+        };
       }
       if (path.includes('{'))
         responses[404] ??= {
@@ -110,8 +127,42 @@ export function apiDocument(app: INestApplication): OpenAPIObject {
 }
 
 export function configureApi(app: INestApplication) {
+  const config = app.get(ConfigService);
+  const security = config.getOrThrow<AppConfig['security']>('security');
+  // Swagger UI chạy cùng origin với API nên cũng được gửi yêu cầu thay đổi dữ liệu.
+  const publicUrl = URL.parse(config.get<string>('upload.publicBaseUrl') ?? '');
+  const trusted = new Set([
+    ...security.origins,
+    ...(publicUrl ? [publicUrl.origin] : []),
+  ]);
+  const express = app.getHttpAdapter().getInstance() as Express;
+  if (security.proxyHops) express.set('trust proxy', security.proxyHops);
+  app.use(
+    helmet({
+      // Swagger chỉ có ở môi trường dev và cần script inline.
+      contentSecurityPolicy: docsEnabled() ? false : undefined,
+      // Frontend dev chạy khác cổng vẫn phải tải được ảnh /uploads.
+      crossOriginResourcePolicy: { policy: 'cross-origin' },
+    }),
+  );
+  app.enableCors({ origin: security.origins, credentials: true });
+  app.use((req: Request, res: Response, next: NextFunction) => {
+    const origin = req.headers.origin;
+    if (
+      origin !== undefined &&
+      !trusted.has(origin) &&
+      !['GET', 'HEAD', 'OPTIONS'].includes(req.method)
+    ) {
+      res
+        .status(403)
+        .json({ statusCode: 403, message: 'Nguồn yêu cầu không được phép' });
+      return;
+    }
+    next();
+  });
   app.setGlobalPrefix('api');
   app.useGlobalPipes(
+    new RejectNullBytesPipe(),
     new ValidationPipe({
       whitelist: true,
       forbidNonWhitelisted: true,

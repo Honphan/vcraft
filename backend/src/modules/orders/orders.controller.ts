@@ -195,6 +195,13 @@ export class OrdersController {
     return this.orders.requestRefund(user, id, dto.reason);
   }
 
+  @Get('admin/orders')
+  @Roles(UserRole.ADMIN)
+  @Header('Cache-Control', 'private, no-store')
+  listAll(@CurrentUser() user: AuthUser, @Query() query: ListOrdersQueryDto) {
+    return this.orders.list(user, query);
+  }
+
   @Get('admin/orders/refunds')
   @Roles(UserRole.ADMIN)
   @Header('Cache-Control', 'private, no-store')

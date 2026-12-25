@@ -4,6 +4,7 @@ import { Eye, EyeOff, QrCode, Send, ShieldCheck } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { cn } from '@/lib/utils'
+import { siteImage } from '@/lib/siteImage'
 
 interface AuthShellProps {
   mode: 'login' | 'register'
@@ -66,7 +67,7 @@ export function AuthShell({
             <div className="rounded-xl border border-hoe/40 bg-paper-mat p-2.5 shadow-[0_18px_36px_rgba(0,0,0,0.35)]">
               <div className="overflow-hidden rounded-lg border-2 border-primary bg-background">
                 <img
-                  src="/images/artworks/ga-dai-cat.webp"
+                  src={siteImage('artworks/ga-dai-cat.webp')}
                   alt="Tranh dân gian Đông Hồ Gà Đại Cát trên nền giấy điệp"
                   width={500}
                   height={684}

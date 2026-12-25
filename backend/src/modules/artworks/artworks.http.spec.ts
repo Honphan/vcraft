@@ -185,7 +185,10 @@ describe('Artwork management HTTP contract', () => {
       .get('/api/artworks/mine')
       .set('x-test-role', 'ARTISAN')
       .expect(200);
-    expect(service.listMine).toHaveBeenCalledWith(ownerId);
+    expect(service.listMine).toHaveBeenCalledWith(
+      ownerId,
+      expect.objectContaining({ page: 1, limit: 12 }),
+    );
     expect(service.findPublic).not.toHaveBeenCalled();
   });
 });
