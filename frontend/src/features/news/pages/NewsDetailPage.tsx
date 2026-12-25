@@ -1,29 +1,24 @@
 import * as React from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
 import { ArrowLeft, ArrowRight, Calendar, Check, Clock, Share2 } from 'lucide-react'
 import { toast } from 'sonner'
+import { PageError } from '@/components/common/PageMessage'
 import { Button } from '@/components/ui/button'
-import { NEWS_EXTRA_BY_SLUG, SHOWCASE_NEWS } from '@/data/dongHoShowcase'
-import { useNewsPost } from '@/features/news/hooks'
+import { NEWS_EXTRA_BY_SLUG } from '@/data/editorial'
+import { useNewsList, useNewsPost } from '@/features/news/hooks'
+import { usePageTitle } from '@/hooks/usePageTitle'
 import { formatDate } from '@/lib/format'
 import { siteImage } from '@/lib/siteImage'
 
 export default function NewsDetailPage() {
   const { slug = '' } = useParams()
-  const navigate = useNavigate()
   const postQuery = useNewsPost(slug)
   const [copied, setCopied] = React.useState(false)
 
-  const fallbackPost = React.useMemo(
-    () => SHOWCASE_NEWS.find((item) => item.slug === slug || item.id === slug),
-    [slug],
-  )
-  const post = postQuery.data ?? fallbackPost
-
-  const related = React.useMemo(() => {
-    if (!post) return []
-    return SHOWCASE_NEWS.filter((item) => item.slug !== post.slug).slice(0, 3)
-  }, [post])
+  const post = postQuery.data
+  const latest = useNewsList({ limit: 4 })
+  const related = (latest.data?.items ?? []).filter((item) => item.slug !== slug).slice(0, 3)
+  usePageTitle(post?.title)
 
   const handleCopyShareLink = async () => {
     try {
@@ -36,7 +31,7 @@ export default function NewsDetailPage() {
     }
   }
 
-  if (postQuery.isPending && !post) {
+  if (postQuery.isPending) {
     return (
       <div className="mx-auto max-w-4xl space-y-6 px-5 py-14 sm:px-8">
         <div className="h-8 w-48 animate-pulse rounded bg-muted" />
@@ -48,17 +43,17 @@ export default function NewsDetailPage() {
 
   if (!post) {
     return (
-      <div className="mx-auto max-w-3xl px-5 py-16 text-center">
-        <h1 id="main-content" tabIndex={-1} className="font-serif text-2xl font-semibold">
-          Không tìm thấy bài viết
-        </h1>
-        <p className="mt-2 text-sm text-muted-foreground">
-          Bài viết có thể đã được chuyển hoặc đường dẫn chưa chính xác.
-        </p>
-        <Button className="mt-6" onClick={() => navigate('/news')}>
-          Quay lại trang Tin tức
-        </Button>
-      </div>
+      <PageError
+        error={postQuery.error}
+        onRetry={() => void postQuery.refetch()}
+        notFoundTitle="Không tìm thấy bài viết"
+        notFoundText="Bài viết có thể đã được gỡ hoặc đường dẫn chưa chính xác."
+        action={
+          <Button asChild variant="outline">
+            <Link to="/news">Quay lại trang Tin tức</Link>
+          </Button>
+        }
+      />
     )
   }
 

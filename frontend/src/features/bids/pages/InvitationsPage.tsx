@@ -1,14 +1,15 @@
 import { AlertCircle, CheckCircle2, Loader2, Play, Undo2 } from 'lucide-react'
 import { useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { PageHeader } from '@/components/common/PageHeader'
+import { Pagination } from '@/components/common/Pagination'
 import { QueryState } from '@/components/common/QueryState'
 import { StatusBadge } from '@/components/common/StatusBadge'
 import { Button } from '@/components/ui/button'
 import type { ArtisanAllocationTargetStatus } from '@/features/rfqs/api'
-import { RfqPagination } from '@/features/rfqs/components/RfqPagination'
+import { ReferenceImage } from '@/features/rfqs/components/ReferenceImage'
 import { useInvitedRfqs } from '@/features/rfqs/hooks'
+import { usePageParam } from '@/hooks/usePageParam'
 import { getErrorMessage } from '@/lib/api-client'
 import { formatDate, formatVnd } from '@/lib/format'
 import { cn } from '@/lib/utils'
@@ -20,27 +21,18 @@ const OPEN_FOR_BID_CHANGE: RfqStatus[] = [RfqStatus.SENT, RfqStatus.BIDDING]
 const INVITATIONS_PAGE_SIZE = 20
 
 export default function InvitationsPage() {
-  const [tab, setTab] = useState<'invitations' | 'allocations'>('invitations')
-  const [params, setParams] = useSearchParams()
-  const page = Math.max(1, Math.trunc(Number(params.get('page'))) || 1)
-
-  function changePage(nextPage: number) {
-    const next = new URLSearchParams(params)
-    if (nextPage === 1) next.delete('page')
-    else next.set('page', String(nextPage))
-    setParams(next)
-  }
-
+  const { page, setPage, params, setFilter } = usePageParam()
+  const tab = params.get('tab') === 'allocations' ? 'allocations' : 'invitations'
   const [confirmWithdrawId, setConfirmWithdrawId] = useState<string | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
 
   const rfqs = useInvitedRfqs({ page, limit: INVITATIONS_PAGE_SIZE })
-  const myBids = useMyBids()
+  const myBids = useMyBids({ page, limit: INVITATIONS_PAGE_SIZE }, tab === 'allocations')
   const withdraw = useWithdrawBid()
   const updateAllocation = useUpdateAllocationStatus()
 
   function handleTabChange(nextTab: 'invitations' | 'allocations') {
-    setTab(nextTab)
+    setFilter('tab', nextTab === 'allocations' ? nextTab : undefined)
     setActionError(null)
   }
 
@@ -140,7 +132,8 @@ export default function InvitationsPage() {
                         <div className="min-w-0 flex-1">
                           <p className="font-medium">{r.title}</p>
                           <p className="text-sm text-muted-foreground">
-                            {r.quantity.toLocaleString('vi-VN')} bản · cần trước {formatDate(r.requiredDate)}
+                            {r.quantity.toLocaleString('vi-VN')} bản
+                            {r.requiredDate && ` · cần trước ${formatDate(r.requiredDate)}`}
                             {r.artwork && ` · mẫu "${r.artwork.title}"`}
                           </p>
                           {myBid && (
@@ -151,6 +144,15 @@ export default function InvitationsPage() {
                               </span>
                               <StatusBadge status={myBid.status} />
                             </p>
+                          )}
+                          {(r.description || r.referenceImageUrl) && (
+                            <details className="mt-2 text-sm">
+                              <summary className="cursor-pointer text-primary">Xem mô tả và ảnh tham khảo</summary>
+                              <div className="space-y-3 pt-2">
+                                {r.description && <p className="max-w-3xl whitespace-pre-line">{r.description}</p>}
+                                <ReferenceImage rfq={r} />
+                              </div>
+                            </details>
                           )}
                         </div>
 
@@ -206,11 +208,13 @@ export default function InvitationsPage() {
                   })}
                 </ul>
 
-                <RfqPagination
+                <Pagination
+                  label="lời mời báo giá"
+                  unit="yêu cầu"
                   page={data.meta.page}
                   totalPages={data.meta.totalPages}
                   total={data.meta.total}
-                  onPageChange={changePage}
+                  onPageChange={setPage}
                 />
               </div>
             )
@@ -219,112 +223,122 @@ export default function InvitationsPage() {
       ) : (
         <QueryState
           query={myBids}
-          isEmpty={(d) => d.length === 0}
+          isEmpty={(d) => d.items.length === 0}
           empty="Xưởng chưa gửi báo giá nào"
         >
-          {(bids) => (
-            <ul className="divide-y rounded-lg border bg-card">
-              {bids.map((b) => {
-                const allocation = b.allocation
-                const rfqStatus = b.rfq?.status
-                const canStartProduction =
-                  allocation &&
-                  rfqStatus === RfqStatus.IN_PRODUCTION &&
-                  allocation.status === AllocationStatus.ASSIGNED
-                const canCompleteProduction =
-                  allocation &&
-                  rfqStatus === RfqStatus.IN_PRODUCTION &&
-                  allocation.status === AllocationStatus.IN_PRODUCTION
+          {(data) => (
+            <>
+              <ul className="divide-y rounded-lg border bg-card">
+                {data.items.map((b) => {
+                  const allocation = b.allocation
+                  const rfqStatus = b.rfq?.status
+                  const canStartProduction =
+                    allocation &&
+                    rfqStatus === RfqStatus.IN_PRODUCTION &&
+                    allocation.status === AllocationStatus.ASSIGNED
+                  const canCompleteProduction =
+                    allocation &&
+                    rfqStatus === RfqStatus.IN_PRODUCTION &&
+                    allocation.status === AllocationStatus.IN_PRODUCTION
 
-                return (
-                  <li key={b.id} className="flex flex-wrap items-center gap-4 p-4">
-                    <div className="min-w-0 flex-1 space-y-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <p className="font-medium">{b.rfq?.title ?? 'Yêu cầu báo giá'}</p>
-                        {rfqStatus && <StatusBadge status={rfqStatus} />}
+                  return (
+                    <li key={b.id} className="flex flex-wrap items-center gap-4 p-4">
+                      <div className="min-w-0 flex-1 space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <p className="font-medium">{b.rfq?.title ?? 'Yêu cầu báo giá'}</p>
+                          {rfqStatus && <StatusBadge status={rfqStatus} />}
+                        </div>
+                        <p className="text-sm text-muted-foreground">
+                          Giá chào: {formatVnd(b.unitPrice)}/bản · Nhận tối đa{' '}
+                          {b.offeredQuantity.toLocaleString('vi-VN')} bản · {b.leadDays} ngày
+                        </p>
+                        {allocation && (
+                          <p className="flex flex-wrap items-center gap-2 text-sm">
+                            <span>
+                              Được phân bổ:{' '}
+                              <strong className="tabular-nums">
+                                {allocation.allocatedQuantity.toLocaleString('vi-VN')} bản
+                              </strong>{' '}
+                              ({formatVnd(Number(b.unitPrice) * allocation.allocatedQuantity)})
+                            </span>
+                            <StatusBadge status={allocation.status} />
+                          </p>
+                        )}
+                        {allocation && rfqStatus === RfqStatus.ACCEPTED && (
+                          <p className="text-xs text-muted-foreground">
+                            Chờ khách hoặc ban quản lý bấm “Bắt đầu sản xuất” để cập nhật tiến độ.
+                          </p>
+                        )}
                       </div>
-                      <p className="text-sm text-muted-foreground">
-                        Giá chào: {formatVnd(b.unitPrice)}/bản · Nhận tối đa{' '}
-                        {b.offeredQuantity.toLocaleString('vi-VN')} bản · {b.leadDays} ngày
-                      </p>
-                      {allocation && (
-                        <p className="flex flex-wrap items-center gap-2 text-sm">
-                          <span>
-                            Được phân bổ:{' '}
-                            <strong className="tabular-nums">
-                              {allocation.allocatedQuantity.toLocaleString('vi-VN')} bản
-                            </strong>{' '}
-                            ({formatVnd(Number(b.unitPrice) * allocation.allocatedQuantity)})
-                          </span>
-                          <StatusBadge status={allocation.status} />
-                        </p>
-                      )}
-                      {allocation && rfqStatus === RfqStatus.ACCEPTED && (
-                        <p className="text-xs text-muted-foreground">
-                          Chờ khách hàng bấm “Bắt đầu sản xuất” để cập nhật tiến độ thực hiện.
-                        </p>
-                      )}
-                    </div>
 
-                    <div className="flex flex-wrap items-center gap-2">
-                      <StatusBadge status={b.status} />
+                      <div className="flex flex-wrap items-center gap-2">
+                        <StatusBadge status={b.status} />
                       {canStartProduction && allocation && (() => {
-                        const isStartingThis =
-                          updateAllocation.isPending &&
-                          updateAllocation.variables?.allocationId === allocation.id &&
-                          updateAllocation.variables?.status === AllocationStatus.IN_PRODUCTION
-                        return (
-                          <Button
-                            size="sm"
-                            disabled={updateAllocation.isPending}
-                            aria-busy={isStartingThis}
-                            onClick={() =>
+                            const isStartingThis =
+                              updateAllocation.isPending &&
+                              updateAllocation.variables?.allocationId === allocation.id &&
+                              updateAllocation.variables?.status === AllocationStatus.IN_PRODUCTION
+                            return (
+                              <Button
+                                size="sm"
+                                disabled={updateAllocation.isPending}
+                                aria-busy={isStartingThis}
+                                onClick={() =>
                               void handleAllocationProgress(
                                 allocation.id,
                                 AllocationStatus.IN_PRODUCTION,
                               )
-                            }
-                          >
-                            {isStartingThis ? (
-                              <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
-                            ) : (
-                              <Play className="size-3.5" aria-hidden="true" />
-                            )}
-                            {isStartingThis ? 'Đang cập nhật…' : 'Bắt đầu sản xuất'}
-                          </Button>
-                        )
-                      })()}
+                                }
+                              >
+                                {isStartingThis ? (
+                                  <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
+                                ) : (
+                                  <Play className="size-3.5" aria-hidden="true" />
+                                )}
+                                {isStartingThis ? 'Đang cập nhật…' : 'Bắt đầu sản xuất'}
+                              </Button>
+                            )
+                          })()}
                       {canCompleteProduction && allocation && (() => {
-                        const isCompletingThis =
-                          updateAllocation.isPending &&
-                          updateAllocation.variables?.allocationId === allocation.id &&
-                          updateAllocation.variables?.status === AllocationStatus.COMPLETED
-                        return (
-                          <Button
-                            size="sm"
-                            disabled={updateAllocation.isPending}
-                            aria-busy={isCompletingThis}
+                            const isCompletingThis =
+                              updateAllocation.isPending &&
+                              updateAllocation.variables?.allocationId === allocation.id &&
+                              updateAllocation.variables?.status === AllocationStatus.COMPLETED
+                            return (
+                              <Button
+                                size="sm"
+                                disabled={updateAllocation.isPending}
+                                aria-busy={isCompletingThis}
                             onClick={() =>
                               void handleAllocationProgress(
                                 allocation.id,
                                 AllocationStatus.COMPLETED,
                               )
                             }
-                          >
-                            {isCompletingThis ? (
-                              <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
-                            ) : (
-                              <CheckCircle2 className="size-3.5" aria-hidden="true" />
-                            )}
-                            {isCompletingThis ? 'Đang báo hoàn thành…' : 'Báo hoàn thành'}
-                          </Button>
-                        )
-                      })()}
-                    </div>
-                  </li>
-                )
-              })}
-            </ul>
+                              >
+                                {isCompletingThis ? (
+                                  <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
+                                ) : (
+                                  <CheckCircle2 className="size-3.5" aria-hidden="true" />
+                                )}
+                                {isCompletingThis ? 'Đang báo hoàn thành…' : 'Báo hoàn thành'}
+                              </Button>
+                            )
+                          })()}
+                      </div>
+                    </li>
+                  )
+                })}
+              </ul>
+              <Pagination
+                page={data.meta.page}
+                totalPages={data.meta.totalPages}
+                total={data.meta.total}
+                onPageChange={setPage}
+                label="báo giá đã gửi"
+                unit="báo giá"
+              />
+            </>
           )}
         </QueryState>
       )}

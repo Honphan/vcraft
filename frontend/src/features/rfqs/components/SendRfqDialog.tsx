@@ -1,4 +1,4 @@
-import { AlertCircle, ChevronLeft, ChevronRight, Loader2, Search, Send } from 'lucide-react'
+import { AlertCircle, Loader2, Send } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
@@ -11,36 +11,24 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog'
-import { Input } from '@/components/ui/input'
-import { useWorkshops } from '@/features/workshops/hooks'
 import { getErrorMessage } from '@/lib/api-client'
 import type { Rfq } from '@/types/api'
 import { useSendRfq } from '../hooks'
-
-const WORKSHOPS_PAGE_SIZE = 20
+import { WorkshopPicker } from './WorkshopPicker'
 
 /** Dialog gửi yêu cầu báo giá tới toàn bộ xưởng đã duyệt hoặc danh sách xưởng chọn lọc (có tìm kiếm & phân trang). */
 export function SendRfqDialog({ rfq }: { rfq: Rfq }) {
   const [open, setOpen] = useState(false)
   const [mode, setMode] = useState<'all' | 'selected'>('all')
   const [selectedIds, setSelectedIds] = useState<string[]>([])
-  const [page, setPage] = useState(1)
-  const [search, setSearch] = useState('')
   const [actionError, setActionError] = useState<string | null>(null)
 
-  const workshops = useWorkshops({
-    page,
-    limit: WORKSHOPS_PAGE_SIZE,
-    q: search.trim() || undefined,
-  })
   const send = useSendRfq(rfq.id)
 
   function handleOpenChange(nextOpen: boolean) {
     if (nextOpen) {
       setMode('all')
       setSelectedIds([])
-      setPage(1)
-      setSearch('')
       setActionError(null)
     }
     setOpen(nextOpen)
@@ -75,10 +63,6 @@ export function SendRfqDialog({ rfq }: { rfq: Rfq }) {
       toast.error(message)
     }
   }
-
-  const workshopItems = workshops.data?.items ?? []
-  const totalPages = Math.max(1, workshops.data?.meta.totalPages ?? 1)
-  const totalWorkshops = workshops.data?.meta.total ?? workshopItems.length
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
@@ -132,94 +116,7 @@ export function SendRfqDialog({ rfq }: { rfq: Rfq }) {
           </div>
 
           {mode === 'selected' && (
-            <div className="space-y-2.5">
-              <div className="flex items-center gap-2">
-                <div className="relative flex-1">
-                  <Search
-                    className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground"
-                    aria-hidden="true"
-                  />
-                  <Input
-                    value={search}
-                    onChange={(e) => {
-                      setSearch(e.target.value)
-                      setPage(1)
-                    }}
-                    placeholder="Tìm tên xưởng…"
-                    aria-label="Tìm xưởng để mời báo giá"
-                    className="h-8 pl-8 text-sm"
-                  />
-                </div>
-                <span className="shrink-0 text-xs text-muted-foreground">
-                  Đã chọn <strong className="text-foreground">{selectedIds.length}</strong> xưởng
-                </span>
-              </div>
-
-              <div className="max-h-56 space-y-2 overflow-y-auto rounded-lg border bg-card p-3">
-                {workshops.isLoading ? (
-                  <p className="text-sm text-muted-foreground">Đang tải danh sách xưởng…</p>
-                ) : workshopItems.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">
-                    {search.trim()
-                      ? 'Không tìm thấy xưởng phù hợp.'
-                      : 'Chưa có xưởng nào được duyệt.'}
-                  </p>
-                ) : (
-                  workshopItems.map((w) => (
-                    <label
-                      key={w.id}
-                      className="flex cursor-pointer items-start gap-2.5 rounded-md p-2 text-sm hover:bg-muted/50"
-                    >
-                      <input
-                        type="checkbox"
-                        checked={selectedIds.includes(w.id)}
-                        onChange={() => toggleWorkshop(w.id)}
-                        className="mt-0.5 accent-primary"
-                      />
-                      <span className="min-w-0 flex-1">
-                        <span className="block font-medium">{w.name}</span>
-                        {w.address && (
-                          <span className="block text-xs text-muted-foreground">{w.address}</span>
-                        )}
-                      </span>
-                    </label>
-                  ))
-                )}
-              </div>
-
-              {totalPages > 1 && (
-                <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
-                  <span>
-                    Trang <strong className="text-foreground">{page}</strong> / {totalPages} ·{' '}
-                    {totalWorkshops} xưởng
-                  </span>
-                  <div className="flex items-center gap-1.5">
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      className="h-7 px-2 text-xs"
-                      disabled={page <= 1 || workshops.isFetching}
-                      onClick={() => setPage((p) => Math.max(1, p - 1))}
-                    >
-                      <ChevronLeft className="size-3.5" aria-hidden="true" />
-                      Trước
-                    </Button>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      className="h-7 px-2 text-xs"
-                      disabled={page >= totalPages || workshops.isFetching}
-                      onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                    >
-                      Sau
-                      <ChevronRight className="size-3.5" aria-hidden="true" />
-                    </Button>
-                  </div>
-                </div>
-              )}
-            </div>
+            <WorkshopPicker selectedIds={selectedIds} onToggle={toggleWorkshop} />
           )}
         </div>
 

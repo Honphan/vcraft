@@ -28,6 +28,8 @@ const artwork = (id: string, title: string): Artwork => ({
   paperType: null,
   technique: null,
   displayPrice: '100000.00',
+  saleEnabled: true,
+  stockQuantity: 10,
   coverUrl: null,
   status: 'PUBLISHED',
   createdAt: '',
@@ -121,6 +123,7 @@ function renderAt(path: string) {
       { path: '/buyer/rfqs/new', element: <p>Trang RFQ</p> },
       { path: '/buyer/orders/:id', element: <OrderDetailPage /> },
       { path: '/artisan/orders/:id', element: <OrderDetailPage /> },
+      { path: '/admin/orders/:id', element: <OrderDetailPage /> },
     ],
     { initialEntries: [path] },
   )
@@ -175,42 +178,15 @@ describe('Đặt mua từ giỏ', () => {
     expect(useCartStore.getState().items).toHaveLength(3)
   })
 
-  it('đổi mã tranh mẫu thêm lúc API chưa trả lời sang tranh thật, gộp số lượng', async () => {
-    vi.spyOn(artworksApi, 'bySlug').mockImplementation((slug) =>
-      slug === 'ga-dai-cat' ? Promise.resolve(artwork(A, 'Gà')) : Promise.reject(httpError(404, {})),
-    )
+  it('mã tranh không hợp lệ trong giỏ được báo không còn trưng bày', async () => {
     const cart = useCartStore.getState()
     cart.clear()
     cart.addItem(A, 1)
     cart.addItem('art-03', 2)
-    cart.addItem('art-01', 1)
     renderAt('/artworks')
-    await waitFor(() =>
-      expect(useCartStore.getState().items).toEqual([
-        { artworkId: A, quantity: 3 },
-        { artworkId: 'art-01', quantity: 1 },
-      ]),
-    )
-  })
-
-  it('tạo yêu cầu báo giá đủ tranh ngay khi mã mẫu vừa đổi, thông tin tranh chưa tải xong', async () => {
-    vi.spyOn(artworksApi, 'bySlug').mockResolvedValue(artwork(A, 'Gà'))
-    vi.mocked(artworksApi.byIds).mockImplementation((ids) =>
-      ids.includes(A)
-        ? new Promise(() => undefined)
-        : Promise.resolve({ items: [artwork(B, 'Lợn')], meta: { page: 1, limit: 1, total: 1, totalPages: 1 } }),
-    )
-    const cart = useCartStore.getState()
-    cart.clear()
-    cart.addItem('art-03', 1)
-    cart.addItem(B, 1)
-    const user = userEvent.setup()
-    const router = renderAt('/artworks')
-    await screen.findByText('Lợn')
-    await waitFor(() => expect(useCartStore.getState().items[0].artworkId).toBe(A))
-    expect(screen.queryByText(/không còn trưng bày/)).not.toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: /Tạo yêu cầu báo giá/ }))
-    expect(new URLSearchParams(router.state.location.search).get('items')).toBe(`${A}:1,${B}:1`)
+    expect(await screen.findByText('Gà')).toBeInTheDocument()
+    expect(screen.getByText(/không còn trưng bày/)).toBeInTheDocument()
+    expect(artworksApi.byIds).not.toHaveBeenCalledWith(expect.arrayContaining(['art-03']))
   })
 
   it('không cho nghệ nhân đặt mua', async () => {
@@ -408,5 +384,50 @@ describe('Trang chi tiết đơn', () => {
     await user.click(await screen.findByRole('button', { name: 'Xác nhận đơn' }))
     expect(await screen.findByText('Trạng thái đơn không phù hợp')).toBeInTheDocument()
     expect(byId).toHaveBeenCalledTimes(2)
+  })
+
+  const pendingRefund: NonNullable<Order['refund']> = {
+    id: 'refund-1',
+    status: 'PENDING',
+    reason: 'Tranh bị rách',
+    rejection: null,
+    requestedAt: '2026-12-21T00:00:00Z',
+    resolvedAt: null,
+    amount: null,
+  }
+
+  it('khách yêu cầu hoàn tiền kèm lý do cho đơn đã thanh toán', async () => {
+    vi.spyOn(ordersApi, 'byId').mockResolvedValue(order({ status: 'DELIVERED', paymentStatus: 'PAID' }))
+    const request = vi.spyOn(ordersApi, 'requestRefund').mockResolvedValue(order({ refund: pendingRefund }))
+    const user = userEvent.setup()
+    renderAt('/buyer/orders/order-1')
+    await user.click(await screen.findByRole('button', { name: 'Yêu cầu hoàn tiền' }))
+    const send = await screen.findByRole('button', { name: 'Gửi yêu cầu' })
+    expect(send).toBeDisabled()
+    await user.type(screen.getByLabelText('Lý do'), 'Tranh bị rách')
+    await user.click(send)
+    await waitFor(() => expect(request).toHaveBeenCalledWith('order-1', 'Tranh bị rách'))
+  })
+
+  it('ban quản lý chỉ xác nhận hoàn tiền khi có mã giao dịch và xưởng đã nhận lại tranh', async () => {
+    signIn(UserRole.ADMIN)
+    vi.spyOn(ordersApi, 'byId').mockResolvedValue(
+      order({ status: 'DELIVERED', paymentStatus: 'PAID', refund: pendingRefund }),
+    )
+    const resolve = vi.spyOn(ordersApi, 'resolveRefund').mockResolvedValue(order())
+    const user = userEvent.setup()
+    renderAt('/admin/orders/order-1')
+    const done = await screen.findByRole('button', { name: 'Đã hoàn tiền' })
+    await user.type(screen.getByLabelText('Mã giao dịch hoàn tiền'), 'FT-HOAN-1')
+    expect(done).toBeDisabled()
+    await user.click(screen.getByLabelText('Xưởng đã nhận lại tranh'))
+    await user.click(done)
+    await waitFor(() =>
+      expect(resolve).toHaveBeenCalledWith('order-1', 'refund-1', {
+        refundedAmount: '130000.00',
+        reference: 'FT-HOAN-1',
+        goodsReturned: true,
+      }),
+    )
   })
 })

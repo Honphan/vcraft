@@ -1,5 +1,5 @@
 import { api } from '@/lib/api-client'
-import type { ImageAsset, ProductionBatch, ProductionStep, TraceData } from '@/types/api'
+import type { ImageAsset, Paginated, PaginationParams, ProductionBatch, ProductionStep, TraceData } from '@/types/api'
 import type { BatchStatus, StepKind } from '@/types/enums'
 
 export interface CreateBatchInput {
@@ -22,13 +22,16 @@ export interface CreateStepInput {
   occurredAt: string
 }
 
+export type BatchListParams = Pick<PaginationParams, 'page' | 'limit'> & { status?: BatchStatus }
+
 export const traceabilityApi = {
   /** Public — trang quét QR */
   trace: (batchCode: string) =>
     api.get<TraceData>(`/public/trace/${encodeURIComponent(batchCode)}`).then((r) => r.data),
 
   // Artisan
-  mine: () => api.get<ProductionBatch[]>('/batches').then((r) => r.data),
+  mine: (params: BatchListParams) =>
+    api.get<Paginated<ProductionBatch>>('/batches', { params }).then((r) => r.data),
   byId: (id: string) => api.get<ProductionBatch>(`/batches/${id}`).then((r) => r.data),
   create: (body: CreateBatchInput) => api.post<ProductionBatch>('/batches', body).then((r) => r.data),
   update: (id: string, body: UpdateBatchInput) =>

@@ -6,10 +6,11 @@ import { Layers, PackageCheck } from 'lucide-react'
 import { toast } from 'sonner'
 import { FormField } from '@/components/common/FormField'
 import { PageHeader } from '@/components/common/PageHeader'
+import { LoadError } from '@/components/common/QueryState'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
-import { SHOWCASE_ARTWORKS, getArtworkCoverUrl } from '@/data/dongHoShowcase'
+import { ArtworkThumb } from '@/features/artworks/components/ArtworkThumb'
 import { useArtworksByIds } from '@/features/artworks/hooks'
 import {
   buildCombinedRfqDraft,
@@ -19,10 +20,10 @@ import {
   type ResolvedCartItem,
 } from '@/features/rfqs/cartToRfq'
 import { getErrorMessage } from '@/lib/api-client'
-import { formatVnd, imageVariant } from '@/lib/format'
+import { formatVnd } from '@/lib/format'
 import { useCartStore } from '@/stores/cart.store'
 import type { Artwork } from '@/types/api'
-import { useCreateRfq } from '../hooks'
+import { useCreateRfq, useCreateRfqs } from '../hooks'
 import { rfqSchema, type RfqFormValues, type RfqInput } from '../schemas'
 
 type RfqSubmitMode = 'combined' | 'split'
@@ -31,6 +32,7 @@ export default function RfqCreatePage() {
   const navigate = useNavigate()
   const [params] = useSearchParams()
   const create = useCreateRfq()
+  const createMany = useCreateRfqs()
   const removeItems = useCartStore((s) => s.removeItems)
 
   const requestedItems = React.useMemo(() => parseCartRfqItems(params), [params])
@@ -45,14 +47,10 @@ export default function RfqCreatePage() {
     for (const item of artworksQuery.data?.items ?? []) {
       liveMap.set(item.id, item)
     }
-    const showcaseMap = new Map<string, Artwork>()
-    for (const item of SHOWCASE_ARTWORKS) {
-      showcaseMap.set(item.id, item)
-    }
 
     const out: ResolvedCartItem[] = []
     for (const entry of requestedItems) {
-      const artwork = liveMap.get(entry.artworkId) ?? showcaseMap.get(entry.artworkId)
+      const artwork = liveMap.get(entry.artworkId)
       if (artwork) {
         out.push({ artwork, quantity: entry.quantity })
       }
@@ -62,7 +60,6 @@ export default function RfqCreatePage() {
 
   const initialDraft = React.useMemo(() => buildCombinedRfqDraft(resolvedItems), [resolvedItems])
   const [submitMode, setSubmitMode] = React.useState<RfqSubmitMode>('combined')
-  const [isSplitting, setIsSplitting] = React.useState(false)
 
   const {
     register,
@@ -135,18 +132,13 @@ export default function RfqCreatePage() {
       }
     }
 
-    setIsSplitting(true)
     try {
-      for (const draft of drafts) {
-        await create.mutateAsync(draft)
-      }
+      await createMany.mutateAsync(drafts)
       clearSubmittedFromCart()
       toast.success(`Đã tạo ${drafts.length} yêu cầu báo giá riêng theo từng mẫu tranh`)
       navigate('/buyer')
     } catch (err) {
       toast.error(getErrorMessage(err))
-    } finally {
-      setIsSplitting(false)
     }
   }
 
@@ -165,6 +157,7 @@ export default function RfqCreatePage() {
     }
   })
 
+  const missingCount = artworksQuery.isSuccess ? requestedItems.length - resolvedItems.length : 0
   const isSplitMode = resolvedItems.length > 1 && submitMode === 'split'
   const totalSamples = resolvedItems.reduce((sum, entry) => sum + entry.quantity, 0)
 
@@ -172,9 +165,19 @@ export default function RfqCreatePage() {
     <>
       <PageHeader
         title="Tạo yêu cầu báo giá"
-        description="Ví dụ: 5.000 bức tranh Gà mái in logo trường, cần trong 1 tháng"
+        description="Lưu nháp trước, sau đó bạn thêm được ảnh tham khảo và chọn xưởng để gửi"
       />
 
+      {missingCount > 0 && (
+        <p role="status" className="mb-4 max-w-2xl rounded-md border border-hoe bg-hoe/15 p-3 text-sm">
+          {missingCount} mẫu tranh không còn trưng bày nên không đưa vào yêu cầu.
+        </p>
+      )}
+      {artworksQuery.isError && (
+        <div className="mb-4 max-w-2xl">
+          <LoadError error={artworksQuery.error} onRetry={() => void artworksQuery.refetch()} />
+        </div>
+      )}
       {resolvedItems.length > 0 && (
         <section
           aria-label="Mẫu tranh đã chọn từ giỏ"
@@ -191,30 +194,20 @@ export default function RfqCreatePage() {
           </div>
 
           <ul className="mt-3 divide-y divide-border/70 text-sm">
-            {resolvedItems.map(({ artwork, quantity }) => {
-              const coverSrc =
-                imageVariant(artwork.coverUrl, 'thumb') ?? getArtworkCoverUrl(artwork)
-              return (
-                <li key={artwork.id} className="flex items-center gap-3 py-2.5">
-                  <img
-                    src={coverSrc}
-                    alt={artwork.title}
-                    width={48}
-                    height={36}
-                    className="h-9 w-12 shrink-0 rounded border border-frame-border bg-paper-mat object-contain p-0.5"
-                  />
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate font-medium text-foreground">{artwork.title}</p>
-                    <p className="truncate text-xs text-muted-foreground">
-                      {artwork.workshop?.name ?? 'Làng tranh Đông Hồ'} · {formatVnd(artwork.displayPrice)}/bản
-                    </p>
-                  </div>
+            {resolvedItems.map(({ artwork, quantity }) => (
+              <li key={artwork.id} className="flex items-center gap-3 py-2.5">
+                <ArtworkThumb artwork={artwork} className="h-9 w-12" />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-medium text-foreground">{artwork.title}</p>
+                  <p className="truncate text-xs text-muted-foreground">
+                    {artwork.workshop?.name ?? 'Làng tranh Đông Hồ'} · {formatVnd(artwork.displayPrice)}/bản
+                  </p>
+                </div>
                   <span className="shrink-0 font-mono text-xs font-semibold text-primary tabular-nums">
                     × {quantity}
                   </span>
-                </li>
-              )
-            })}
+              </li>
+            ))}
           </ul>
 
           {resolvedItems.length > 1 && (
@@ -234,7 +227,7 @@ export default function RfqCreatePage() {
                     className="mt-0.5 accent-primary"
                   />
                   <span>
-                    <strong className="block text-foreground">Gộp thành 1 RFQ chung</strong>
+                    <strong className="block text-foreground">Gộp thành một yêu cầu</strong>
                     <span className="text-muted-foreground">
                       Đủ {resolvedItems.length} mẫu tranh trong phần mô tả
                     </span>
@@ -251,10 +244,10 @@ export default function RfqCreatePage() {
                   />
                   <span>
                     <strong className="block text-foreground">
-                      Tách thành {resolvedItems.length} RFQ riêng
+                      Tách thành {resolvedItems.length} yêu cầu riêng
                     </strong>
                     <span className="text-muted-foreground">
-                      Mỗi mẫu tranh gắn đúng artworkId &amp; số lượng
+                      Mỗi mẫu tranh một yêu cầu, xưởng báo giá riêng từng mẫu
                     </span>
                   </span>
                 </label>
@@ -276,7 +269,7 @@ export default function RfqCreatePage() {
         )}
         <FormField
           id="description"
-          label={isSplitMode ? 'Ghi chú chung áp dụng cho cả bộ RFQ' : 'Mô tả chi tiết'}
+          label={isSplitMode ? 'Ghi chú chung cho các yêu cầu' : 'Mô tả chi tiết'}
           error={errors.description?.message}
         >
           <Textarea id="description" rows={5} {...register('description')} />
@@ -301,8 +294,8 @@ export default function RfqCreatePage() {
           <Input id="deliveryAddress" autoComplete="street-address" {...register('deliveryAddress')} />
         </FormField>
         <div>
-          <Button type="submit" disabled={create.isPending || isSplitting}>
-            {isSplitMode ? `Tạo ${resolvedItems.length} nháp RFQ` : 'Lưu nháp'}
+          <Button type="submit" disabled={create.isPending || createMany.isPending}>
+            {isSplitMode ? `Lưu ${resolvedItems.length} bản nháp` : 'Lưu nháp'}
           </Button>
         </div>
       </form>

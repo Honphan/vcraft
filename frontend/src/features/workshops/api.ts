@@ -1,7 +1,7 @@
 import { api } from '@/lib/api-client'
-import type { Paginated, PaginationParams, Workshop, WorkshopPin } from '@/types/api'
+import type { Paginated, PaginationParams, Workshop, WorkshopCertificate, WorkshopPin } from '@/types/api'
 import type { WorkshopApproval } from '@/types/enums'
-import type { WorkshopProfileInput } from './schemas'
+import type { CertificateInput, WorkshopProfileInput } from './schemas'
 
 export const workshopsApi = {
   list: (params: PaginationParams & { visiting?: 'true' | 'false' }) =>
@@ -20,10 +20,22 @@ export const workshopsApi = {
     return api.post<Workshop>('/workshops/me/images', form).then((r) => r.data)
   },
   removeImage: (imageId: string) => api.delete(`/workshops/me/images/${imageId}`),
+  /** Gửi duyệt lại sau khi bị từ chối */
+  resubmit: () => api.post<Workshop>('/workshops/me/resubmit').then((r) => r.data),
+  addCertificate: (body: CertificateInput) =>
+    api.post<WorkshopCertificate>('/workshops/me/certificates', body).then((r) => r.data),
+  setCertificateImage: (id: string, file: File) => {
+    const form = new FormData()
+    form.append('image', file)
+    return api.put<WorkshopCertificate>(`/workshops/me/certificates/${id}/image`, form).then((r) => r.data)
+  },
+  removeCertificate: (id: string) => api.delete(`/workshops/me/certificates/${id}`),
 
   // Admin
   adminList: (params: PaginationParams & { approvalStatus?: WorkshopApproval }) =>
     api.get<Paginated<Workshop>>('/admin/workshops', { params }).then((r) => r.data),
-  review: (id: string, approvalStatus: WorkshopApproval) =>
-    api.patch<Workshop>(`/admin/workshops/${id}/review`, { approvalStatus }).then((r) => r.data),
+  review: (id: string, approvalStatus: WorkshopApproval, note?: string) =>
+    api.patch<Workshop>(`/admin/workshops/${id}/review`, { approvalStatus, note }).then((r) => r.data),
+  verifyCertificate: (id: string, verified: boolean) =>
+    api.patch<WorkshopCertificate>(`/admin/workshops/certificates/${id}`, { verified }).then((r) => r.data),
 }

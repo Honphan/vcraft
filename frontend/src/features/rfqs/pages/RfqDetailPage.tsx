@@ -1,15 +1,19 @@
 import { AlertCircle, CheckCircle2, Loader2, Play } from 'lucide-react'
 import { useState } from 'react'
-import { useParams } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
+import { ConfirmDialog } from '@/components/common/ConfirmDialog'
 import { PageHeader } from '@/components/common/PageHeader'
 import { EmptyState, QueryState } from '@/components/common/QueryState'
 import { StatusBadge } from '@/components/common/StatusBadge'
 import { Button } from '@/components/ui/button'
 import { getErrorMessage } from '@/lib/api-client'
 import { formatDate, formatVnd } from '@/lib/format'
-import { AllocationStatus, RfqStatus } from '@/types/enums'
+import { useAuthStore } from '@/stores/auth.store'
+import { AllocationStatus, RfqStatus, UserRole } from '@/types/enums'
 import { BidAllocationPanel } from '../components/BidAllocationPanel'
+import { InviteWorkshopsDialog } from '../components/InviteWorkshopsDialog'
+import { ReferenceImage } from '../components/ReferenceImage'
 import { RfqStatusSteps } from '../components/RfqStatusSteps'
 import { SendRfqDialog } from '../components/SendRfqDialog'
 import {
@@ -20,12 +24,14 @@ import {
   useRfqBids,
 } from '../hooks'
 
-/** Khớp với RFQ_TRANSITIONS ở backend: chỉ huỷ được trước khi vào sản xuất */
+/** Khớp với backend: khách huỷ được trước khi vào sản xuất, đang sản xuất thì chỉ ban quản lý huỷ */
 const CANCELLABLE: RfqStatus[] = [RfqStatus.DRAFT, RfqStatus.SENT, RfqStatus.BIDDING, RfqStatus.ACCEPTED]
 const HAS_ALLOCATIONS: RfqStatus[] = [RfqStatus.ACCEPTED, RfqStatus.IN_PRODUCTION, RfqStatus.DELIVERED]
 
+/** Dùng chung cho khách (chủ yêu cầu) và ban quản lý (điều phối). */
 export default function RfqDetailPage() {
   const { id = '' } = useParams()
+  const isAdmin = useAuthStore((s) => s.user?.role) === UserRole.ADMIN
   const rfq = useRfq(id)
   const bids = useRfqBids(id, Boolean(rfq.data && rfq.data.status !== RfqStatus.DRAFT))
   const allocations = useRfqAllocations(
@@ -39,8 +45,6 @@ export default function RfqDetailPage() {
 
   const isStarting =
     changeStatus.isPending && changeStatus.variables?.status === RfqStatus.IN_PRODUCTION
-  const isCancelling =
-    changeStatus.isPending && changeStatus.variables?.status === RfqStatus.CANCELLED
   const isCompleting = completeRfq.isPending
   const isActionPending = changeStatus.isPending || completeRfq.isPending
 
@@ -67,15 +71,26 @@ export default function RfqDetailPage() {
         const allocationSignature = allocationsReady
           ? allocationList.map((a) => `${a.bidId}:${a.allocatedQuantity}`).join(',')
           : 'locked'
+        const canCancel =
+          CANCELLABLE.includes(r.status) || (isAdmin && r.status === RfqStatus.IN_PRODUCTION)
+        const isOpen = r.status === RfqStatus.SENT || r.status === RfqStatus.BIDDING
 
         return (
           <>
             <PageHeader
               title={r.title}
-              description={`${r.quantity.toLocaleString('vi-VN')} bản · cần trước ${formatDate(r.requiredDate)}`}
+              description={`${r.quantity.toLocaleString('vi-VN')} bản${r.requiredDate ? ` · cần trước ${formatDate(r.requiredDate)}` : ''}`}
               actions={
                 <div className="flex flex-wrap items-center gap-2">
-                  {r.status === RfqStatus.DRAFT && <SendRfqDialog rfq={r} />}
+                  {!isAdmin && r.status === RfqStatus.DRAFT && (
+                    <>
+                      <Button asChild variant="outline">
+                        <Link to={`/buyer/rfqs/${r.id}/edit`}>Sửa nháp</Link>
+                      </Button>
+                      <SendRfqDialog rfq={r} />
+                    </>
+                  )}
+                  {isAdmin && isOpen && <InviteWorkshopsDialog rfq={r} />}
                   {r.status === RfqStatus.ACCEPTED && hasAllocations && (
                     <Button
                       disabled={isActionPending || allocationDirty}
@@ -99,7 +114,7 @@ export default function RfqDetailPage() {
                       {isStarting ? 'Đang bắt đầu…' : 'Bắt đầu sản xuất'}
                     </Button>
                   )}
-                  {r.status === RfqStatus.IN_PRODUCTION && (
+                  {!isAdmin && r.status === RfqStatus.IN_PRODUCTION && (
                     <Button
                       disabled={isActionPending || !allCompleted}
                       aria-busy={isCompleting}
@@ -123,24 +138,34 @@ export default function RfqDetailPage() {
                       {isCompleting ? 'Đang xác nhận…' : 'Xác nhận đã giao hàng'}
                     </Button>
                   )}
-                  {CANCELLABLE.includes(r.status) && (
-                    <Button
-                      variant="destructive"
-                      disabled={isActionPending}
-                      aria-busy={isCancelling}
-                      onClick={() =>
-                        run(
-                          changeStatus.mutateAsync({
+                  {canCancel && (
+                    <ConfirmDialog
+                      trigger={
+                        <Button variant="destructive" disabled={isActionPending}>
+                          Huỷ yêu cầu
+                        </Button>
+                      }
+                      title="Huỷ yêu cầu báo giá?"
+                      description={
+                        r.status === RfqStatus.IN_PRODUCTION
+                          ? 'Các xưởng sẽ dừng phần việc chưa xong. Phần đã hoàn thành được giữ nguyên. Không mở lại được.'
+                          : 'Các xưởng sẽ không báo giá được nữa. Không mở lại được yêu cầu đã huỷ.'
+                      }
+                      reason={{
+                        label: r.status === RfqStatus.IN_PRODUCTION ? 'Lý do huỷ' : 'Lý do huỷ (không bắt buộc)',
+                        required: r.status === RfqStatus.IN_PRODUCTION,
+                      }}
+                      confirmLabel="Xác nhận huỷ"
+                      onConfirm={(reason) =>
+                        changeStatus
+                          .mutateAsync({
                             version: r.version,
                             status: RfqStatus.CANCELLED,
-                          }),
-                          'Đã huỷ yêu cầu',
-                        )
+                            reason: reason || undefined,
+                          })
+                          .then(() => toast.success('Đã huỷ yêu cầu'))
                       }
-                    >
-                      {isCancelling && <Loader2 className="size-4 animate-spin" aria-hidden="true" />}
-                      {isCancelling ? 'Đang huỷ…' : 'Huỷ yêu cầu'}
-                    </Button>
+                    />
                   )}
                 </div>
               }
@@ -156,13 +181,39 @@ export default function RfqDetailPage() {
             )}
             <RfqStatusSteps status={r.status} />
 
+            {r.cancelReason && (
+              <p className="mt-4 rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm">
+                Lý do huỷ: {r.cancelReason}
+              </p>
+            )}
+
             <div className="mt-6 space-y-2 text-sm">
+              {isAdmin && r.buyer && (
+                <p className="text-muted-foreground">
+                  <strong className="text-foreground">Khách:</strong> {r.buyer.fullName} · {r.buyer.email}
+                </p>
+              )}
+              {r.artwork && (
+                <p className="text-muted-foreground">
+                  <strong className="text-foreground">Mẫu tranh:</strong>{' '}
+                  <Link to={`/artworks/${r.artwork.slug}`} className="text-primary hover:underline">
+                    {r.artwork.title}
+                  </Link>
+                </p>
+              )}
+              {Boolean(r.invitations?.length) && (
+                <p className="text-muted-foreground">
+                  <strong className="text-foreground">Xưởng đã mời:</strong>{' '}
+                  {r.invitations?.map((i) => i.workshop.name).join(', ')}
+                </p>
+              )}
               {r.deliveryAddress && (
                 <p className="text-muted-foreground">
                   <strong className="text-foreground">Địa chỉ nhận hàng:</strong> {r.deliveryAddress}
                 </p>
               )}
               {r.description && <p className="max-w-3xl whitespace-pre-line">{r.description}</p>}
+              <ReferenceImage rfq={r} />
             </div>
 
             {HAS_ALLOCATIONS.includes(r.status) && (
@@ -232,7 +283,9 @@ export default function RfqDetailPage() {
             <section className="mt-10">
               <h2 className="mb-4 text-lg font-semibold">Báo giá từ các xưởng</h2>
               {r.status === RfqStatus.DRAFT ? (
-                <EmptyState>Gửi yêu cầu để các xưởng bắt đầu chào giá</EmptyState>
+                <EmptyState>
+                  {isAdmin ? 'Khách chưa gửi yêu cầu này' : 'Gửi yêu cầu để các xưởng bắt đầu chào giá'}
+                </EmptyState>
               ) : (
                 <QueryState query={bids} isEmpty={(d) => d.length === 0} empty="Chưa có xưởng nào chào giá">
                   {(items) => (

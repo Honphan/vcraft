@@ -6,7 +6,8 @@ import type { BidInput } from './schemas'
 
 export const bidKeys = { mine: ['bids', 'mine'] as const }
 
-export const useMyBids = () => useQuery({ queryKey: bidKeys.mine, queryFn: bidsApi.mine })
+export const useMyBids = (params: { page?: number; limit?: number } = {}, enabled = true) =>
+  useQuery({ queryKey: [...bidKeys.mine, params], queryFn: () => bidsApi.mine(params), enabled })
 
 export function useSubmitBid(rfqId: string) {
   const qc = useQueryClient()

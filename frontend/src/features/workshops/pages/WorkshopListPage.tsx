@@ -1,34 +1,37 @@
 import { ArrowRight, Clock, Map, MapPin, Search, ShieldCheck, X } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { EmptyState } from '@/components/common/QueryState'
+import { Pagination } from '@/components/common/Pagination'
+import { EmptyState, LoadError } from '@/components/common/QueryState'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
-import { SHOWCASE_WORKSHOPS } from '@/data/dongHoShowcase'
-import { imageVariant, normalizeVietnamese } from '@/lib/format'
+import { useDebouncedValue } from '@/hooks/useDebouncedValue'
+import { usePageParam } from '@/hooks/usePageParam'
+import { usePageTitle } from '@/hooks/usePageTitle'
+import { imageVariant } from '@/lib/format'
 import { useWorkshops } from '../hooks'
 
+const PAGE_SIZE = 12
+
 export default function WorkshopListPage() {
-  const [visitingOnly, setVisitingOnly] = useState(false)
+  usePageTitle('Các xưởng tranh')
+  const { page, setPage, params, setFilter } = usePageParam()
+  const visitingOnly = params.get('visiting') === 'true'
   const [searchQuery, setSearchQuery] = useState('')
-  const workshopsQuery = useWorkshops({ limit: 24, visiting: visitingOnly ? 'true' : undefined })
+  const q = useDebouncedValue(searchQuery.trim(), 300)
+  const workshopsQuery = useWorkshops({
+    page,
+    limit: PAGE_SIZE,
+    q: q || undefined,
+    visiting: visitingOnly ? 'true' : undefined,
+  })
+  const items = workshopsQuery.data?.items ?? []
 
-  const items = useMemo(() => {
-    const live = workshopsQuery.data?.items
-    // Chỉ dùng dữ liệu mẫu khi không gọi được API, không thay cho kết quả rỗng
-    const source = live ?? (workshopsQuery.isLoading ? [] : SHOWCASE_WORKSHOPS)
-    const normalizedQ = normalizeVietnamese(searchQuery)
-
-    return source.filter((w) => {
-      if (visitingOnly && !w.visitingEnabled) return false
-      if (!normalizedQ) return true
-      const haystack = [w.name, w.address ?? '', w.story ?? '', w.owner?.fullName ?? '']
-        .map(normalizeVietnamese)
-        .join(' ')
-      return haystack.includes(normalizedQ)
-    })
-  }, [workshopsQuery.data, workshopsQuery.isLoading, visitingOnly, searchQuery])
+  function handleSearch(value: string) {
+    setSearchQuery(value)
+    if (page > 1) setPage(1)
+  }
 
   return (
     <div className="bg-background py-12 lg:py-16">
@@ -67,7 +70,7 @@ export default function WorkshopListPage() {
           <div className="flex w-full flex-col gap-3 sm:flex-row lg:w-auto">
             <div className="w-full sm:w-72">
               <label htmlFor="workshop-search-input" className="sr-only">
-                Tìm xưởng theo tên, địa chỉ hoặc nghệ nhân
+                Tìm xưởng theo tên hoặc địa chỉ
               </label>
               <div className="flex h-11 items-center rounded-full border border-border bg-card px-3.5 focus-within:border-primary">
                 <Search className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
@@ -75,14 +78,14 @@ export default function WorkshopListPage() {
                   id="workshop-search-input"
                   type="search"
                   value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Tìm tên xưởng, nghệ nhân…"
+                  onChange={(e) => handleSearch(e.target.value)}
+                  placeholder="Tìm tên xưởng, địa chỉ…"
                   className="min-w-0 flex-1 bg-transparent px-2 text-sm text-foreground placeholder:text-muted-foreground/80 focus:outline-none [&::-webkit-search-cancel-button]:hidden"
                 />
                 {searchQuery && (
                   <button
                     type="button"
-                    onClick={() => setSearchQuery('')}
+                    onClick={() => handleSearch('')}
                     aria-label="Xoá từ khoá tìm xưởng"
                     className="flex size-8 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
                   >
@@ -109,7 +112,7 @@ export default function WorkshopListPage() {
           <button
             type="button"
             aria-pressed={!visitingOnly}
-            onClick={() => setVisitingOnly(false)}
+            onClick={() => setFilter('visiting', undefined)}
             className="stamp-filter-btn px-4 text-sm font-medium"
           >
             Tất cả xưởng
@@ -117,7 +120,7 @@ export default function WorkshopListPage() {
           <button
             type="button"
             aria-pressed={visitingOnly}
-            onClick={() => setVisitingOnly(true)}
+            onClick={() => setFilter('visiting', 'true')}
             className="stamp-filter-btn px-4 text-sm font-medium"
           >
             Đang mở cửa đón khách
@@ -131,6 +134,8 @@ export default function WorkshopListPage() {
                 <Skeleton key={idx} className="h-80 w-full rounded-xl" />
               ))}
             </div>
+          ) : workshopsQuery.isError ? (
+            <LoadError error={workshopsQuery.error} onRetry={() => void workshopsQuery.refetch()} />
           ) : items.length === 0 ? (
             <EmptyState>Không tìm thấy xưởng phù hợp với bộ lọc hiện tại.</EmptyState>
           ) : (
@@ -204,6 +209,16 @@ export default function WorkshopListPage() {
                 </Link>
               ))}
             </div>
+          )}
+          {workshopsQuery.data && (
+            <Pagination
+              page={workshopsQuery.data.meta.page}
+              totalPages={workshopsQuery.data.meta.totalPages}
+              total={workshopsQuery.data.meta.total}
+              onPageChange={setPage}
+              label="danh sách xưởng"
+              unit="xưởng"
+            />
           )}
         </div>
       </div>

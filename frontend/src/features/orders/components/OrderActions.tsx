@@ -20,6 +20,7 @@ const NEXT_STEP: Partial<Record<OrderStatus, { action: OrderAction; label: strin
 const CANCELLABLE: Record<OrderScope, OrderStatus[]> = {
   mine: [OrderStatus.PENDING],
   workshop: [OrderStatus.PENDING, OrderStatus.CONFIRMED],
+  admin: [OrderStatus.PENDING, OrderStatus.CONFIRMED, OrderStatus.PROCESSING, OrderStatus.SHIPPING],
 }
 
 /** Nút thao tác theo vai trò; chỉ hiện việc mà trạng thái hiện tại cho phép. */
@@ -37,6 +38,7 @@ export function OrderActions({ order, scope }: { order: Order; scope: OrderScope
   if (order.refund?.status === 'PENDING') return null
 
   const isShop = scope === 'workshop'
+  const mustExplain = scope === 'admin'
   const isBank = order.paymentMethod === PaymentMethod.BANK_TRANSFER
   const unpaid = order.paymentStatus === PaymentStatus.UNPAID
   const waitingMoney = isBank && unpaid && order.status === OrderStatus.CONFIRMED
@@ -136,7 +138,7 @@ export function OrderActions({ order, scope }: { order: Order; scope: OrderScope
             )
           }}
         >
-          <FormField id="cancel-reason" label="Lý do huỷ (không bắt buộc)">
+          <FormField id="cancel-reason" label={mustExplain ? 'Lý do huỷ' : 'Lý do huỷ (không bắt buộc)'}>
             <Input
               id="cancel-reason"
               maxLength={500}
@@ -145,7 +147,7 @@ export function OrderActions({ order, scope }: { order: Order; scope: OrderScope
             />
           </FormField>
           <div className="flex gap-2">
-            <Button type="submit" variant="destructive" disabled={busy}>
+            <Button type="submit" variant="destructive" disabled={busy || (mustExplain && !reason.trim())}>
               Xác nhận huỷ
             </Button>
             <Button type="button" variant="outline" disabled={busy} onClick={() => setAsking(null)}>

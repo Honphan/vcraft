@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect } from 'react'
 import {
   traceabilityApi,
+  type BatchListParams,
   type CreateBatchInput,
   type CreateStepInput,
   type UpdateBatchInput,
@@ -18,7 +19,8 @@ export const batchKeys = {
 export const useTrace = (batchCode: string) =>
   useQuery({ queryKey: batchKeys.trace(batchCode), queryFn: () => traceabilityApi.trace(batchCode) })
 
-export const useMyBatches = () => useQuery({ queryKey: batchKeys.mine, queryFn: traceabilityApi.mine })
+export const useMyBatches = (params: BatchListParams = {}) =>
+  useQuery({ queryKey: [...batchKeys.mine, params], queryFn: () => traceabilityApi.mine(params) })
 
 export const useBatch = (id: string) =>
   useQuery({ queryKey: batchKeys.detail(id), queryFn: () => traceabilityApi.byId(id) })

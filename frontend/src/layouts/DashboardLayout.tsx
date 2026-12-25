@@ -1,8 +1,8 @@
 import type { LucideIcon } from 'lucide-react'
-import { LogOut } from 'lucide-react'
-import { NavLink, Outlet, useNavigate } from 'react-router-dom'
+import { KeyRound, LogOut } from 'lucide-react'
+import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
-import { useLogout } from '@/features/auth/hooks'
+import { PASSWORD_PATH, useLogout } from '@/features/auth/hooks'
 import { cn } from '@/lib/utils'
 import { useAuthStore } from '@/stores/auth.store'
 import { LABELS } from '@/types/enums'
@@ -53,9 +53,15 @@ export function DashboardLayout({ nav }: { nav: DashboardNavItem[] }) {
             <div className="font-medium">{user?.fullName}</div>
             <div className="text-muted-foreground">{user && LABELS[user.role]}</div>
           </div>
+          <Button asChild variant="ghost" size="icon">
+            <Link to={PASSWORD_PATH} aria-label="Đổi mật khẩu" title="Đổi mật khẩu">
+              <KeyRound />
+            </Link>
+          </Button>
           <Button
             variant="ghost"
             size="icon"
+            title="Đăng xuất"
             aria-label="Đăng xuất"
             onClick={() => {
               logout()

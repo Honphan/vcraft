@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { AxiosError, type AxiosResponse } from 'axios'
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 import { ImageGallery } from '@/components/common/ImageGallery'
 import { artworksApi } from '@/features/artworks/api'
@@ -10,6 +11,7 @@ import NewsDetailPage from '@/features/news/pages/NewsDetailPage'
 import NewsListPage from '@/features/news/pages/NewsListPage'
 import { traceabilityApi } from '@/features/traceability/api'
 import TraceLandingPage from '@/features/traceability/pages/TraceLandingPage'
+import TraceLookupPage from '@/features/traceability/pages/TraceLookupPage'
 import { workshopsApi } from '@/features/workshops/api'
 import WorkshopDetailPage from '@/features/workshops/pages/WorkshopDetailPage'
 import WorkshopListPage from '@/features/workshops/pages/WorkshopListPage'
@@ -17,6 +19,11 @@ import { PublicLayout } from '@/layouts/PublicLayout'
 import { NguSacSection } from './components/NguSacSection'
 import HomePage from './pages/HomePage'
 import NotFoundPage from './pages/NotFoundPage'
+
+const notFound = new AxiosError('fail', undefined, undefined, undefined, {
+  status: 404,
+  data: { message: 'Không tìm thấy lô sản phẩm' },
+} as AxiosResponse)
 
 function renderPublicRoute(initialEntry: string) {
   const qc = new QueryClient({
@@ -34,6 +41,7 @@ function renderPublicRoute(initialEntry: string) {
           { path: 'map', element: <VillageMapPage /> },
           { path: 'news', element: <NewsListPage /> },
           { path: 'news/:slug', element: <NewsDetailPage /> },
+          { path: 'trace', element: <TraceLookupPage /> },
           { path: 'trace/:batchCode', element: <TraceLandingPage /> },
           { path: '*', element: <NotFoundPage /> },
         ],
@@ -76,7 +84,7 @@ describe('Accessibility & cấu trúc 6 cụm trang công khai (DH-028 / DH-034)
     vi.spyOn(workshopsApi, 'bySlug').mockRejectedValue(new Error('offline'))
     vi.spyOn(newsApi, 'list').mockRejectedValue(new Error('offline'))
     vi.spyOn(newsApi, 'bySlug').mockRejectedValue(new Error('offline'))
-    vi.spyOn(traceabilityApi, 'trace').mockRejectedValue(new Error('Không tìm thấy lô sản phẩm'))
+    vi.spyOn(traceabilityApi, 'trace').mockRejectedValue(notFound)
   })
 
   afterEach(() => {
@@ -91,6 +99,7 @@ describe('Accessibility & cấu trúc 6 cụm trang công khai (DH-028 / DH-034)
     '/map',
     '/news',
     '/news/trien-lam-tranh-tet-dong-ho-2026',
+    '/trace',
     '/trace/KHONG-TON-TAI',
     '/duong-dan-khong-ton-tai',
   ])('trang %s đủ skip-link, landmark, đúng 1 thẻ h1 và mọi ảnh đều có thuộc tính alt', async (route) => {
@@ -132,8 +141,8 @@ describe('Accessibility & cấu trúc 6 cụm trang công khai (DH-028 / DH-034)
       <ImageGallery
         title="Xưởng Nguyễn Đăng"
         images={[
-          { id: '1', cloudinaryPublicId: 'p1', url: '/img1.webp', alt: 'Sân phơi tranh', sortOrder: 0 },
-          { id: '2', cloudinaryPublicId: 'p2', url: '/img2.webp', alt: 'Bộ ván khắc cổ', sortOrder: 1 },
+          { id: '1', url: '/img1.webp', alt: 'Sân phơi tranh', sortOrder: 0 },
+          { id: '2', url: '/img2.webp', alt: 'Bộ ván khắc cổ', sortOrder: 1 },
         ]}
       />,
     )
@@ -155,5 +164,30 @@ describe('Accessibility & cấu trúc 6 cụm trang công khai (DH-028 / DH-034)
     expect(screen.getByRole('alert')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /Quay về trang chủ/i })).toHaveAttribute('href', '/')
     expect(screen.getByRole('link', { name: /Khám phá bộ sưu tập tranh/i })).toHaveAttribute('href', '/artworks')
+  })
+
+  it.each(['/artworks', '/workshops', '/map', '/news'])(
+    'trang %s báo lỗi và tải lại được khi API lỗi, không hiện dữ liệu mẫu',
+    async (route) => {
+      const { container } = renderPublicRoute(route)
+      expect(await screen.findByRole('alert')).toBeInTheDocument()
+      const api = { '/artworks': artworksApi.list, '/workshops': workshopsApi.list, '/map': workshopsApi.mapPins, '/news': newsApi.list }[route]!
+      const before = vi.mocked(api).mock.calls.length
+      fireEvent.click(screen.getByRole('button', { name: 'Thử lại' }))
+      await waitFor(() => expect(vi.mocked(api).mock.calls.length).toBeGreaterThan(before))
+      expect(container.querySelector('a[href^="/trace/"]')).toBeNull()
+    },
+  )
+
+  it('phân biệt xưởng không tồn tại với lỗi máy chủ', async () => {
+    const { unmount } = renderPublicRoute('/workshops/xuong-a')
+    expect(await screen.findByRole('heading', { level: 1, name: 'Chưa tải được dữ liệu' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Thử lại' })).toBeInTheDocument()
+    unmount()
+
+    vi.mocked(workshopsApi.bySlug).mockRejectedValue(notFound)
+    renderPublicRoute('/workshops/xuong-a')
+    expect(await screen.findByRole('heading', { level: 1, name: 'Không tìm thấy xưởng tranh' })).toBeInTheDocument()
+    expect(document.title).toContain('Không tìm thấy xưởng tranh')
   })
 })

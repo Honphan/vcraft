@@ -1,17 +1,17 @@
 import { Link, useSearchParams } from 'react-router-dom'
+import { Pagination } from '@/components/common/Pagination'
 import { QueryState } from '@/components/common/QueryState'
 import { StatusBadge } from '@/components/common/StatusBadge'
 import { Button } from '@/components/ui/button'
-import { RfqPagination } from '@/features/rfqs/components/RfqPagination'
 import { formatDateTime, formatVnd } from '@/lib/format'
 import { ORDER_STATUS_LABELS, OrderStatus, PAYMENT_STATUS_LABELS } from '@/types/enums'
-import type { OrderScope } from '../api'
+import type { OrderListScope } from '../api'
 import { useOrders } from '../hooks'
 
 const PAGE_SIZE = 20
 
 interface OrderListProps {
-  scope: OrderScope
+  scope: OrderListScope
   /** Đường dẫn trang danh sách, chi tiết nằm ở `${basePath}/:id` */
   basePath: string
   empty: string
@@ -65,6 +65,12 @@ export function OrderList({ scope, basePath, empty }: OrderListProps) {
                       <p className="font-medium">
                         {scope === 'mine' ? o.workshop.name : `${o.receiverName} · ${o.receiverPhone}`}
                       </p>
+                      {(scope === 'admin' || scope === 'refunds') && (
+                        <p className="text-sm">Xưởng: {o.workshop.name}</p>
+                      )}
+                      {scope === 'refunds' && o.refund && (
+                        <p className="text-sm">Lý do hoàn tiền: {o.refund.reason}</p>
+                      )}
                       <p className="text-sm text-muted-foreground">
                         {o.items.map((i) => `${i.artwork.title} × ${i.quantity}`).join(', ')}
                       </p>
@@ -79,7 +85,7 @@ export function OrderList({ scope, basePath, empty }: OrderListProps) {
                 </li>
               ))}
             </ul>
-            <RfqPagination
+            <Pagination
               page={data.meta.page}
               totalPages={data.meta.totalPages}
               total={data.meta.total}

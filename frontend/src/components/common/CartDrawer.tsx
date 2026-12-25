@@ -1,4 +1,3 @@
-import { useQueryClient } from '@tanstack/react-query'
 import * as React from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import {
@@ -14,9 +13,10 @@ import {
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
-import { ARCHIVAL_META, SHOWCASE_ARTWORKS, getArtworkCoverUrl } from '@/data/dongHoShowcase'
-import { artworksApi } from '@/features/artworks/api'
-import { artworkKeys, useArtworksByIds } from '@/features/artworks/hooks'
+import { LoadError } from '@/components/common/QueryState'
+import { ArtworkThumb } from '@/features/artworks/components/ArtworkThumb'
+import { useArtworksByIds } from '@/features/artworks/hooks'
+import { getStock } from '@/features/artworks/stock'
 import { CheckoutPanel } from '@/features/orders/components/CheckoutPanel'
 import {
   isUuid,
@@ -24,7 +24,7 @@ import {
   type ResolvedCartItem,
 } from '@/features/rfqs/cartToRfq'
 import { useModalDialog } from '@/hooks/useModalDialog'
-import { formatVnd, imageVariant } from '@/lib/format'
+import { formatVnd } from '@/lib/format'
 import { useAuthStore } from '@/stores/auth.store'
 import { useCartStore, type CartItem } from '@/stores/cart.store'
 import type { Artwork, Order } from '@/types/api'
@@ -42,7 +42,6 @@ function CartDrawerDialog() {
   const items = useCartStore((s) => s.items)
   const closeCart = useCartStore((s) => s.closeCart)
   const updateQuantity = useCartStore((s) => s.updateQuantity)
-  const replaceItem = useCartStore((s) => s.replaceItem)
   const removeItem = useCartStore((s) => s.removeItem)
   const removeItems = useCartStore((s) => s.removeItems)
 
@@ -57,35 +56,15 @@ function CartDrawerDialog() {
     data: artworksData,
     isPending: isArtworksPending,
     isSuccess: isArtworksSuccess,
-    isError: isArtworksError,
+    error: artworksError,
+    refetch: refetchArtworks,
     isPlaceholderData: isArtworksStale,
   } = useArtworksByIds(uuidIds)
-
-  // Tranh thêm vào giỏ lúc API chưa trả lời mang mã mẫu cục bộ (art-01) nên không đặt mua được:
-  // đổi sang tranh thật cùng slug.
-  const qc = useQueryClient()
-  const sampleIds = cartIds.filter((id) => !isUuid(id)).join()
-  React.useEffect(() => {
-    for (const { id, slug } of SHOWCASE_ARTWORKS.filter((a) => sampleIds.split(',').includes(a.id))) {
-      qc.fetchQuery({
-        queryKey: artworkKeys.detail(slug),
-        queryFn: () => artworksApi.bySlug(slug),
-        staleTime: 30_000,
-      }).then(
-        (live) => replaceItem(id, live.id),
-        () => undefined, // Không có tranh thật tương ứng: giữ lại để tạo yêu cầu báo giá
-      )
-    }
-  }, [sampleIds, qc, replaceItem])
 
   const { resolvedItems, unavailableIds, isLoadingFresh } = React.useMemo(() => {
     const liveMap = new Map<string, Artwork>()
     for (const item of artworksData?.items ?? []) {
       liveMap.set(item.id, item)
-    }
-    const showcaseMap = new Map<string, Artwork>()
-    for (const item of SHOWCASE_ARTWORKS) {
-      showcaseMap.set(item.id, item)
     }
 
     const resolved: ResolvedCartItem[] = []
@@ -93,29 +72,11 @@ function CartDrawerDialog() {
     let loadingAny = false
 
     for (const entry of items) {
-      const id = entry.artworkId
-      if (isUuid(id)) {
-        const live = liveMap.get(id)
-        if (live) {
-          resolved.push({ artwork: live, quantity: entry.quantity })
-        } else if (isArtworksPending || isArtworksStale) {
-          loadingAny = true
-        } else if (isArtworksSuccess) {
-          unavailable.push(id)
-        } else {
-          const fallback = showcaseMap.get(id)
-          if (fallback) {
-            resolved.push({ artwork: fallback, quantity: entry.quantity })
-          }
-        }
-      } else {
-        const showcase = showcaseMap.get(id)
-        if (showcase) {
-          resolved.push({ artwork: showcase, quantity: entry.quantity })
-        } else {
-          unavailable.push(id)
-        }
-      }
+      const live = liveMap.get(entry.artworkId)
+      if (live) resolved.push({ artwork: live, quantity: entry.quantity })
+      else if (!isUuid(entry.artworkId)) unavailable.push(entry.artworkId)
+      else if (isArtworksPending || isArtworksStale) loadingAny = true
+      else if (isArtworksSuccess) unavailable.push(entry.artworkId)
     }
 
     return {
@@ -258,7 +219,7 @@ function CartDrawerDialog() {
             <div className="h-20 animate-pulse rounded-lg bg-muted" />
             <div className="h-20 animate-pulse rounded-lg bg-muted" />
           </div>
-        ) : resolvedItems.length === 0 && unavailableIds.length === 0 ? (
+        ) : items.length === 0 ? (
           <div className="flex flex-1 flex-col items-center justify-center px-6 py-12 text-center">
             <span className="flex size-16 items-center justify-center rounded-full border border-frame-border bg-card text-muted-foreground">
               <ShoppingBag className="size-7" aria-hidden="true" />
@@ -302,17 +263,15 @@ function CartDrawerDialog() {
               </div>
             )}
 
-            {isArtworksError && uuidIds.length > 0 && (
-              <p className="mx-5 mt-3 rounded-lg border border-border bg-muted/60 px-3 py-2 text-xs text-muted-foreground">
-                Không tải được thông tin tranh mới nhất từ máy chủ.
-              </p>
+            {artworksError && uuidIds.length > 0 && (
+              <div className="mx-5 mt-3 text-sm">
+                <LoadError error={artworksError} onRetry={() => void refetchArtworks()} />
+              </div>
             )}
 
             <ul className="flex-1 divide-y divide-border overflow-y-auto px-5 py-3">
               {resolvedItems.map(({ artwork, quantity }) => {
-                const coverSrc =
-                  imageVariant(artwork.coverUrl, 'thumb') ?? getArtworkCoverUrl(artwork)
-                const dimensions = ARCHIVAL_META[artwork.slug]?.dimensions ?? '37 × 26 cm'
+                const stock = getStock(artwork)
                 const unitPrice = Number(artwork.displayPrice ?? 0) || 0
 
                 return (
@@ -320,15 +279,9 @@ function CartDrawerDialog() {
                     <Link
                       to={`/artworks/${artwork.slug}`}
                       onClick={closeCart}
-                      className="flex h-20 w-24 shrink-0 items-center justify-center rounded-lg border border-frame-border bg-paper-mat p-1.5"
+                      className="shrink-0"
                     >
-                      <img
-                        src={coverSrc}
-                        alt={artwork.title}
-                        width={96}
-                        height={80}
-                        className="max-h-full max-w-full rounded-sm object-contain"
-                      />
+                      <ArtworkThumb artwork={artwork} className="h-20 w-24 rounded-lg" />
                     </Link>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-start justify-between gap-2">
@@ -352,7 +305,7 @@ function CartDrawerDialog() {
                         </button>
                       </div>
                       <p className="mt-0.5 font-mono text-[11px] text-muted-foreground">
-                        {dimensions} · {formatVnd(artwork.displayPrice)}/bản
+                        {formatVnd(artwork.displayPrice)}/bản · {stock.label}
                       </p>
 
                       <div className="mt-3 flex items-center justify-between gap-2">

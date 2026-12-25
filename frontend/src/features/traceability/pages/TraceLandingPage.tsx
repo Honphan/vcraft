@@ -3,7 +3,8 @@ import { Link, useParams } from 'react-router-dom'
 import { StatusBadge } from '@/components/common/StatusBadge'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
-import { getErrorMessage } from '@/lib/api-client'
+import { usePageTitle } from '@/hooks/usePageTitle'
+import { getErrorMessage, isNotFound } from '@/lib/api-client'
 import { formatDate, imageVariant } from '@/lib/format'
 import { StepTimeline } from '../components/StepTimeline'
 import { useTrace } from '../hooks'
@@ -12,6 +13,8 @@ import { useTrace } from '../hooks'
 export default function TraceLandingPage() {
   const { batchCode = '' } = useParams()
   const trace = useTrace(batchCode)
+  const failed = trace.isError && !isNotFound(trace.error)
+  usePageTitle(trace.data ? `${trace.data.artwork.title}, lô ${trace.data.batchCode}` : `Tra cứu lô ${batchCode}`)
 
   return (
     <div className="bg-background py-8 sm:py-14">
@@ -33,7 +36,7 @@ export default function TraceLandingPage() {
               tabIndex={-1}
               className="mt-4 font-serif text-2xl font-semibold text-foreground sm:text-3xl"
             >
-              Không tìm thấy nhật ký lô tranh
+              {failed ? 'Chưa tải được nhật ký lô tranh' : 'Không tìm thấy nhật ký lô tranh'}
             </h1>
             <p role="alert" className="mx-auto mt-3 max-w-md text-sm text-muted-foreground">
               {trace.isError
@@ -41,10 +44,15 @@ export default function TraceLandingPage() {
                 : 'Mã lô chưa được công khai hoặc không tồn tại trên hệ thống.'}
             </p>
             <div className="mt-6 flex flex-col justify-center gap-3 sm:flex-row">
+              {failed && (
+                <Button className="w-full sm:w-auto" onClick={() => void trace.refetch()}>
+                  Thử lại
+                </Button>
+              )}
               <Button asChild variant="outline" className="w-full sm:w-auto">
                 <Link to="/">Quay về trang chủ</Link>
               </Button>
-              <Button asChild className="w-full sm:w-auto">
+              <Button asChild variant={failed ? 'outline' : 'default'} className="w-full sm:w-auto">
                 <Link to="/artworks">Khám phá bộ sưu tập tranh</Link>
               </Button>
             </div>
