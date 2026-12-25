@@ -32,9 +32,15 @@ export function toPublicUser(user: User): PublicUser {
 }
 
 /**
+ * Phiên vừa đổi còn dùng được thêm khoảng này: trình duyệt có thể tải lại trang
+ * trước khi nhận cookie mới và gửi lại cookie cũ.
+ */
+export const ROTATION_GRACE_MS = 30_000;
+
+/**
  * Access token: JWT ngắn hạn (JWT_ACCESS_TTL).
  * Refresh token: chuỗi ngẫu nhiên, DB chỉ lưu HMAC của nó (auth_sessions);
- * mỗi lần refresh sẽ thu hồi phiên cũ và cấp phiên mới (rotation).
+ * mỗi lần refresh cấp phiên mới và rút hạn phiên cũ còn ROTATION_GRACE_MS (rotation).
  */
 @Injectable()
 export class AuthService {
@@ -92,9 +98,14 @@ export class AuthService {
     }
     return this.prisma.$transaction(async (tx) => {
       const now = new Date();
+      const graceEnd = new Date(now.getTime() + ROTATION_GRACE_MS);
       const { count } = await tx.authSession.updateMany({
         where: { id: session.id, revokedAt: null, expiresAt: { gt: now } },
-        data: { revokedAt: now },
+        // Chỉ rút ngắn, không bao giờ kéo dài hạn của phiên cũ.
+        data: {
+          expiresAt:
+            session.expiresAt < graceEnd ? session.expiresAt : graceEnd,
+        },
       });
       if (!count) throw new UnauthorizedException('Phiên đăng nhập đã hết hạn');
       const tokens = await this.issueTokens(
@@ -107,12 +118,23 @@ export class AuthService {
   }
 
   async logout(refreshToken: string): Promise<void> {
+    const session = await this.prisma.authSession.findUnique({
+      where: { refreshTokenHash: this.hashToken(refreshToken) },
+      select: { id: true, userId: true },
+    });
+    if (!session) return;
+    const now = new Date();
+    // Thu hồi cả phiên vừa đổi, để cookie cũ không mở lại được sau khi đăng xuất.
     await this.prisma.authSession.updateMany({
       where: {
-        refreshTokenHash: this.hashToken(refreshToken),
+        userId: session.userId,
         revokedAt: null,
+        OR: [
+          { id: session.id },
+          { expiresAt: { lte: new Date(now.getTime() + ROTATION_GRACE_MS) } },
+        ],
       },
-      data: { revokedAt: new Date() },
+      data: { revokedAt: now },
     });
   }
 

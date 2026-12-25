@@ -88,8 +88,22 @@ it('tách giỏ main theo xưởng và RFQ, không giữ kho trước khi Buyer 
   );
   expect(body).toEqual({
     checkoutGroups: [
-      { workshopId: c.workshopId, items: [direct] },
-      { workshopId: workshop.id, items: [second] },
+      {
+        workshopId: c.workshopId,
+        workshopName: 'owner',
+        items: [direct],
+        subtotal: '200000.00',
+        shippingFee: '30000.00',
+        totalAmount: '230000.00',
+      },
+      {
+        workshopId: workshop.id,
+        workshopName: 'outsider',
+        items: [second],
+        subtotal: '100000.00',
+        shippingFee: '30000.00',
+        totalAmount: '130000.00',
+      },
     ],
     rfqItems,
     unavailable,
@@ -101,6 +115,34 @@ it('tách giỏ main theo xưởng và RFQ, không giữ kho trước khi Buyer 
   expect(await c.stock()).toBe(8);
   expect(await c.stock(sample.id)).toBe(2);
   expect(await c.stock(other.id)).toBe(3);
+});
+
+it('miễn phí vận chuyển từ 1.000.000đ tiền tranh, giỏ và đơn cùng một số', async () => {
+  for (const [quantity, subtotal, shippingFee, totalAmount] of [
+    [9, '900000.00', '30000.00', '930000.00'],
+    [10, '1000000.00', '0.00', '1000000.00'],
+  ] as const) {
+    const { id } = await c.artwork(10);
+    const items = [{ artworkId: id, quantity }];
+    const preview = await post('orders/preview', c.auth.buyer, {
+      items,
+    }).expect(200);
+    expect(preview.body.checkoutGroups).toMatchObject([
+      { subtotal, shippingFee, totalAmount },
+    ]);
+    const { body } = await c.checkout({ ...c.body(), items }).expect(201);
+    expect(body).toMatchObject({
+      shippingFee,
+      totalAmount,
+      workshop: { name: 'owner' },
+      items: [{ artwork: { title: 'Demo' } }],
+    });
+    const saved = await c.db.order.findUniqueOrThrow({
+      where: { id: body.id },
+    });
+    expect(saved.shippingFee.toFixed(2)).toBe(shippingFee);
+    expect(saved.totalAmount.toFixed(2)).toBe(totalAmount);
+  }
 });
 
 it('đối soát thủ công, khóa xử lý đơn đang chờ và chỉ hoàn kho một lần khi hai Admin xác nhận đồng thời', async () => {

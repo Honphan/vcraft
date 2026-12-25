@@ -23,6 +23,7 @@ export const configuration = () => {
     },
     upload: {
       dir: process.env.UPLOAD_DIR ?? 'uploads',
+      privateDir: process.env.PRIVATE_UPLOAD_DIR?.trim() || 'private-uploads',
       maxMb: security.uploadMb,
       publicBaseUrl: process.env.PUBLIC_BASE_URL ?? 'http://localhost:3000',
     },

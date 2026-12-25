@@ -58,6 +58,25 @@ it('chấp nhận đúng 10 MiB, chỉ trả URL và xóa đủ biến thể b�
   expect(c.files.size).toBe(0);
 });
 
+it('xóa ảnh bìa thì chuyển sang ảnh kế tiếp, hết ảnh thì bỏ bìa', async () => {
+  const data = await png();
+  const { body } = await upload(data).attach('images', data, 'b.png');
+  const cover = async () =>
+    (await c.db.artwork.findUniqueOrThrow({ where: { id: c.artworkId } }))
+      .coverUrl;
+  const remove = (id: string) =>
+    c
+      .api()
+      .delete('/api/artworks/' + c.artworkId + '/images/' + id)
+      .set('Authorization', c.auth.owner)
+      .expect(204);
+  expect(await cover()).toBe(body[0].url);
+  await remove(body[0].id);
+  expect(await cover()).toBe(body[1].url);
+  await remove(body[1].id);
+  expect(await cover()).toBeNull();
+});
+
 it('nhận 10 ảnh từ ImageUploader và chặn ảnh thứ 11', async () => {
   const data = await png();
   const add = (count: number) => {
