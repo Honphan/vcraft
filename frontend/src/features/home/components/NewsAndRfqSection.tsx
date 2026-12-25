@@ -1,11 +1,13 @@
+import type { UseQueryResult } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { ArrowRight, Calendar, Clock, MapPin, QrCode, Send } from 'lucide-react'
-import { NEWS_EXTRA_BY_SLUG } from '@/data/dongHoShowcase'
+import { QueryState } from '@/components/common/QueryState'
+import { NEWS_EXTRA_BY_SLUG } from '@/data/editorial'
 import { formatDate } from '@/lib/format'
-import type { NewsPost } from '@/types/api'
+import type { NewsPost, Paginated } from '@/types/api'
 import { siteImage } from '@/lib/siteImage'
 
-export function NewsAndRfqSection({ news }: { news: NewsPost[] }) {
+export function NewsAndRfqSection({ query }: { query: UseQueryResult<Paginated<NewsPost>> }) {
   return (
     <div className="mt-20 grid items-start gap-12 border-t border-border pt-16 lg:grid-cols-12 lg:gap-16">
       <div className="space-y-8 lg:col-span-7">
@@ -49,51 +51,55 @@ export function NewsAndRfqSection({ news }: { news: NewsPost[] }) {
           </div>
         </div>
 
-        <div className="space-y-4">
-          {news.slice(0, 3).map((post) => {
-            const extra = NEWS_EXTRA_BY_SLUG[post.slug]
-            return (
-              <article
-                key={post.id}
-                className="group rounded-xl border border-border bg-card transition-colors hover:border-frame-border-hover"
-              >
+        <QueryState query={query} isEmpty={(d) => d.items.length === 0} empty="Chưa có tin tức nào">
+          {(data) => (
+            <div className="space-y-4">
+              {data.items.map((post) => {
+                const extra = NEWS_EXTRA_BY_SLUG[post.slug]
+                return (
+                  <article
+                    key={post.id}
+                    className="group rounded-xl border border-border bg-card transition-colors hover:border-frame-border-hover"
+                  >
                 <Link
                   to={`/news/${post.slug}`}
                   className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center"
                 >
-                  <img
-                    src={extra?.coverUrl ?? siteImage('craft/workshop-courtyard.webp')}
-                    alt={post.title}
-                    width={160}
-                    height={110}
-                    loading="lazy"
-                    className="aspect-[16/10] w-full shrink-0 rounded-lg object-cover sm:w-36"
-                  />
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-3 text-xs font-medium text-muted-foreground">
+                      <img
+                        src={extra?.coverUrl ?? siteImage('craft/workshop-courtyard.webp')}
+                        alt={post.title}
+                        width={160}
+                        height={110}
+                        loading="lazy"
+                        className="aspect-[16/10] w-full shrink-0 rounded-lg object-cover sm:w-36"
+                      />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-3 text-xs font-medium text-muted-foreground">
                       <span className="font-semibold text-primary">
                         {extra?.category ?? 'Tin làng nghề'}
                       </span>
-                      <time
-                        dateTime={post.publishedAt ?? post.createdAt}
-                        className="inline-flex items-center gap-1 tabular-nums"
-                      >
-                        <Calendar className="size-3" aria-hidden="true" />
-                        {formatDate(post.publishedAt ?? post.createdAt)}
-                      </time>
-                    </div>
-                    <h3 className="mt-1.5 font-serif text-lg font-semibold leading-snug text-foreground transition-colors group-hover:text-primary">
-                      {post.title}
-                    </h3>
-                    <p className="mt-1.5 line-clamp-2 font-sans text-base leading-[1.6] text-foreground/80">
-                      {extra?.excerpt ?? post.body}
-                    </p>
-                  </div>
-                </Link>
-              </article>
-            )
-          })}
-        </div>
+                          <time
+                            dateTime={post.publishedAt ?? post.createdAt}
+                            className="inline-flex items-center gap-1 tabular-nums"
+                          >
+                            <Calendar className="size-3" aria-hidden="true" />
+                            {formatDate(post.publishedAt ?? post.createdAt)}
+                          </time>
+                        </div>
+                        <h3 className="mt-1.5 font-serif text-lg font-semibold leading-snug text-foreground transition-colors group-hover:text-primary">
+                          {post.title}
+                        </h3>
+                        <p className="mt-1.5 line-clamp-2 font-sans text-base leading-[1.6] text-foreground/80">
+                          {extra?.excerpt ?? post.body}
+                        </p>
+                      </div>
+                    </Link>
+                  </article>
+                )
+              })}
+            </div>
+          )}
+        </QueryState>
       </div>
 
       <div className="lg:col-span-5 lg:mt-12">

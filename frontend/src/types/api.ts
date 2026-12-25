@@ -30,6 +30,8 @@ export interface ApiError {
   statusCode: number
   message: string | string[]
   error?: string
+  /** Mã lỗi để frontend xử lý, ví dụ PASSWORD_CHANGE_REQUIRED */
+  code?: string
 }
 
 export interface User {
@@ -45,7 +47,6 @@ export interface User {
 
 export interface ImageAsset {
   id: string
-  cloudinaryPublicId: string
   url: string
   alt: string | null
   sortOrder: number
@@ -64,10 +65,23 @@ export interface Workshop {
   visitingHours: string | null
   approvalStatus: WorkshopApproval
   approvedAt: string | null
+  /** Lý do ban quản lý từ chối, chỉ chủ xưởng và ban quản lý thấy */
+  reviewNote?: string | null
   createdAt: string
   images?: ImageAsset[]
+  certificates?: WorkshopCertificate[]
   owner?: Pick<User, 'fullName'> & Partial<Pick<User, 'id' | 'email' | 'status'>>
   artworks?: Artwork[]
+}
+
+export interface WorkshopCertificate {
+  id: string
+  name: string
+  issuer: string
+  issuedOn: string | null
+  imageUrl: string | null
+  /** null khi ban quản lý chưa xác minh */
+  verifiedAt: string | null
 }
 
 export interface WorkshopPin {
@@ -93,12 +107,16 @@ export interface Artwork {
   technique: string | null
   displayPrice: string | null
   coverUrl: string | null
+  /** Đang mở bán lẻ. Tắt thì chỉ nhận đặt sỉ qua báo giá */
+  saleEnabled: boolean
+  stockQuantity: number
   status: ArtworkStatus
   createdAt: string
   updatedAt: string
   workshop?: Pick<Workshop, 'id' | 'slug' | 'name'> & Partial<Pick<Workshop, 'address'>>
   images?: ImageAsset[]
   batches?: Pick<ProductionBatch, 'batchCode' | 'status' | 'completedAt'>[]
+  _count?: { batches: number; orderItems: number }
 }
 
 export interface ProductionStep {
@@ -152,8 +170,11 @@ export interface Rfq {
   sentAt: string | null
   acceptedAt: string | null
   deliveredAt: string | null
+  cancelReason?: string | null
   createdAt: string
-  artwork?: Pick<Artwork, 'id' | 'title' | 'slug'> | null
+  artwork?: (Pick<Artwork, 'id' | 'title' | 'slug'> & Partial<Pick<Artwork, 'coverUrl'>>) | null
+  buyer?: Pick<User, 'id' | 'fullName'> & Partial<Pick<User, 'email'>>
+  invitations?: { id: string; workshopId: string; workshop: Pick<Workshop, 'id' | 'name' | 'slug'> }[]
   bids?: Bid[]
   _count?: { bids: number; invitations: number }
 }
@@ -211,7 +232,10 @@ export interface Order {
     id: string
     status: 'PENDING' | 'REJECTED' | 'REFUNDED'
     reason: string
+    requestedAt: string
+    resolvedAt: string | null
     rejection: string | null
+    amount: string | null
   } | null
   cancelledAt: string | null
   cancelReason: string | null

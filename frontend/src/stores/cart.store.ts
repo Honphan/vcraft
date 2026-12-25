@@ -13,8 +13,6 @@ interface CartState {
   closeCart: () => void
   addItem: (artworkId: string, quantity?: number) => void
   updateQuantity: (artworkId: string, quantity: number) => void
-  /** Đổi mã tranh, gộp số lượng nếu mã mới đã có trong giỏ */
-  replaceItem: (artworkId: string, nextId: string) => void
   removeItem: (artworkId: string) => void
   removeItems: (artworkIds: string[]) => void
   clear: () => void
@@ -96,15 +94,6 @@ export const useCartStore = create<CartState>()(
               entry.artworkId === artworkId ? { ...entry, quantity: clamped } : entry,
             ),
           }
-        }),
-      replaceItem: (artworkId, nextId) =>
-        set((state) => {
-          if (!state.items.some((entry) => entry.artworkId === artworkId)) return state
-          return migratePersistedCart({
-            items: state.items.map((entry) =>
-              entry.artworkId === artworkId ? { ...entry, artworkId: nextId } : entry,
-            ),
-          })
         }),
       removeItem: (artworkId) =>
         set((state) => ({

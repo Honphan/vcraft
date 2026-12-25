@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button'
 import { useLogout } from '@/features/auth/hooks'
 import { useModalDialog } from '@/hooks/useModalDialog'
 import { useAuthStore } from '@/stores/auth.store'
+import { useArtworks } from '@/features/artworks/hooks'
 import { useCartStore } from '@/stores/cart.store'
 import { UserRole } from '@/types/enums'
 
@@ -64,13 +65,18 @@ export function PublicLayout() {
   const isCartOpen = useCartStore((s) => s.isOpen)
   const openCart = useCartStore((s) => s.openCart)
 
+  const artworks = useArtworks({ limit: 12 })
+  const publishedBatches = (artworks.data?.items ?? [])
+    .flatMap((a) => (a.batches?.[0] ? [{ code: a.batches[0].batchCode, title: a.title }] : []))
+    .slice(0, 4)
+
   const navItems = React.useMemo(() => buildPrimaryNav(user?.role), [user?.role])
   const mobilePrimaryAction = getMobilePrimaryAction(user?.role)
   const secondaryLinks = React.useMemo(
     () => [
       ...navItems,
       { to: '/workshops', label: 'Xưởng tranh', end: false },
-      { to: '/trace/DH-2026-001', label: 'Truy xuất QR', end: false },
+      { to: '/trace', label: 'Truy xuất QR', end: false },
     ],
     [navItems],
   )
@@ -315,36 +321,33 @@ export function PublicLayout() {
                   size="md"
                   subtitle="Song Hồ · Thuận Thành · Bắc Ninh"
                 />
-                <div className="w-full lg:max-w-xs">
+                {publishedBatches.length > 0 && (
+                  <div className="w-full lg:max-w-xs">
                   <p className="editorial-eyebrow text-background/80 lg:text-right">
                     Mã lô QR đang công bố
                   </p>
-                  <ul className="mt-3 grid grid-cols-2 gap-2 text-xs">
-                    {[
-                      { code: 'DH-2026-001', title: 'Đám cưới chuột' },
-                      { code: 'DH-2026-002', title: 'Lợn đàn' },
-                      { code: 'DH-2026-003', title: 'Gà Đại Cát' },
-                      { code: 'DH-2026-004', title: 'Lý ngư vọng nguyệt' },
-                    ].map((item) => (
-                      <li key={item.code}>
-                        <Link
-                          to={`/trace/${item.code}`}
-                          className="flex items-center gap-2 rounded-lg border border-white/15 bg-white/[0.04] px-3 py-2 text-background/95 hover:border-hoe hover:text-hoe-light transition-colors"
-                        >
-                          <QrCode className="size-3.5 shrink-0 text-hoe" aria-hidden="true" />
-                          <span className="min-w-0 truncate">
-                            <strong translate="no" className="block font-mono text-[11px]">
-                              {item.code}
-                            </strong>
-                            <span className="block truncate font-[family-name:var(--font-artwork)] text-[11.5px] font-semibold text-background/80">
-                              {item.title}
+                    <ul className="mt-3 grid grid-cols-2 gap-2 text-xs">
+                      {publishedBatches.map((item) => (
+                        <li key={item.code}>
+                          <Link
+                            to={`/trace/${item.code}`}
+                            className="flex items-center gap-2 rounded-lg border border-white/15 bg-white/[0.04] px-3 py-2 text-background/95 hover:border-hoe hover:text-hoe-light transition-colors"
+                          >
+                            <QrCode className="size-3.5 shrink-0 text-hoe" aria-hidden="true" />
+                            <span className="min-w-0 truncate">
+                              <strong translate="no" className="block font-mono text-[11px]">
+                                {item.code}
+                              </strong>
+                              <span className="block truncate font-[family-name:var(--font-artwork)] text-[11.5px] font-semibold text-background/80">
+                                {item.title}
+                              </span>
                             </span>
-                          </span>
-                        </Link>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
               </div>
             </div>
 

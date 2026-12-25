@@ -5,12 +5,14 @@ import { Palette, ShoppingBag } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { usePageTitle } from '@/hooks/usePageTitle'
 import { getErrorMessage } from '@/lib/api-client'
 import { AuthField, AuthShell, PasswordInput } from '../components/AuthShell'
 import { useRegister } from '../hooks'
 import { registerSchema, type RegisterInput } from '../schemas'
 
 export default function RegisterPage() {
+  usePageTitle('Đăng ký tài khoản')
   const navigate = useNavigate()
   const [params] = useSearchParams()
   const redirectParam = params.get('redirect')

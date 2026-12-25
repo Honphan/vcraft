@@ -98,8 +98,9 @@ export default function BatchDetailPage() {
                 onChange={(e) => void handleStatusChange(e.target.value as BatchStatus)}
                 className="h-8 rounded-md border border-input bg-background px-2 text-sm focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none"
               >
-                {BATCH_STATUSES.map((st) => (
-                  <option key={st} value={st}>
+                {BATCH_STATUSES.map((st, i) => (
+                  // Trạng thái chỉ đi tới, không quay lại bước trước
+                  <option key={st} value={st} disabled={i < BATCH_STATUSES.indexOf(b.status)}>
                     {LABELS[st]}
                   </option>
                 ))}

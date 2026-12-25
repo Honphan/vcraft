@@ -15,13 +15,15 @@ import {
   PAYMENT_STATUS_LABELS,
   UserRole,
 } from '@/types/enums'
+import type { OrderScope } from '../api'
 import { OrderActions } from '../components/OrderActions'
+import { RefundPanel } from '../components/RefundPanel'
 import { useOrder } from '../hooks'
 
-const REFUND_TEXT = {
-  PENDING: 'Đơn đang chờ hoàn tiền, các thao tác khác tạm dừng.',
-  REJECTED: 'Yêu cầu hoàn tiền đã bị từ chối.',
-  REFUNDED: 'Đơn đã được hoàn tiền.',
+const VIEWS: Record<UserRole, { scope: OrderScope; listPath: string; listLabel: string }> = {
+  BUYER: { scope: 'mine', listPath: '/buyer/orders', listLabel: 'Đơn hàng của tôi' },
+  ARTISAN: { scope: 'workshop', listPath: '/artisan/orders', listLabel: 'Đơn bán lẻ' },
+  ADMIN: { scope: 'admin', listPath: '/admin/orders', listLabel: 'Đơn bán lẻ' },
 }
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
@@ -59,36 +61,36 @@ function BankTransfer({ info }: { info: NonNullable<Order['bankTransfer']> }) {
   )
 }
 
-/** Dùng chung cho khách mua và nghệ nhân; backend chỉ trả đơn thuộc về người xem. */
+/** Dùng chung cho cả ba vai trò; backend chỉ trả đơn mà người xem có quyền. */
 export default function OrderDetailPage() {
   const { id = '' } = useParams()
-  const isShop = useAuthStore((s) => s.user?.role) === UserRole.ARTISAN
+  const { scope, listPath, listLabel } = VIEWS[useAuthStore((s) => s.user?.role) ?? UserRole.BUYER]
+  const isMine = scope === 'mine'
   const order = useOrder(id)
 
   return (
     <>
       <Link
-        to={isShop ? '/artisan/orders' : '/buyer/orders'}
+        to={listPath}
         className="mb-4 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-primary"
       >
         <ArrowLeft className="size-4" aria-hidden="true" />
-        {isShop ? 'Đơn bán lẻ' : 'Đơn hàng của tôi'}
+        {listLabel}
       </Link>
       <QueryState query={order}>
         {(o) => (
           <div className="max-w-3xl space-y-5">
             <PageHeader
-              title={isShop ? `Đơn của ${o.receiverName}` : `Đơn từ ${o.workshop.name}`}
+              title={isMine ? `Đơn từ ${o.workshop.name}` : `Đơn của ${o.receiverName}`}
               description={`Đặt lúc ${formatDateTime(o.createdAt)}`}
               actions={<StatusBadge status={o.status} label={ORDER_STATUS_LABELS[o.status]} />}
             />
             {o.status === OrderStatus.PENDING && o.expiresAt && (
               <p className="rounded-md border border-hoe bg-hoe/15 p-3 text-sm">
-                {isShop ? 'Cần xác nhận' : 'Xưởng sẽ xác nhận'} trước {formatDateTime(o.expiresAt)}, quá hạn đơn
+                {scope === 'workshop' ? 'Cần xác nhận' : 'Xưởng cần xác nhận'} trước {formatDateTime(o.expiresAt)}, quá hạn đơn
                 tự huỷ.
               </p>
             )}
-            {o.refund && <p className="rounded-md border p-3 text-sm">{REFUND_TEXT[o.refund.status]}</p>}
             {o.status === OrderStatus.CANCELLED && (
               <p className="rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm">
                 Đã huỷ lúc {formatDateTime(o.cancelledAt)}
@@ -96,7 +98,8 @@ export default function OrderDetailPage() {
               </p>
             )}
 
-            <OrderActions key={o.status + o.paymentStatus} order={o} scope={isShop ? 'workshop' : 'mine'} />
+            <OrderActions key={o.status + o.paymentStatus} order={o} scope={scope} />
+            <RefundPanel order={o} scope={scope} />
 
             <Card>
               <CardHeader>
@@ -131,7 +134,7 @@ export default function OrderDetailPage() {
               </CardContent>
             </Card>
 
-            {!isShop && o.bankTransfer && <BankTransfer info={o.bankTransfer} />}
+            {isMine && o.bankTransfer && <BankTransfer info={o.bankTransfer} />}
 
             <Card>
               <CardHeader>
@@ -142,6 +145,13 @@ export default function OrderDetailPage() {
                   <Row label="Mã đơn">
                     <span className="font-mono break-all">{o.orderCode}</span>
                   </Row>
+                  {scope === 'admin' && (
+                    <Row label="Xưởng">
+                      <Link to={`/workshops/${o.workshop.slug}`} className="text-primary hover:underline">
+                        {o.workshop.name}
+                      </Link>
+                    </Row>
+                  )}
                   <Row label="Người nhận">{o.receiverName}</Row>
                   <Row label="Điện thoại">{o.receiverPhone}</Row>
                   <Row label="Địa chỉ">{o.deliveryAddress}</Row>

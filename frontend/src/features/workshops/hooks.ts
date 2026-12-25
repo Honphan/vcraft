@@ -2,6 +2,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import type { PaginationParams } from '@/types/api'
 import type { WorkshopApproval } from '@/types/enums'
 import { workshopsApi } from './api'
+import type { WorkshopProfileInput } from './schemas'
 
 export const workshopKeys = {
   all: ['workshops'] as const,
@@ -26,29 +27,37 @@ export const useWorkshop = (slug: string) =>
 
 export const useMyWorkshop = () => useQuery({ queryKey: workshopKeys.mine, queryFn: workshopsApi.mine })
 
-export function useSaveMyWorkshop(exists: boolean) {
+function useWorkshopMutation<T, R>(mutationFn: (input: T) => Promise<R>) {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: exists ? workshopsApi.updateMine : workshopsApi.createMine,
+    mutationFn,
     onSuccess: () => qc.invalidateQueries({ queryKey: workshopKeys.all }),
   })
 }
 
-export function useUploadWorkshopImages() {
-  const qc = useQueryClient()
-  return useMutation({
-    mutationFn: workshopsApi.uploadImages,
-    onSuccess: () => qc.invalidateQueries({ queryKey: workshopKeys.mine }),
-  })
-}
+export const useSaveMyWorkshop = (exists: boolean) =>
+  useWorkshopMutation((body: WorkshopProfileInput) =>
+    exists ? workshopsApi.updateMine(body) : workshopsApi.createMine(body),
+  )
+
+export const useUploadWorkshopImages = () => useWorkshopMutation(workshopsApi.uploadImages)
+export const useRemoveWorkshopImage = () => useWorkshopMutation(workshopsApi.removeImage)
+export const useResubmitWorkshop = () => useWorkshopMutation(() => workshopsApi.resubmit())
+
+export const useAddCertificate = () => useWorkshopMutation(workshopsApi.addCertificate)
+export const useRemoveCertificate = () => useWorkshopMutation(workshopsApi.removeCertificate)
+export const useSetCertificateImage = () =>
+  useWorkshopMutation(({ id, file }: { id: string; file: File }) => workshopsApi.setCertificateImage(id, file))
 
 export const useAdminWorkshops = (params: PaginationParams & { approvalStatus?: WorkshopApproval }) =>
   useQuery({ queryKey: workshopKeys.admin(params), queryFn: () => workshopsApi.adminList(params) })
 
-export function useReviewWorkshop() {
-  const qc = useQueryClient()
-  return useMutation({
-    mutationFn: ({ id, status }: { id: string; status: WorkshopApproval }) => workshopsApi.review(id, status),
-    onSuccess: () => qc.invalidateQueries({ queryKey: workshopKeys.all }),
-  })
-}
+export const useReviewWorkshop = () =>
+  useWorkshopMutation(({ id, status, note }: { id: string; status: WorkshopApproval; note?: string }) =>
+    workshopsApi.review(id, status, note),
+  )
+
+export const useVerifyCertificate = () =>
+  useWorkshopMutation(({ id, verified }: { id: string; verified: boolean }) =>
+    workshopsApi.verifyCertificate(id, verified),
+  )

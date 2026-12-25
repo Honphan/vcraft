@@ -1,31 +1,31 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 
-interface RfqPaginationProps {
+interface PaginationProps {
   page: number
   totalPages: number
   total: number
   onPageChange: (page: number) => void
-  /** Tên danh sách cho trình đọc màn hình */
-  label?: string
+  /** Tên danh sách cho trình đọc màn hình, ví dụ "đơn hàng" */
+  label: string
   /** Đơn vị đếm, ví dụ "đơn" */
-  unit?: string
+  unit: string
 }
 
-export function RfqPagination({
+export function Pagination({
   page,
   totalPages,
   total,
   onPageChange,
-  label = 'yêu cầu báo giá',
-  unit = 'yêu cầu',
-}: RfqPaginationProps) {
+  label,
+  unit,
+}: PaginationProps) {
   if (totalPages <= 1) return null
 
   return (
     <nav
       aria-label={`Phân trang ${label}`}
-      className="mt-8 flex items-center justify-between border-t border-border pt-6"
+      className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-6"
     >
       <p className="text-xs font-medium text-muted-foreground tabular-nums">
         Trang <strong>{page}</strong> / {totalPages} · {total} {unit}

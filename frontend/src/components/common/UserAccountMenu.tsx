@@ -4,17 +4,19 @@ import {
   ClipboardList,
   FilePlus2,
   Image,
+  KeyRound,
   LayoutDashboard,
   LogOut,
   Newspaper,
   QrCode,
   ShieldCheck,
   ShoppingBag,
+  Undo2,
   Users,
 } from 'lucide-react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
-import { useLogout } from '@/features/auth/hooks'
+import { PASSWORD_PATH, useLogout } from '@/features/auth/hooks'
 import type { User } from '@/types/api'
 import { LABELS, UserRole } from '@/types/enums'
 
@@ -51,6 +53,9 @@ function getMenuItems(role: UserRole): AccountLinkItem[] {
     case UserRole.ADMIN:
       return [
         { to: '/admin', label: 'Duyệt hồ sơ xưởng', icon: ShieldCheck },
+        { to: '/admin/rfqs', label: 'Điều phối đơn sỉ', icon: ClipboardList },
+        { to: '/admin/orders', label: 'Đơn bán lẻ', icon: ShoppingBag },
+        { to: '/admin/refunds', label: 'Hoàn tiền', icon: Undo2 },
         { to: '/admin/users', label: 'Quản lý tài khoản', icon: Users },
         { to: '/admin/news', label: 'Tin tức cộng đồng', icon: Newspaper },
       ]
@@ -85,7 +90,10 @@ export function UserAccountMenu({ user }: { user: User }) {
     }
   }, [open])
 
-  const menuItems = getMenuItems(user.role)
+  const menuItems = [
+    ...getMenuItems(user.role),
+    { to: PASSWORD_PATH, label: 'Đổi mật khẩu', icon: KeyRound },
+  ]
 
   return (
     <div ref={containerRef} className="relative">

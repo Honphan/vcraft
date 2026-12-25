@@ -66,7 +66,7 @@ api.interceptors.response.use(
   (res) => res,
   async (error: AxiosError) => {
     const original = error.config as SessionRequest | undefined
-    const isAuthCall = original?.url?.startsWith('/auth/')
+    const isAuthCall = /^\/auth\/(login|register|logout|me)$/.test(original?.url ?? '')
     if (error.response?.status !== 401 || !original || original._retry || isAuthCall) {
       return Promise.reject(error)
     }
@@ -82,6 +82,17 @@ api.interceptors.response.use(
     return api(original)
   },
 )
+
+// Tài khoản được cấp mật khẩu tạm: RequireRole sẽ đưa tới trang đổi mật khẩu
+api.interceptors.response.use(undefined, (error: unknown) => {
+  if (axios.isAxiosError<ApiError>(error) && error.response?.data?.code === 'PASSWORD_CHANGE_REQUIRED') {
+    const { user, setUser } = useAuthStore.getState()
+    if (user && !user.mustChangePassword) setUser({ ...user, mustChangePassword: true })
+  }
+  return Promise.reject(error)
+})
+
+export const isNotFound = (error: unknown) => axios.isAxiosError(error) && error.response?.status === 404
 
 /** Lấy thông báo lỗi dễ đọc từ lỗi axios để hiển thị toast/form. */
 export function getErrorMessage(error: unknown): string {

@@ -1,49 +1,23 @@
-import { Award, Clock, Map, MapPin, QrCode, ShieldCheck, Sparkles } from 'lucide-react'
-import { useMemo } from 'react'
+import { Award, Clock, Map, MapPin, ShieldCheck } from 'lucide-react'
 import { Link, useParams } from 'react-router-dom'
 import { ImageGallery } from '@/components/common/ImageGallery'
+import { PageError } from '@/components/common/PageMessage'
 import { EmptyState } from '@/components/common/QueryState'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
-import { SHOWCASE_ARTWORKS, SHOWCASE_WORKSHOPS } from '@/data/dongHoShowcase'
 import { ArtworkCard } from '@/features/artworks/components/ArtworkCard'
-import { formatDate } from '@/lib/format'
+import { usePageTitle } from '@/hooks/usePageTitle'
+import { formatDate, imageVariant } from '@/lib/format'
 import { WorkshopApproval } from '@/types/enums'
 import { useWorkshop } from '../hooks'
-
-const QUALITY_COMMITMENTS = [
-  {
-    icon: Sparkles,
-    label: 'Giấy dó quét điệp thủ công',
-    detail: 'Sử dụng bột vỏ sò điệp tự nhiên trộn hồ nếp quét bằng chổi lá thông',
-  },
-  {
-    icon: Award,
-    label: 'Ngũ sắc khoáng – thảo mộc',
-    detail: 'Sắc liệu truyền thống từ sỏi son, hoa hoè, lá chàm và tro rơm nếp',
-  },
-  {
-    icon: QrCode,
-    label: 'Truy xuất nguồn gốc theo lô in',
-    detail: 'Ghi nhận nhật ký công đoạn và cấp mã QR xác thực cho từng mẻ tranh',
-  },
-]
 
 export default function WorkshopDetailPage() {
   const { slug = '' } = useParams()
   const workshopQuery = useWorkshop(slug)
 
-  const workshop = useMemo(() => {
-    if (workshopQuery.data) return workshopQuery.data
-    if (workshopQuery.isLoading) return null
-    const fallback = SHOWCASE_WORKSHOPS.find((w) => w.slug === slug)
-    if (!fallback) return null
-    return {
-      ...fallback,
-      artworks: SHOWCASE_ARTWORKS.filter((a) => a.workshopId === fallback.id),
-    }
-  }, [workshopQuery.data, workshopQuery.isLoading, slug])
+  const workshop = workshopQuery.data
+  usePageTitle(workshop?.name)
 
   return (
     <div className="bg-background py-10 lg:py-14">
@@ -58,17 +32,17 @@ export default function WorkshopDetailPage() {
             </div>
           </div>
         ) : !workshop ? (
-          <div className="mx-auto max-w-lg py-10 text-center">
-            <h1 id="main-content" tabIndex={-1} className="font-serif text-2xl font-semibold">
-              Không tìm thấy xưởng tranh
-            </h1>
-            <p className="mt-2 text-sm text-muted-foreground">
-              Hồ sơ xưởng có thể chưa được công bố hoặc đường dẫn không còn tồn tại.
-            </p>
-            <Button asChild variant="outline" className="mt-5">
-              <Link to="/workshops">Xem danh sách các xưởng tranh</Link>
-            </Button>
-          </div>
+          <PageError
+            error={workshopQuery.error}
+            onRetry={() => void workshopQuery.refetch()}
+            notFoundTitle="Không tìm thấy xưởng tranh"
+            notFoundText="Hồ sơ xưởng có thể chưa được công bố hoặc đường dẫn không còn tồn tại."
+            action={
+              <Button asChild variant="outline">
+                <Link to="/workshops">Xem danh sách các xưởng tranh</Link>
+              </Button>
+            }
+          />
         ) : (
           <>
             <nav aria-label="Đường dẫn trang" className="text-xs font-medium text-muted-foreground">
@@ -147,27 +121,51 @@ export default function WorkshopDetailPage() {
                       className="flex items-center gap-2 font-serif text-lg font-semibold text-ink-warm"
                     >
                       <ShieldCheck className="size-5 text-cham" aria-hidden="true" />
-                      Chứng nhận chất lượng &amp; xác thực làng nghề
+                      Chứng nhận chất lượng
                     </h2>
                     {workshop.approvalStatus === WorkshopApproval.APPROVED && (
                       <Badge className="bg-cham-soft text-cham">
-                        Đã kiểm duyệt{workshop.approvedAt ? ` · ${formatDate(workshop.approvedAt)}` : ''}
+                        Xưởng đã được duyệt{workshop.approvedAt ? ` · ${formatDate(workshop.approvedAt)}` : ''}
                       </Badge>
                     )}
                   </div>
 
-                  <ul className="mt-4 grid gap-3 sm:grid-cols-3">
-                    {QUALITY_COMMITMENTS.map(({ icon: Icon, label, detail }) => (
-                      <li
-                        key={label}
-                        className="rounded-lg border border-border/80 bg-card p-3 text-xs leading-relaxed"
-                      >
-                        <Icon className="size-4 text-primary" aria-hidden="true" />
-                        <p className="mt-1.5 font-semibold text-foreground">{label}</p>
-                        <p className="mt-1 text-muted-foreground">{detail}</p>
-                      </li>
-                    ))}
-                  </ul>
+                  {workshop.certificates && workshop.certificates.length > 0 ? (
+                    <ul className="mt-4 grid gap-3 sm:grid-cols-2">
+                      {workshop.certificates.map((c) => (
+                        <li key={c.id} className="flex gap-3 rounded-lg border border-border/80 bg-card p-3 text-sm">
+                          {c.imageUrl ? (
+                            <a
+                              href={imageVariant(c.imageUrl, 'large')}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="shrink-0"
+                            >
+                              <img
+                                src={imageVariant(c.imageUrl, 'thumb')}
+                                alt={`Ảnh chứng nhận ${c.name}`}
+                                loading="lazy"
+                                className="size-14 rounded object-cover"
+                              />
+                            </a>
+                          ) : (
+                            <Award className="mt-0.5 size-5 shrink-0 text-primary" aria-hidden="true" />
+                          )}
+                          <div className="min-w-0">
+                            <p className="font-semibold break-words text-foreground">{c.name}</p>
+                            <p className="mt-0.5 text-xs text-muted-foreground">
+                              {c.issuer}
+                              {c.issuedOn && ` · cấp ngày ${formatDate(c.issuedOn)}`}
+                            </p>
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="mt-3 text-sm text-muted-foreground">
+                      Xưởng chưa có chứng nhận nào được ban quản lý xác minh.
+                    </p>
+                  )}
                 </section>
 
                 <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:flex-wrap">

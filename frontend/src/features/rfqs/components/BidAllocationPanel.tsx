@@ -78,8 +78,8 @@ function buildInitialQuantities(
 }
 
 /**
- * Bảng so sánh báo giá và phân bổ sản lượng cho chủ yêu cầu (Buyer).
- * Khớp hợp đồng PR #18 (`PUT /api/rfqs/:id/selection`):
+ * Bảng so sánh báo giá và phân bổ sản lượng, dùng cho khách (chủ yêu cầu) và ban quản lý.
+ * Lưu bằng `PUT /api/rfqs/:id/selection`:
  * - Khi RFQ ở trạng thái BIDDING: chọn báo giá SUBMITTED và nhập số lượng nguyên dương cho từng xưởng.
  * - Khi RFQ ở trạng thái ACCEPTED (chưa bắt đầu sản xuất): cho phép chỉnh sửa lựa chọn & phân bổ.
  */

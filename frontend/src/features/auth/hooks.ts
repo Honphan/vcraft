@@ -4,6 +4,8 @@ import { useAuthStore } from '@/stores/auth.store'
 import { UserRole } from '@/types/enums'
 import { authApi } from './api'
 
+export const PASSWORD_PATH = '/account/password'
+
 /** Trang bảng điều khiển theo vai trò (dùng cho RequireRole & lối tắt tài khoản) */
 export function homePathFor(role: UserRole | undefined): string {
   switch (role) {
@@ -43,6 +45,14 @@ export function useLogin() {
 
 export function useRegister() {
   return useMutation({ mutationFn: authApi.register })
+}
+
+export function useChangePassword() {
+  const setSession = useAuthStore((s) => s.setSession)
+  return useMutation({
+    mutationFn: authApi.changePassword,
+    onSuccess: (data) => setSession(data),
+  })
 }
 
 export function useLogout() {

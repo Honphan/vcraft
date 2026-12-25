@@ -23,6 +23,8 @@ const mockArtwork: Artwork = {
   paperType: 'Giấy dó quét điệp',
   technique: 'In mộc bản',
   displayPrice: '480000.00',
+  saleEnabled: true,
+  stockQuantity: 10,
   coverUrl: null,
   status: ArtworkStatus.PUBLISHED,
   createdAt: '2026-12-01T00:00:00Z',
@@ -86,8 +88,8 @@ describe('Lô sản xuất & Nhật ký công đoạn (Artisan)', () => {
   })
 
   it('cho phép tạo lô mới từ BatchListPage, chuẩn hoá mã lô in hoa và điều hướng sang trang chi tiết', async () => {
-    vi.spyOn(traceabilityApi, 'mine').mockResolvedValue([mockBatch])
-    vi.spyOn(artworksApi, 'mine').mockResolvedValue([mockArtwork])
+    vi.spyOn(traceabilityApi, 'mine').mockResolvedValue({ items: [mockBatch], meta: { page: 1, limit: 20, total: 1, totalPages: 1 } })
+    vi.spyOn(artworksApi, 'mine').mockResolvedValue({ items: [mockArtwork], meta: { page: 1, limit: 20, total: 1, totalPages: 1 } })
     const createSpy = vi.spyOn(traceabilityApi, 'create').mockResolvedValue({
       ...mockBatch,
       id: NEW_BATCH_ID,
@@ -109,6 +111,8 @@ describe('Lô sản xuất & Nhật ký công đoạn (Artisan)', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /Tạo lô mới/i }))
     expect(await screen.findByRole('heading', { name: /Tạo lô sản xuất mới/i })).toBeInTheDocument()
+
+    await screen.findByRole('option', { name: 'Đám cưới chuột' })
 
     // Gửi khi chưa chọn tác phẩm sẽ báo lỗi validate
     fireEvent.click(screen.getByRole('button', { name: /Tạo lô sản xuất/i }))
@@ -136,8 +140,8 @@ describe('Lô sản xuất & Nhật ký công đoạn (Artisan)', () => {
   })
 
   it('hướng dẫn thêm tác phẩm trước khi tạo lô nếu xưởng chưa có tranh nào', async () => {
-    vi.spyOn(traceabilityApi, 'mine').mockResolvedValue([])
-    vi.spyOn(artworksApi, 'mine').mockResolvedValue([])
+    vi.spyOn(traceabilityApi, 'mine').mockResolvedValue({ items: [], meta: { page: 1, limit: 20, total: 0, totalPages: 1 } })
+    vi.spyOn(artworksApi, 'mine').mockResolvedValue({ items: [], meta: { page: 1, limit: 20, total: 0, totalPages: 1 } })
 
     renderBatchesApp('/artisan/batches')
 

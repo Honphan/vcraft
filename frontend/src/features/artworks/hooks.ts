@@ -1,6 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useMemo } from 'react'
-import { artworksApi, type ArtworkListParams } from './api'
+import { artworksApi, type ArtworkListParams, type MyArtworkListParams } from './api'
 import type { ArtworkInput } from './schemas'
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -10,7 +10,8 @@ export const artworkKeys = {
   list: (params: object) => ['artworks', 'list', params] as const,
   byIds: (ids: string[]) => ['artworks', 'by-ids', ids] as const,
   detail: (slug: string) => ['artworks', 'detail', slug] as const,
-  mine: ['artworks', 'mine'] as const,
+  mine: (params: object) => ['artworks', 'mine', params] as const,
+  mineDetail: (id: string) => ['artworks', 'mine-detail', id] as const,
 }
 
 export const useArtworks = (params: ArtworkListParams = {}, options?: { enabled?: boolean }) =>
@@ -38,20 +39,51 @@ export function useArtworksByIds(ids: string[], options?: { enabled?: boolean })
 export const useArtwork = (slug: string) =>
   useQuery({ queryKey: artworkKeys.detail(slug), queryFn: () => artworksApi.bySlug(slug) })
 
-export const useMyArtworks = () => useQuery({ queryKey: artworkKeys.mine, queryFn: artworksApi.mine })
+export const useMyArtworks = (params: MyArtworkListParams = {}, options?: { enabled?: boolean }) =>
+  useQuery({
+    queryKey: artworkKeys.mine(params),
+    queryFn: () => artworksApi.mine(params),
+    placeholderData: keepPreviousData,
+    enabled: options?.enabled,
+  })
 
-export function useCreateArtwork() {
+export const useMyArtwork = (id: string) =>
+  useQuery({
+    queryKey: artworkKeys.mineDetail(id),
+    queryFn: () => artworksApi.mineById(id),
+    enabled: Boolean(id),
+  })
+
+function useArtworkMutation<T, R>(mutationFn: (input: T) => Promise<R>) {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (body: ArtworkInput) => artworksApi.create(body),
+    mutationFn,
     onSuccess: () => qc.invalidateQueries({ queryKey: artworkKeys.all }),
   })
 }
 
-export function useUploadArtworkImages(id: string) {
+export const useCreateArtwork = () => useArtworkMutation((body: ArtworkInput) => artworksApi.create(body))
+
+export const useUpdateArtwork = (id: string) =>
+  useArtworkMutation((body: Partial<ArtworkInput>) => artworksApi.update(id, body))
+
+export const useAdjustInventory = (id: string) =>
+  useArtworkMutation((delta: number) => artworksApi.adjustInventory(id, delta))
+
+export const useUploadArtworkImages = (id: string) =>
+  useArtworkMutation((files: File[]) => artworksApi.uploadImages(id, files))
+
+export const useRemoveArtworkImage = (id: string) =>
+  useArtworkMutation((imageId: string) => artworksApi.removeImage(id, imageId))
+
+export function useDeleteArtwork(id: string) {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (files: File[]) => artworksApi.uploadImages(id, files),
-    onSuccess: () => qc.invalidateQueries({ queryKey: artworkKeys.all }),
+    mutationFn: () => artworksApi.remove(id),
+    onSuccess: () => {
+      // Bỏ chi tiết trước để trang đang mở không tải lại tác phẩm vừa xoá
+      qc.removeQueries({ queryKey: artworkKeys.mineDetail(id) })
+      return qc.invalidateQueries({ queryKey: ['artworks', 'mine'] })
+    },
   })
 }

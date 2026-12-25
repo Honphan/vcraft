@@ -1,15 +1,12 @@
 import { Link } from 'react-router-dom'
 import { ArrowUpRight, BadgeCheck, Palette, ShoppingBag } from 'lucide-react'
 import { showAddToCartToast } from '@/components/common/cartToast'
-import {
-  ARCHIVAL_META,
-  getArtworkCoverUrl,
-  getArtworkSizeClassLabel,
-} from '@/data/dongHoShowcase'
+import { ARCHIVAL_META, getArtworkSizeClassLabel } from '@/data/editorial'
 import { formatVndNumber, imageVariant } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { useCartStore } from '@/stores/cart.store'
 import type { Artwork } from '@/types/api'
+import { getStock } from '../stock'
 
 export interface ArtworkCardProps {
   artwork: Artwork
@@ -22,20 +19,20 @@ export function ArtworkCard({ artwork, priority = false, className }: ArtworkCar
   const meta = ARCHIVAL_META[artwork.slug]
   const eraLabel = meta?.era ?? 'Cổ truyền'
   const hanNomLabel = meta?.hanNom
-  const dimensions = meta?.dimensions ?? '37 × 26 cm'
   const sizeClassLabel = getArtworkSizeClassLabel(artwork)
   const isPortrait = meta?.aspectRatio === 'portrait'
   const provenanceLabel = meta?.woodblockCount
     ? `Bảo chứng ${meta.woodblockCount} ván mộc bản gốc`
     : 'Bảo chứng mộc bản gốc'
 
-  const batchCode = artwork.batches?.[0]?.batchCode ?? meta?.batchCode
-  const coverSrc = imageVariant(artwork.coverUrl, 'medium') ?? getArtworkCoverUrl(artwork)
+  const batchCode = artwork.batches?.[0]?.batchCode
+  const coverSrc = imageVariant(artwork.coverUrl ?? artwork.images?.[0]?.url, 'medium')
+  const stock = getStock(artwork)
   const coverAlt = meta?.coverAlt ?? artwork.images?.[0]?.alt ?? artwork.title
   const priceNumber = formatVndNumber(artwork.displayPrice)
 
   return (
-    <article className={cn('group artwork-archival-card flex flex-col rounded-xl p-5', className)}>
+    <article className={cn('group artwork-archival-card flex min-w-0 flex-col rounded-xl p-5', className)}>
       {/* 4 Woodblock Corner Brackets (hoa văn viền góc mộc bản hoài cổ) */}
       <span
         aria-hidden="true"
@@ -76,20 +73,24 @@ export function ArtworkCard({ artwork, priority = false, className }: ArtworkCar
           {/* Double-matted passe-partout frame with vermilion woodblock rim */}
           <div className="mb-4 overflow-hidden rounded-lg border border-frame-border bg-paper-mat p-2.5 shadow-inner">
             <div className="relative flex aspect-[4/3] items-center justify-center overflow-hidden rounded border-2 border-primary bg-background shadow-md">
-              <img
-                src={coverSrc}
-                alt={coverAlt}
-                width={800}
-                height={600}
-                loading={priority ? undefined : 'lazy'}
-                fetchPriority={priority ? 'high' : undefined}
-                className={cn(
-                  'transition-transform duration-500 ease-out group-hover:scale-105',
-                  isPortrait
-                    ? 'max-h-full max-w-full object-contain p-1.5'
-                    : 'h-full w-full object-cover',
-                )}
-              />
+              {coverSrc ? (
+                <img
+                  src={coverSrc}
+                  alt={coverAlt}
+                  width={800}
+                  height={600}
+                  loading={priority ? undefined : 'lazy'}
+                  fetchPriority={priority ? 'high' : undefined}
+                  className={cn(
+                    'transition-transform duration-500 ease-out group-hover:scale-105',
+                    isPortrait
+                      ? 'max-h-full max-w-full object-contain p-1.5'
+                      : 'h-full w-full object-cover',
+                  )}
+                />
+              ) : (
+                <span className="text-sm text-muted-foreground">Chưa có ảnh</span>
+              )}
 
               {/* Top-left floating dark batch code pill with warm gold dot */}
               {batchCode && (
@@ -164,18 +165,25 @@ export function ArtworkCard({ artwork, priority = false, className }: ArtworkCar
 
           {/* Dimension + Price + Circular Vermilion Arrow Seal */}
           <div className="mt-auto pt-3.5">
-            <div className="flex items-end justify-between gap-2">
+            <div className="flex flex-wrap items-end justify-between gap-x-2 gap-y-3">
               <div className="min-w-0 space-y-0.5">
-                <span className="block text-[10.5px] font-semibold uppercase tracking-wider text-ink-muted">
-                  Khổ tranh dó
+                <span
+                  className={cn(
+                    'block text-[13px] font-semibold',
+                    stock.canBuy ? 'text-cham' : 'text-ink-muted',
+                  )}
+                >
+                  {stock.label}
                 </span>
-                <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[13px] font-medium text-ink-brown">
-                  <span className="whitespace-nowrap font-mono tabular-nums">{dimensions}</span>
-                  <span>({sizeClassLabel})</span>
-                </div>
+                {meta && (
+                  <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[13px] font-medium text-ink-brown">
+                    <span className="whitespace-nowrap font-mono tabular-nums">{meta.dimensions}</span>
+                    <span>({sizeClassLabel})</span>
+                  </div>
+                )}
               </div>
 
-              <div className="flex shrink-0 items-center gap-2.5">
+              <div className="ml-auto flex items-center gap-2.5">
                 <div className="text-right">
                   <span className="block text-[10px] uppercase tracking-wider text-ink-muted">
                     Giá tác phẩm

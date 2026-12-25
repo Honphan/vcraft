@@ -25,11 +25,11 @@ export function CraftProcessSection() {
             </h2>
           </div>
           <Link
-            to="/trace/DH-2026-001"
+            to="/trace"
             className="antique-btn antique-btn-outline-dark inline-flex min-h-11 shrink-0 items-center gap-2 rounded-[3px] px-5 py-2.5 text-sm font-medium"
           >
             <QrCode className="size-4" aria-hidden="true" />
-            Xem nhật ký lô mẫu DH-2026-001
+            Tra cứu nhật ký lô tranh
           </Link>
         </div>
 

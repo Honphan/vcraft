@@ -1,38 +1,19 @@
 import { ArrowRight, Clock, MapPin } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { EmptyState } from '@/components/common/QueryState'
+import { EmptyState, LoadError } from '@/components/common/QueryState'
 import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
-import { SHOWCASE_WORKSHOPS } from '@/data/dongHoShowcase'
 import { useWorkshopPins } from '@/features/workshops/hooks'
-import type { WorkshopPin } from '@/types/api'
+import { usePageTitle } from '@/hooks/usePageTitle'
 import { WorkshopMap } from '../components/WorkshopMap'
 
-const SHOWCASE_PINS: WorkshopPin[] = SHOWCASE_WORKSHOPS.filter(
-  (w): w is typeof w & { latitude: string; longitude: string } =>
-    Boolean(w.latitude && w.longitude),
-).map((w) => ({
-  id: w.id,
-  slug: w.slug,
-  name: w.name,
-  address: w.address,
-  latitude: w.latitude,
-  longitude: w.longitude,
-  visitingEnabled: w.visitingEnabled,
-  visitingHours: w.visitingHours,
-  images: (w.images ?? []).map((img) => ({ url: img.url, alt: img.alt })),
-}))
-
 export default function VillageMapPage() {
+  usePageTitle('Bản đồ làng tranh')
   const pinsQuery = useWorkshopPins()
   const [openOnly, setOpenOnly] = useState(false)
 
-  const pins = useMemo(() => {
-    const live = pinsQuery.data
-    const source = live ?? (pinsQuery.isLoading ? [] : SHOWCASE_PINS)
-    return openOnly ? source.filter((p) => p.visitingEnabled) : source
-  }, [pinsQuery.data, pinsQuery.isLoading, openOnly])
+  const pins = (pinsQuery.data ?? []).filter((p) => !openOnly || p.visitingEnabled)
 
   return (
     <div className="bg-background py-12 lg:py-16">
@@ -111,6 +92,8 @@ export default function VillageMapPage() {
 
         {pinsQuery.isLoading ? (
           <Skeleton className="h-[65vh] min-h-[420px] w-full rounded-xl" />
+        ) : pinsQuery.isError ? (
+          <LoadError error={pinsQuery.error} onRetry={() => void pinsQuery.refetch()} />
         ) : pins.length === 0 ? (
           <EmptyState>Hiện chưa có xưởng nào khớp điều kiện lọc trên bản đồ.</EmptyState>
         ) : (

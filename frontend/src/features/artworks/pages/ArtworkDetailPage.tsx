@@ -4,8 +4,11 @@ import { ArrowLeft, Minus, Plus, QrCode, Send, ShoppingBag } from 'lucide-react'
 import { showAddToCartToast } from '@/components/common/cartToast'
 import { ImageGallery } from '@/components/common/ImageGallery'
 import { Button } from '@/components/ui/button'
-import { ARCHIVAL_META, getArtworkCoverUrl, SHOWCASE_ARTWORKS } from '@/data/dongHoShowcase'
+import { PageError } from '@/components/common/PageMessage'
+import { ARCHIVAL_META } from '@/data/editorial'
 import { useArtwork } from '@/features/artworks/hooks'
+import { getStock } from '@/features/artworks/stock'
+import { usePageTitle } from '@/hooks/usePageTitle'
 import { formatVnd } from '@/lib/format'
 import { useCartStore } from '@/stores/cart.store'
 
@@ -14,13 +17,10 @@ function ArtworkDetailContent({ slug }: { slug: string }) {
   const addItem = useCartStore((s) => s.addItem)
   const [cartQty, setCartQty] = React.useState(1)
 
-  const fallbackArtwork = React.useMemo(
-    () => SHOWCASE_ARTWORKS.find((item) => item.slug === slug || item.id === slug),
-    [slug],
-  )
-  const artwork = artworkQuery.data ?? fallbackArtwork
+  const artwork = artworkQuery.data
+  usePageTitle(artwork?.title)
 
-  if (artworkQuery.isPending && !artwork) {
+  if (artworkQuery.isPending) {
     return (
       <div className="mx-auto max-w-[1400px] px-5 py-12 sm:px-10">
         <div className="grid gap-10 lg:grid-cols-12">
@@ -37,34 +37,32 @@ function ArtworkDetailContent({ slug }: { slug: string }) {
 
   if (!artwork) {
     return (
-      <div className="mx-auto max-w-3xl px-5 py-16 text-center">
-        <h1 className="font-serif text-2xl font-semibold">Không tìm thấy tác phẩm này</h1>
-        <p className="mt-2 text-sm text-muted-foreground">
-          Bức tranh bạn tìm có thể đã được chuyển lưu trữ hoặc đường dẫn chưa chính xác.
-        </p>
-        <Button asChild className="mt-6">
-          <Link to="/artworks">
-            <ArrowLeft className="size-4" aria-hidden="true" />
-            Quay về Bộ sưu tập
-          </Link>
-        </Button>
-      </div>
+      <PageError
+        error={artworkQuery.error}
+        onRetry={() => void artworkQuery.refetch()}
+        notFoundTitle="Không tìm thấy tác phẩm này"
+        notFoundText="Bức tranh có thể đã được lưu trữ hoặc đường dẫn chưa chính xác."
+        action={
+          <Button asChild variant="outline">
+            <Link to="/artworks">
+              <ArrowLeft className="size-4" aria-hidden="true" />
+              Quay về Bộ sưu tập
+            </Link>
+          </Button>
+        }
+      />
     )
   }
 
+  const stock = getStock(artwork)
+  const maxQty = stock.canBuy ? Math.min(99, artwork.stockQuantity) : 99
   const meta = ARCHIVAL_META[artwork.slug]
   const galleryImages =
     artwork.images && artwork.images.length > 0
       ? artwork.images
-      : [
-          {
-            id: `${artwork.id}-cover`,
-            cloudinaryPublicId: artwork.slug,
-            url: getArtworkCoverUrl(artwork),
-            alt: meta?.coverAlt ?? artwork.title,
-            sortOrder: 1,
-          },
-        ]
+      : artwork.coverUrl
+        ? [{ id: artwork.id, url: artwork.coverUrl, alt: meta?.coverAlt ?? null, sortOrder: 0 }]
+        : []
 
   return (
     <div className="bg-background py-10 lg:py-14">
@@ -94,9 +92,7 @@ function ArtworkDetailContent({ slug }: { slug: string }) {
             <div className="woodblock-frame rounded-2xl p-4 sm:p-6">
               <ImageGallery images={galleryImages} title={artwork.title} />
               <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3 text-xs text-muted-foreground">
-                <span className="font-mono">
-                  Khổ tranh: {meta?.dimensions ?? '37 × 26 cm'}
-                </span>
+                {meta && <span className="font-mono">Khổ tranh: {meta.dimensions}</span>}
                 {meta?.hanNom && (
                   <span lang="zh-Hant" translate="no" className="font-serif italic">
                     {meta.hanNom}
@@ -133,6 +129,9 @@ function ArtworkDetailContent({ slug }: { slug: string }) {
                   <p className="mt-1 font-serif text-3xl font-bold text-primary tabular-nums">
                     {formatVnd(artwork.displayPrice)}
                   </p>
+                  <p className={stock.canBuy ? 'mt-1 text-sm font-semibold text-cham' : 'mt-1 text-sm font-semibold'}>
+                    {stock.label}
+                  </p>
                 </div>
                 <div className="text-left sm:text-right">
                   <p className="text-xs font-medium text-muted-foreground">
@@ -159,7 +158,7 @@ function ArtworkDetailContent({ slug }: { slug: string }) {
                   </span>
                   <button
                     type="button"
-                    onClick={() => setCartQty((q) => Math.min(20, q + 1))}
+                    onClick={() => setCartQty((q) => Math.min(maxQty, q + 1))}
                     aria-label="Tăng số lượng chọn mua"
                     className="flex size-8 items-center justify-center rounded-full text-foreground hover:bg-muted cursor-pointer"
                   >
@@ -187,6 +186,13 @@ function ArtworkDetailContent({ slug }: { slug: string }) {
                   </Link>
                 </Button>
               </div>
+              {!stock.canBuy && (
+                <p className="mt-3 text-sm text-muted-foreground">
+                  {artwork.saleEnabled
+                    ? 'Tranh tạm hết hàng bán lẻ. Bạn có thể gửi yêu cầu báo giá để xưởng in thêm.'
+                    : 'Xưởng chưa bán lẻ mẫu này. Thêm vào giỏ để gom mẫu, rồi gửi yêu cầu báo giá.'}
+                </p>
+              )}
             </div>
 
             {artwork.story && (

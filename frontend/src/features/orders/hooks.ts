@@ -2,16 +2,23 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { artworkKeys } from '@/features/artworks/hooks'
 import type { CartItem } from '@/stores/cart.store'
 import type { OrderStatus } from '@/types/enums'
-import { ordersApi, type OrderAction, type OrderListParams, type OrderScope } from './api'
+import {
+  ordersApi,
+  type OrderAction,
+  type OrderListParams,
+  type OrderListScope,
+  type OrderScope,
+  type RefundDecision,
+} from './api'
 
 export const orderKeys = {
   all: ['orders'] as const,
   preview: (items: CartItem[]) => ['orders', 'preview', items] as const,
-  list: (scope: OrderScope, params: object) => ['orders', 'list', scope, params] as const,
+  list: (scope: OrderListScope, params: object) => ['orders', 'list', scope, params] as const,
   detail: (id: string) => ['orders', 'detail', id] as const,
 }
 
-export const useOrders = (scope: OrderScope, params: OrderListParams) =>
+export const useOrders = (scope: OrderListScope, params: OrderListParams) =>
   useQuery({ queryKey: orderKeys.list(scope, params), queryFn: () => ordersApi.list(scope, params) })
 
 export const useOrder = (id: string) =>
@@ -53,3 +60,9 @@ export const useConfirmPayment = (id: string) =>
   useOrderMutation((input: { receivedAmount: string; reference?: string }) =>
     ordersApi.confirmPayment(id, input),
   )
+
+export const useRequestRefund = (id: string) =>
+  useOrderMutation((reason: string) => ordersApi.requestRefund(id, reason))
+
+export const useResolveRefund = (id: string, refundId: string) =>
+  useOrderMutation((body: RefundDecision) => ordersApi.resolveRefund(id, refundId, body))

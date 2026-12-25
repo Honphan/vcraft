@@ -6,7 +6,8 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { getErrorMessage } from '@/lib/api-client'
 import { AuthField, AuthShell, PasswordInput } from '../components/AuthShell'
-import { postLoginPathFor, useLogin } from '../hooks'
+import { usePageTitle } from '@/hooks/usePageTitle'
+import { PASSWORD_PATH, postLoginPathFor, useLogin } from '../hooks'
 import { loginSchema, type LoginInput } from '../schemas'
 
 const ROLE_GUIDES = [
@@ -28,6 +29,7 @@ const ROLE_GUIDES = [
 ] as const
 
 export default function LoginPage() {
+  usePageTitle('Đăng nhập')
   const navigate = useNavigate()
   const [params] = useSearchParams()
   const redirectParam = params.get('redirect')
@@ -40,6 +42,10 @@ export default function LoginPage() {
 
   const onSubmit = handleSubmit(async (values) => {
     const { user } = await login.mutateAsync(values)
+    if (user.mustChangePassword) {
+      navigate(PASSWORD_PATH, { replace: true })
+      return
+    }
     // Chỉ chấp nhận đường dẫn nội bộ để tránh open redirect
     navigate(
       redirectParam?.startsWith('/') && !redirectParam.startsWith('//')

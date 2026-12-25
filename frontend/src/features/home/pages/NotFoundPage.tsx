@@ -1,7 +1,9 @@
 import { Link } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
+import { usePageTitle } from '@/hooks/usePageTitle'
 
 export default function NotFoundPage() {
+  usePageTitle('Không tìm thấy trang')
   return (
     <div className="mx-auto max-w-md px-4 py-24 text-center">
       <p aria-hidden="true" className="font-heading text-6xl font-bold text-primary">

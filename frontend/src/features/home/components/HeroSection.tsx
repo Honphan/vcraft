@@ -2,18 +2,16 @@ import * as React from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { ArrowDown, ArrowUpRight, QrCode, Search } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { getArtworkCoverUrl } from '@/data/dongHoShowcase'
 import { MARQUEE_PHRASES } from '@/features/home/data/homeContent'
-import type { Artwork, Workshop } from '@/types/api'
+import { imageVariant } from '@/lib/format'
+import { siteImage } from '@/lib/siteImage'
+import type { Artwork } from '@/types/api'
 
-interface HeroSectionProps {
-  heroArtwork: Artwork
-  heroWorkshop: Workshop
-}
-
-export function HeroSection({ heroArtwork, heroWorkshop }: HeroSectionProps) {
+/** Chưa có tranh nào thì hiện ảnh minh hoạ của làng nghề, không gắn với xưởng hay mã lô. */
+export function HeroSection({ artwork }: { artwork?: Artwork }) {
   const navigate = useNavigate()
-  const [batchCode, setBatchCode] = React.useState('DH-2026-001')
+  const [batchCode, setBatchCode] = React.useState('')
+  const heroBatchCode = artwork?.batches?.[0]?.batchCode
 
   const handleTraceSubmit = (e: React.FormEvent) => {
     e.preventDefault()
@@ -129,8 +127,8 @@ export function HeroSection({ heroArtwork, heroWorkshop }: HeroSectionProps) {
               <div className="arch-frame relative h-[430px] w-full overflow-hidden border border-border bg-card p-4 sm:h-[510px] lg:h-[550px]">
                 <div className="flex h-full w-full items-center justify-center overflow-hidden rounded-t-full rounded-b-md bg-muted/70 p-3">
                   <img
-                    src={getArtworkCoverUrl(heroArtwork)}
-                    alt={heroArtwork.title}
+                    src={imageVariant(artwork?.coverUrl, 'large') ?? siteImage('artworks/ga-dai-cat.webp')}
+                    alt={artwork?.coverUrl ? artwork.title : 'Tranh dân gian Đông Hồ Gà Đại Cát'}
                     width={1200}
                     height={1642}
                     fetchPriority="high"
@@ -182,27 +180,29 @@ export function HeroSection({ heroArtwork, heroWorkshop }: HeroSectionProps) {
                 </span>
               </div>
 
-              <Link
-                to={`/trace/${heroArtwork.batches?.[0]?.batchCode ?? 'DH-2026-003'}`}
-                className="group absolute right-2 -bottom-5 max-w-[205px] rounded-xl border border-border bg-card px-3.5 py-3 shadow-[0_18px_40px_rgba(27,23,22,0.12)] transition-transform duration-200 hover:-translate-y-1 sm:-right-6 sm:-bottom-6 sm:max-w-[235px] sm:px-5 sm:py-4"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[11px] font-semibold text-primary">
-                    Lô{' '}
-                    <span translate="no" className="font-mono">
-                      {heroArtwork.batches?.[0]?.batchCode ?? 'DH-2026-003'}
+              {artwork && heroBatchCode && (
+                <Link
+                  to={`/trace/${heroBatchCode}`}
+                  className="group absolute right-2 -bottom-5 max-w-[205px] rounded-xl border border-border bg-card px-3.5 py-3 shadow-[0_18px_40px_rgba(27,23,22,0.12)] transition-transform duration-200 hover:-translate-y-1 sm:-right-6 sm:-bottom-6 sm:max-w-[235px] sm:px-5 sm:py-4"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-semibold text-primary">
+                      Lô{' '}
+                      <span translate="no" className="font-mono">
+                        {heroBatchCode}
+                      </span>
                     </span>
-                  </span>
-                  <ArrowUpRight
-                    className="size-3.5 text-primary transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
-                    aria-hidden="true"
-                  />
-                </div>
-                <p className="mt-1 font-[family-name:var(--font-artwork)] text-base font-bold not-italic leading-[1.28] tracking-[0.01em] text-foreground break-words sm:mt-1.5 sm:text-[20px]">
-                  {heroArtwork.title}
-                </p>
-                <p className="mt-1 line-clamp-1 text-xs text-muted-foreground">{heroWorkshop.name}</p>
-              </Link>
+                    <ArrowUpRight
+                      className="size-3.5 text-primary transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+                      aria-hidden="true"
+                    />
+                  </div>
+                  <p className="mt-1 font-[family-name:var(--font-artwork)] text-base font-bold not-italic leading-[1.28] tracking-[0.01em] text-foreground break-words sm:mt-1.5 sm:text-[20px]">
+                    {artwork.title}
+                  </p>
+                  <p className="mt-1 line-clamp-1 text-xs text-muted-foreground">{artwork.workshop?.name}</p>
+                </Link>
+              )}
             </div>
           </div>
         </div>

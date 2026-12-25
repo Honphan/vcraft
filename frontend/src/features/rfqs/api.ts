@@ -1,7 +1,7 @@
 import { api } from '@/lib/api-client'
 import type { Bid, OrderAllocation, Paginated, PaginationParams, Rfq } from '@/types/api'
 import type { AllocationStatus, RfqStatus } from '@/types/enums'
-import type { RfqInput } from './schemas'
+import type { RfqInput, RfqUpdateInput } from './schemas'
 
 export type RfqListParams = PaginationParams & { status?: RfqStatus }
 
@@ -39,14 +39,29 @@ export type ArtisanAllocationTargetStatus =
   | typeof AllocationStatus.COMPLETED
 
 export const rfqsApi = {
-  // Buyer (chủ yêu cầu báo giá — khớp hợp đồng PR #18)
+  // Buyer (chủ yêu cầu báo giá)
   create: (body: RfqInput) => api.post<Rfq>('/rfqs', body).then((r) => r.data),
+  /** Tạo tất cả hoặc không tạo gì */
+  createMany: (items: RfqInput[]) => api.post<Rfq[]>('/rfqs/bulk', { items }).then((r) => r.data),
+  update: (id: string, version: number, body: RfqUpdateInput) =>
+    api.patch<Rfq>(`/rfqs/${id}`, { ...body, version }).then((r) => r.data),
+  /** Ảnh riêng tư nên phải tải kèm access token rồi hiển thị bằng object URL */
+  referenceImageUrl: (id: string) =>
+    api
+      .get<Blob>(`/rfqs/${id}/reference-image`, { responseType: 'blob' })
+      .then((r) => URL.createObjectURL(r.data)),
+  saveReferenceImage: (id: string, file: File, replace: boolean) => {
+    const form = new FormData()
+    form.append('image', file)
+    return api.request({ method: replace ? 'put' : 'post', url: `/rfqs/${id}/reference-image`, data: form })
+  },
+  removeReferenceImage: (id: string) => api.delete(`/rfqs/${id}/reference-image`),
   mine: (params: RfqListParams) => api.get<Paginated<Rfq>>('/rfqs/mine', { params }).then((r) => r.data),
   byId: (id: string) => api.get<Rfq>(`/rfqs/${id}`).then((r) => r.data),
   send: (id: string, version: number, workshopIds?: string[]) =>
     api.post<Rfq>(`/rfqs/${id}/send`, { version, workshopIds }).then((r) => r.data),
-  changeStatus: (id: string, version: number, status: RfqStatus) =>
-    api.patch<Rfq>(`/rfqs/${id}/status`, { version, status }).then((r) => r.data),
+  changeStatus: (id: string, version: number, status: RfqStatus, reason?: string) =>
+    api.patch<Rfq>(`/rfqs/${id}/status`, { version, status, reason }).then((r) => r.data),
   complete: (id: string, version: number) =>
     api.post<Rfq>(`/rfqs/${id}/complete`, { version }).then((r) => r.data),
   bids: (id: string) => api.get<Bid[]>(`/rfqs/${id}/bids`).then((r) => r.data),
@@ -64,6 +79,12 @@ export const rfqsApi = {
     api.post(`/rfqs/${id}/allocations`, { version, items }).then((r) => r.data),
   allocations: (id: string) =>
     api.get<RfqAllocationItem[]>(`/rfqs/${id}/allocations`).then((r) => r.data),
+
+  // Ban quản lý
+  adminList: (params: RfqListParams) =>
+    api.get<Paginated<Rfq>>('/admin/rfqs', { params }).then((r) => r.data),
+  invite: (id: string, version: number, workshopIds: string[]) =>
+    api.post<Rfq>(`/admin/rfqs/${id}/invitations`, { version, workshopIds }).then((r) => r.data),
 
   // Artisan (xưởng nghệ nhân)
   invited: (params: RfqListParams) =>

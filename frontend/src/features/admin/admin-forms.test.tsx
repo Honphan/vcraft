@@ -106,7 +106,8 @@ describe('Quản trị Ban quản lý (Tin tức & Tài khoản)', () => {
 
     // 3. Xoá bài tin (2 bước)
     fireEvent.click(screen.getByRole('button', { name: /Xoá bài tin/i }))
-    fireEvent.click(screen.getByRole('button', { name: /Xác nhận xoá/i }))
+    expect(removeSpy).not.toHaveBeenCalled()
+    fireEvent.click(await screen.findByRole('button', { name: /Xác nhận xoá/i }))
     await waitFor(() => {
       expect(removeSpy).toHaveBeenCalledWith(mockPost.id)
     })
@@ -141,7 +142,8 @@ describe('Quản trị Ban quản lý (Tin tức & Tài khoản)', () => {
         q: undefined,
         role: UserRole.ARTISAN,
         status: undefined,
-        limit: 50,
+        page: 1,
+        limit: 20,
       })
     })
 
@@ -173,8 +175,10 @@ describe('Quản trị Ban quản lý (Tin tức & Tài khoản)', () => {
       })
     })
 
-    // Khoá tài khoản nghệ nhân
-    fireEvent.click(screen.getByRole('button', { name: /^Khoá$/i }))
+    // Khoá tài khoản nghệ nhân (phải xác nhận lại)
+    fireEvent.click(await screen.findByRole('button', { name: /^Khoá$/i }))
+    expect(statusSpy).not.toHaveBeenCalled()
+    fireEvent.click(await screen.findByRole('button', { name: 'Khoá tài khoản' }))
     await waitFor(() => {
       expect(statusSpy).toHaveBeenCalledWith(mockUser.id, UserStatus.LOCKED)
     })

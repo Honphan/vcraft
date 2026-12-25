@@ -34,15 +34,6 @@ export const VILLAGE_TIMELINE = [
   },
 ]
 
-export const HOME_THEME_TABS = [
-  'Tất cả',
-  'Chúc tụng',
-  'Sinh hoạt dân gian',
-  'Châm biếm & Phê phán',
-  'Lịch sử & Anh hùng',
-  'Thờ cúng & Nghi lễ',
-] as const
-
 export const PROCESS_STEPS = [
   {
     num: '01',

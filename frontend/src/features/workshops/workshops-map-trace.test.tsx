@@ -2,9 +2,10 @@ import L from 'leaflet'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
+import WorkshopApprovalsPage from '@/features/admin/pages/WorkshopApprovalsPage'
 import { traceabilityApi } from '@/features/traceability/api'
 import TraceLandingPage from '@/features/traceability/pages/TraceLandingPage'
-import type { TraceData, Workshop } from '@/types/api'
+import type { TraceData, Workshop, WorkshopCertificate } from '@/types/api'
 import { ArtworkStatus, BatchStatus, StepKind, WorkshopApproval } from '@/types/enums'
 import { workshopsApi } from './api'
 import WorkshopDetailPage from './pages/WorkshopDetailPage'
@@ -30,6 +31,15 @@ const mockWorkshop: Workshop = {
   artworks: [],
 }
 
+const certificate = {
+  id: 'cert-01',
+  name: 'Nghệ nhân ưu tú',
+  issuer: 'UBND tỉnh Bắc Ninh',
+  issuedOn: '2020-05-01',
+  imageUrl: null,
+  verifiedAt: '2026-10-02T00:00:00Z',
+} as WorkshopCertificate
+
 const mockTrace: TraceData = {
   id: 'batch-01',
   artworkId: 'art-01',
@@ -50,6 +60,8 @@ const mockTrace: TraceData = {
     paperType: 'Giấy dó quét điệp',
     technique: 'In chồng 5 bản màu',
     displayPrice: '420000.00',
+    saleEnabled: true,
+    stockQuantity: 10,
     coverUrl: null,
     status: ArtworkStatus.PUBLISHED,
     createdAt: '2026-11-01T00:00:00Z',
@@ -90,6 +102,7 @@ function renderRoutes(initialEntry: string) {
       { path: '/workshops/:slug', element: <WorkshopDetailPage /> },
       { path: '/artisan/profile', element: <WorkshopProfilePage /> },
       { path: '/trace/:batchCode', element: <TraceLandingPage /> },
+      { path: '/admin/workshops', element: <WorkshopApprovalsPage /> },
       { path: '/map', element: <p>Village Map</p> },
       { path: '/artworks', element: <p>Artworks</p> },
       { path: '/artworks/:slug', element: <p>Artwork Detail</p> },
@@ -141,8 +154,8 @@ describe('Xưởng tranh, Chọn tọa độ bản đồ & Trang truy xuất QR'
     })
   })
 
-  it('lọc danh sách xưởng theo trạng thái mở cửa và hiển thị chứng nhận chất lượng ở trang chi tiết', async () => {
-    vi.spyOn(workshopsApi, 'list').mockResolvedValue({
+  it('lọc danh sách xưởng theo trạng thái mở cửa bằng API', async () => {
+    const listSpy = vi.spyOn(workshopsApi, 'list').mockResolvedValue({
       items: [
         mockWorkshop,
         {
@@ -161,19 +174,18 @@ describe('Xưởng tranh, Chọn tọa độ bản đồ & Trang truy xuất QR'
     expect(screen.getByText('Xưởng Trần Đình')).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: /Đang mở cửa đón khách/i }))
-    await waitFor(() => {
-      expect(screen.queryByText('Xưởng Trần Đình')).not.toBeInTheDocument()
-    })
-    expect(screen.getByText('Xưởng tranh dòng họ Nguyễn Đăng')).toBeInTheDocument()
+    await waitFor(() =>
+      expect(listSpy).toHaveBeenLastCalledWith(expect.objectContaining({ visiting: 'true', page: 1 })),
+    )
   })
 
   it('hiển thị khối chứng nhận chất lượng làng nghề ở WorkshopDetailPage và nhật ký QR ở TraceLandingPage', async () => {
-    vi.spyOn(workshopsApi, 'bySlug').mockResolvedValue(mockWorkshop)
+    vi.spyOn(workshopsApi, 'bySlug').mockResolvedValue({ ...mockWorkshop, certificates: [certificate] })
     vi.spyOn(traceabilityApi, 'trace').mockResolvedValue(mockTrace)
 
     const { unmount } = renderRoutes('/workshops/xuong-nguyen-dang')
-    expect(await screen.findByText(/Chứng nhận chất lượng/i)).toBeInTheDocument()
-    expect(screen.getByText(/Giấy dó quét điệp thủ công/i)).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Chứng nhận chất lượng' })).toBeInTheDocument()
+    expect(screen.getByText('Nghệ nhân ưu tú')).toBeInTheDocument()
     unmount()
 
     renderRoutes('/trace/DH-2026-001')
@@ -241,4 +253,65 @@ it('không thay kết quả lọc rỗng của API bằng xưởng mẫu', async
   fireEvent.click(await screen.findByRole('button', { name: 'Đang mở cửa đón khách' }))
   expect(await screen.findByText('Không tìm thấy xưởng phù hợp với bộ lọc hiện tại.')).toBeInTheDocument()
   vi.restoreAllMocks()
+})
+
+describe('Duyệt xưởng và chứng nhận', () => {
+  afterEach(() => vi.restoreAllMocks())
+
+  it('nghệ nhân bị từ chối xem được lý do và gửi duyệt lại', async () => {
+    vi.spyOn(workshopsApi, 'mine').mockResolvedValue({
+      ...mockWorkshop,
+      approvalStatus: WorkshopApproval.REJECTED,
+      reviewNote: 'Thiếu ảnh xưởng',
+      certificates: [],
+    })
+    const resubmit = vi.spyOn(workshopsApi, 'resubmit').mockResolvedValue(mockWorkshop)
+    renderRoutes('/artisan/profile')
+    expect(await screen.findByText(/Thiếu ảnh xưởng/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Gửi duyệt lại' }))
+    await waitFor(() => expect(resubmit).toHaveBeenCalledTimes(1))
+  })
+
+  it('giữ nguyên ô đang sửa dở khi hồ sơ tải lại sau khi thêm chứng nhận', async () => {
+    vi.spyOn(workshopsApi, 'mine').mockResolvedValue({ ...mockWorkshop, certificates: [] })
+    const add = vi.spyOn(workshopsApi, 'addCertificate').mockResolvedValue(certificate)
+    renderRoutes('/artisan/profile')
+    const name = await screen.findByDisplayValue('Xưởng tranh dòng họ Nguyễn Đăng')
+    fireEvent.change(name, { target: { value: 'Tên đang sửa' } })
+    fireEvent.change(screen.getByLabelText('Tên chứng nhận'), { target: { value: 'OCOP 4 sao' } })
+    fireEvent.change(screen.getByLabelText('Nơi cấp'), { target: { value: 'Bắc Ninh' } })
+    vi.mocked(workshopsApi.mine).mockResolvedValue({ ...mockWorkshop, story: 'Mới', certificates: [certificate] })
+    fireEvent.click(screen.getByRole('button', { name: 'Thêm chứng nhận' }))
+    expect(await screen.findByText('Nghệ nhân ưu tú')).toBeInTheDocument()
+    expect(add.mock.calls[0]?.[0]).toMatchObject({ name: 'OCOP 4 sao', issuer: 'Bắc Ninh' })
+    expect(name).toHaveValue('Tên đang sửa')
+  })
+
+  it('ban quản lý phải ghi lý do khi từ chối, và xác minh được chứng nhận', async () => {
+    vi.spyOn(workshopsApi, 'adminList').mockResolvedValue({
+      items: [
+        {
+          ...mockWorkshop,
+          approvalStatus: WorkshopApproval.PENDING,
+          certificates: [{ ...certificate, verifiedAt: null }],
+        },
+      ],
+      meta: { page: 1, limit: 20, total: 1, totalPages: 1 },
+    })
+    const review = vi.spyOn(workshopsApi, 'review').mockResolvedValue(mockWorkshop)
+    const verify = vi.spyOn(workshopsApi, 'verifyCertificate').mockResolvedValue(certificate)
+    renderRoutes('/admin/workshops')
+    fireEvent.click(await screen.findByRole('button', { name: 'Xác minh' }))
+    await waitFor(() => expect(verify).toHaveBeenCalledWith('cert-01', true))
+
+    // Nút lọc trạng thái cũng tên "Từ chối" nên lấy nút trong danh sách xưởng
+    fireEvent.click(screen.getAllByRole('button', { name: 'Từ chối' }).at(-1)!)
+    const confirm = await screen.findByRole('button', { name: 'Từ chối hồ sơ' })
+    expect(confirm).toBeDisabled()
+    fireEvent.change(screen.getByLabelText('Lý do'), { target: { value: 'Thiếu ảnh xưởng' } })
+    fireEvent.click(confirm)
+    await waitFor(() =>
+      expect(review).toHaveBeenCalledWith('ws-01', WorkshopApproval.REJECTED, 'Thiếu ảnh xưởng'),
+    )
+  })
 })
