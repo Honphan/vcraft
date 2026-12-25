@@ -3,8 +3,9 @@ import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { LogOut, Menu, QrCode, Search, ShoppingBag, User, X } from 'lucide-react'
 import { BrandLogo } from '@/components/common/BrandLogo'
 import { HeaderSearch } from '@/components/common/HeaderSearch'
+import { UserAccountMenu } from '@/components/common/UserAccountMenu'
 import { Button } from '@/components/ui/button'
-import { homePathFor, useLogout } from '@/features/auth/hooks'
+import { useLogout } from '@/features/auth/hooks'
 import { useModalDialog } from '@/hooks/useModalDialog'
 import { useAuthStore } from '@/stores/auth.store'
 import { useCartStore } from '@/stores/cart.store'
@@ -14,24 +15,30 @@ const CartDrawer = React.lazy(() =>
   import('@/components/common/CartDrawer').then((m) => ({ default: m.CartDrawer })),
 )
 
-const NAV_ITEMS = [
-  { to: '/', label: 'Trang chủ', end: true },
-  { to: '/artworks', label: 'Bộ sưu tập', end: false },
-  { to: '/map', label: 'Bản đồ xưởng', end: false },
-  { to: '/news', label: 'Tin tức', end: false },
-]
+function buildPrimaryNav(role: UserRole | undefined) {
+  const items = [
+    { to: '/', label: 'Trang chủ', end: true },
+    { to: '/artworks', label: 'Bộ sưu tập', end: false },
+    { to: '/map', label: 'Bản đồ xưởng', end: false },
+    { to: '/news', label: 'Tin tức', end: false },
+  ]
+  if (role === UserRole.ARTISAN) {
+    items.push({ to: '/artisan/invitations', label: 'Báo giá sỉ', end: false })
+  } else if (role !== UserRole.ADMIN) {
+    // Khách chưa đăng nhập hoặc Buyer -> vào khu vực báo giá sỉ của Buyer
+    items.push({ to: '/buyer', label: 'Báo giá sỉ', end: false })
+  }
+  return items
+}
 
-const SECONDARY_LINKS = [
-  ...NAV_ITEMS,
-  { to: '/workshops', label: 'Xưởng tranh', end: false },
-  { to: '/trace/DH-2026-001', label: 'Truy xuất QR', end: false },
-]
-
-function getUserInitials(fullName: string): string {
-  const parts = fullName.trim().split(/\s+/).filter(Boolean)
-  if (parts.length === 0) return 'ĐH'
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase()
-  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase()
+function getMobilePrimaryAction(role: UserRole | undefined) {
+  if (role === UserRole.ADMIN) {
+    return { to: '/admin', label: 'Trang quản trị làng nghề' }
+  }
+  if (role === UserRole.ARTISAN) {
+    return { to: '/artisan', label: 'Quản lý xưởng & báo giá' }
+  }
+  return { to: '/buyer/rfqs/new', label: 'Gửi yêu cầu đặt in sỉ (RFQ)' }
 }
 
 export function Logo() {
@@ -48,6 +55,8 @@ export function PublicLayout() {
   const routeKey = `${location.pathname}${location.search}`
   const isHomePage = location.pathname === '/'
   const hideFooter = location.pathname === '/login' || location.pathname === '/register'
+  const loginHref =
+    !isHomePage && !hideFooter ? `/login?redirect=${encodeURIComponent(routeKey)}` : '/login'
   const drawerRef = React.useRef<HTMLDialogElement>(null)
   const user = useAuthStore((s) => s.user)
   const canCreateRfq = !user || user.role === UserRole.BUYER
@@ -55,6 +64,17 @@ export function PublicLayout() {
   const items = useCartStore((s) => s.items)
   const isCartOpen = useCartStore((s) => s.isOpen)
   const openCart = useCartStore((s) => s.openCart)
+
+  const navItems = React.useMemo(() => buildPrimaryNav(user?.role), [user?.role])
+  const mobilePrimaryAction = getMobilePrimaryAction(user?.role)
+  const secondaryLinks = React.useMemo(
+    () => [
+      ...navItems,
+      { to: '/workshops', label: 'Xưởng tranh', end: false },
+      { to: '/trace/DH-2026-001', label: 'Truy xuất QR', end: false },
+    ],
+    [navItems],
+  )
 
   const [openDrawerAt, setOpenDrawerAt] = React.useState<string | null>(null)
   const [openSearchAt, setOpenSearchAt] = React.useState<string | null>(null)
@@ -87,8 +107,8 @@ export function PublicLayout() {
 
             <span aria-hidden="true" className="hidden h-6 w-px bg-border lg:block" />
 
-            <nav aria-label="Điều hướng chính" className="hidden items-center gap-5 lg:flex xl:gap-7">
-              {NAV_ITEMS.map((item) => (
+            <nav aria-label="Điều hướng chính" className="hidden items-center gap-4 lg:flex xl:gap-6">
+              {navItems.map((item) => (
                 <NavLink
                   key={item.to}
                   to={item.to}
@@ -122,10 +142,10 @@ export function PublicLayout() {
           </div>
 
           {/* Right zone: Flexible product search (home only) + hairline divider + Cart & Account pair */}
-          <div className="flex flex-1 items-center justify-end gap-1.5 sm:gap-2.5 lg:gap-3.5">
+          <div className="flex flex-1 items-center justify-end gap-1.5 sm:gap-2.5 lg:gap-3">
             {isHomePage && (
               <>
-                <div className="hidden md:block md:w-64 lg:flex-1 lg:max-w-[340px] xl:max-w-[400px]">
+                <div className="hidden md:block md:w-56 lg:flex-1 lg:max-w-[260px] xl:max-w-[340px]">
                   <HeaderSearch variant="desktop" />
                 </div>
 
@@ -164,23 +184,10 @@ export function PublicLayout() {
               </button>
 
               {user ? (
-                <Link
-                  to={homePathFor(user.role)}
-                  aria-label={`Trang tài khoản ${user.fullName}`}
-                  title={`${user.fullName} — Bảng điều khiển`}
-                  className="relative flex size-10 items-center justify-center rounded-full border border-border bg-card text-foreground transition-colors hover:border-primary"
-                >
-                  <span className="flex size-full items-center justify-center rounded-full bg-primary font-serif text-xs font-bold text-primary-foreground">
-                    {getUserInitials(user.fullName)}
-                  </span>
-                  <span
-                    aria-hidden="true"
-                    className="absolute right-0 bottom-0 size-2.5 rounded-full border-2 border-background bg-cham"
-                  />
-                </Link>
+                <UserAccountMenu user={user} />
               ) : (
                 <Link
-                  to="/login"
+                  to={loginHref}
                   aria-label="Đăng nhập hoặc đăng ký tài khoản"
                   title="Đăng nhập / Đăng ký"
                   className="flex size-10 items-center justify-center rounded-full border border-border bg-card text-foreground transition-colors hover:border-primary hover:text-primary"
@@ -235,7 +242,7 @@ export function PublicLayout() {
 
           <nav aria-label="Điều hướng di động" className="flex-1 overflow-y-auto px-4 py-5">
             <ul className="space-y-1.5">
-              {SECONDARY_LINKS.map((item) => (
+              {secondaryLinks.map((item) => (
                 <li key={item.to}>
                   <NavLink
                     to={item.to}
@@ -284,13 +291,14 @@ export function PublicLayout() {
                 </Button>
               ) : (
                 <Button asChild variant="outline" size="sm">
-                  <Link to="/login" onClick={() => setOpenDrawerAt(null)}>
+                  <Link to={loginHref} onClick={() => setOpenDrawerAt(null)}>
                     <User className="size-3.5" aria-hidden="true" />
                     Đăng nhập
                   </Link>
                 </Button>
               )}
             </div>
+<<<<<<< HEAD
             {canCreateRfq && (
               <Button asChild className="antique-btn antique-btn-primary h-10 w-full rounded-[3px]">
                 <Link to="/buyer/rfqs/new" onClick={() => setOpenDrawerAt(null)}>
@@ -298,6 +306,13 @@ export function PublicLayout() {
                 </Link>
               </Button>
             )}
+=======
+            <Button asChild className="antique-btn antique-btn-primary h-10 w-full rounded-[3px]">
+              <Link to={mobilePrimaryAction.to} onClick={() => setOpenDrawerAt(null)}>
+                {mobilePrimaryAction.label}
+              </Link>
+            </Button>
+>>>>>>> origin/fix/buyer-nav-flow
           </div>
         </div>
       </dialog>
@@ -363,7 +378,7 @@ export function PublicLayout() {
                 aria-label="Điều hướng chân trang"
                 className="flex flex-wrap gap-x-6 gap-y-2 text-sm text-background/80"
               >
-                {SECONDARY_LINKS.map((item) => (
+                {secondaryLinks.map((item) => (
                   <Link key={item.to} to={item.to} className="hover:text-hoe-light transition-colors">
                     {item.label}
                   </Link>
