@@ -30,6 +30,8 @@ paths:
           description: Tham số hoặc dữ liệu không hợp lệ
         '409':
           description: Email đã được đăng ký
+        '429':
+          description: Quá nhiều yêu cầu. Thử lại sau số giây trong Retry-After.
       tags:
         - auth
   /api/auth/login:
@@ -103,6 +105,33 @@ paths:
         - session: []
       tags:
         - auth
+  /api/auth/change-password:
+    post:
+      operationId: AuthController_changePassword
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChangePasswordDto'
+      responses:
+        '200':
+          description: Thành công
+        '400':
+          description: Tham số hoặc dữ liệu không hợp lệ
+        '401':
+          description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
+        '403':
+          description: Không có quyền, hoặc cần đổi mật khẩu tạm trước
+        '409':
+          description: Xung đột trạng thái hoặc dữ liệu
+        '429':
+          description: Quá nhiều yêu cầu. Thử lại sau số giây trong Retry-After.
+      security:
+        - bearer: []
+      tags:
+        - auth
   /api/auth/me:
     get:
       operationId: AuthController_me
@@ -117,7 +146,7 @@ paths:
         '401':
           description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
         '403':
-          description: Không có quyền thực hiện thao tác
+          description: Không có quyền, hoặc cần đổi mật khẩu tạm trước
       security:
         - bearer: []
       tags:
@@ -131,6 +160,7 @@ paths:
           in: query
           schema:
             minimum: 1
+            maximum: 1000000
             default: 1
             type: integer
         - name: limit
@@ -146,6 +176,7 @@ paths:
           in: query
           description: Từ khóa tìm kiếm
           schema:
+            maxLength: 200
             type: string
         - name: role
           required: false
@@ -173,7 +204,7 @@ paths:
         '401':
           description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
         '403':
-          description: Không có quyền thực hiện thao tác
+          description: Không có quyền, hoặc cần đổi mật khẩu tạm trước
       security:
         - bearer: []
       tags:
@@ -201,7 +232,7 @@ paths:
         '401':
           description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
         '403':
-          description: Không có quyền thực hiện thao tác
+          description: Không có quyền, hoặc cần đổi mật khẩu tạm trước
         '409':
           description: Xung đột trạng thái hoặc dữ liệu
       security:
@@ -233,7 +264,7 @@ paths:
         '401':
           description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
         '403':
-          description: Không có quyền thực hiện thao tác
+          description: Không có quyền, hoặc cần đổi mật khẩu tạm trước
         '404':
           description: Không tìm thấy tài nguyên trong phạm vi được phép
         '409':
@@ -253,6 +284,7 @@ paths:
           in: query
           schema:
             minimum: 1
+            maximum: 1000000
             default: 1
             type: integer
         - name: limit
@@ -268,6 +300,7 @@ paths:
           in: query
           description: Từ khóa tìm kiếm
           schema:
+            maxLength: 200
             type: string
         - name: visiting
           required: false
@@ -308,7 +341,7 @@ paths:
         '401':
           description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
         '403':
-          description: Không có quyền thực hiện thao tác
+          description: Không có quyền, hoặc cần đổi mật khẩu tạm trước
       security:
         - bearer: []
       tags:
@@ -332,7 +365,7 @@ paths:
         '401':
           description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
         '403':
-          description: Không có quyền thực hiện thao tác
+          description: Không có quyền, hoặc cần đổi mật khẩu tạm trước
         '409':
           description: Xung đột trạng thái hoặc dữ liệu
       security:
@@ -358,7 +391,7 @@ paths:
         '401':
           description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
         '403':
-          description: Không có quyền thực hiện thao tác
+          description: Không có quyền, hoặc cần đổi mật khẩu tạm trước
         '409':
           description: Xung đột trạng thái hoặc dữ liệu
       security:
@@ -403,7 +436,7 @@ paths:
         '401':
           description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
         '403':
-          description: Không có quyền thực hiện thao tác
+          description: Không có quyền, hoặc cần đổi mật khẩu tạm trước
         '409':
           description: Xung đột trạng thái hoặc dữ liệu
         '413':
@@ -441,7 +474,142 @@ paths:
         '401':
           description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
         '403':
-          description: Không có quyền thực hiện thao tác
+          description: Không có quyền, hoặc cần đổi mật khẩu tạm trước
+        '404':
+          description: Không tìm thấy tài nguyên trong phạm vi được phép
+        '409':
+          description: Xung đột trạng thái hoặc dữ liệu
+      security:
+        - bearer: []
+      tags:
+        - workshops
+      x-roles:
+        - ARTISAN
+  /api/workshops/me/resubmit:
+    post:
+      operationId: WorkshopsController_resubmit
+      parameters: []
+      responses:
+        '200':
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                type: object
+        '401':
+          description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
+        '403':
+          description: Không có quyền, hoặc cần đổi mật khẩu tạm trước
+        '409':
+          description: Xung đột trạng thái hoặc dữ liệu
+      security:
+        - bearer: []
+      summary: Xưởng bị từ chối sửa hồ sơ xong thì gửi duyệt lại.
+      tags:
+        - workshops
+      x-roles:
+        - ARTISAN
+  /api/workshops/me/certificates:
+    post:
+      operationId: WorkshopsController_addCertificate
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateCertificateDto'
+      responses:
+        '201':
+          description: Đã tạo
+        '400':
+          description: Tham số hoặc dữ liệu không hợp lệ
+        '401':
+          description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
+        '403':
+          description: Không có quyền, hoặc cần đổi mật khẩu tạm trước
+        '409':
+          description: Xung đột trạng thái hoặc dữ liệu
+      security:
+        - bearer: []
+      tags:
+        - workshops
+      x-roles:
+        - ARTISAN
+  /api/workshops/me/certificates/{certificateId}/image:
+    put:
+      operationId: WorkshopsController_setCertificateImage
+      parameters:
+        - name: certificateId
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        description: >-
+          JPEG, PNG hoặc WebP tĩnh, tối đa 10 MiB mỗi ảnh, 400–6000 px mỗi chiều
+          và tối đa 20 MP.
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - image
+              additionalProperties: false
+              properties:
+                image:
+                  type: string
+                  format: binary
+      responses:
+        '200':
+          description: Thành công
+        '400':
+          description: Tham số hoặc dữ liệu không hợp lệ
+        '401':
+          description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
+        '403':
+          description: Không có quyền, hoặc cần đổi mật khẩu tạm trước
+        '404':
+          description: Không tìm thấy tài nguyên trong phạm vi được phép
+        '409':
+          description: Xung đột trạng thái hoặc dữ liệu
+        '413':
+          description: Ảnh vượt giới hạn dung lượng
+        '415':
+          description: Định dạng hoặc MIME không hợp lệ
+        '422':
+          description: Không giải mã được ảnh
+        '429':
+          description: Quá nhiều yêu cầu. Thử lại sau số giây trong Retry-After.
+        '502':
+          description: Cloudinary từ chối upload
+        '503':
+          description: Chưa cấu hình kho ảnh riêng tư
+      security:
+        - bearer: []
+      tags:
+        - workshops
+      x-roles:
+        - ARTISAN
+  /api/workshops/me/certificates/{certificateId}:
+    delete:
+      operationId: WorkshopsController_removeCertificate
+      parameters:
+        - name: certificateId
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '204':
+          description: Thành công, không có nội dung
+        '400':
+          description: Tham số hoặc dữ liệu không hợp lệ
+        '401':
+          description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
+        '403':
+          description: Không có quyền, hoặc cần đổi mật khẩu tạm trước
         '404':
           description: Không tìm thấy tài nguyên trong phạm vi được phép
         '409':
@@ -483,6 +651,7 @@ paths:
           in: query
           schema:
             minimum: 1
+            maximum: 1000000
             default: 1
             type: integer
         - name: limit
@@ -498,6 +667,7 @@ paths:
           in: query
           description: Từ khóa tìm kiếm
           schema:
+            maxLength: 200
             type: string
         - name: approvalStatus
           required: false
@@ -516,7 +686,7 @@ paths:
         '401':
           description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
         '403':
-          description: Không có quyền thực hiện thao tác
+          description: Không có quyền, hoặc cần đổi mật khẩu tạm trước
       security:
         - bearer: []
       tags:
@@ -564,7 +734,7 @@ paths:
         '401':
           description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
         '403':
-          description: Không có quyền thực hiện thao tác
+          description: Không có quyền, hoặc cần đổi mật khẩu tạm trước
         '404':
           description: Không tìm thấy tài nguyên trong phạm vi được phép
         '409':
@@ -583,6 +753,41 @@ paths:
           description: Chưa cấu hình kho ảnh riêng tư
       security:
         - bearer: []
+      tags:
+        - admin / workshops
+      x-roles:
+        - ADMIN
+  /api/admin/workshops/certificates/{certificateId}:
+    patch:
+      operationId: AdminWorkshopsController_verifyCertificate
+      parameters:
+        - name: certificateId
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VerifyCertificateDto'
+      responses:
+        '200':
+          description: Thành công
+        '400':
+          description: Tham số hoặc dữ liệu không hợp lệ
+        '401':
+          description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
+        '403':
+          description: Không có quyền, hoặc cần đổi mật khẩu tạm trước
+        '404':
+          description: Không tìm thấy tài nguyên trong phạm vi được phép
+        '409':
+          description: Xung đột trạng thái hoặc dữ liệu
+      security:
+        - bearer: []
+      summary: BQL xác minh hoặc bỏ xác minh một chứng nhận.
       tags:
         - admin / workshops
       x-roles:
@@ -610,7 +815,7 @@ paths:
         '401':
           description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
         '403':
-          description: Không có quyền thực hiện thao tác
+          description: Không có quyền, hoặc cần đổi mật khẩu tạm trước
         '404':
           description: Không tìm thấy tài nguyên trong phạm vi được phép
         '409':
@@ -630,6 +835,7 @@ paths:
           in: query
           schema:
             minimum: 1
+            maximum: 1000000
             default: 1
             type: integer
         - name: limit
@@ -645,6 +851,7 @@ paths:
           in: query
           description: Từ khóa tìm kiếm
           schema:
+            maxLength: 200
             type: string
         - name: workshopId
           required: false
@@ -690,7 +897,7 @@ paths:
         '401':
           description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
         '403':
-          description: Không có quyền thực hiện thao tác
+          description: Không có quyền, hoặc cần đổi mật khẩu tạm trước
         '409':
           description: Xung đột trạng thái hoặc dữ liệu
       security:
@@ -702,14 +909,78 @@ paths:
   /api/artworks/mine:
     get:
       operationId: ArtworksController_listMine
-      parameters: []
+      parameters:
+        - name: page
+          required: false
+          in: query
+          schema:
+            minimum: 1
+            maximum: 1000000
+            default: 1
+            type: integer
+        - name: limit
+          required: false
+          in: query
+          schema:
+            minimum: 1
+            maximum: 100
+            default: 12
+            type: integer
+        - name: q
+          required: false
+          in: query
+          description: Từ khóa tìm kiếm
+          schema:
+            maxLength: 200
+            type: string
+        - name: status
+          required: false
+          in: query
+          schema:
+            type: string
+            enum:
+              - DRAFT
+              - PUBLISHED
+              - ARCHIVED
       responses:
         '200':
           description: Thành công
+        '400':
+          description: Tham số hoặc dữ liệu không hợp lệ
         '401':
           description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
         '403':
-          description: Không có quyền thực hiện thao tác
+          description: Không có quyền, hoặc cần đổi mật khẩu tạm trước
+      security:
+        - bearer: []
+      tags:
+        - artworks
+      x-roles:
+        - ARTISAN
+  /api/artworks/mine/{id}:
+    get:
+      operationId: ArtworksController_findMine
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          description: Tham số hoặc dữ liệu không hợp lệ
+        '401':
+          description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
+        '403':
+          description: Không có quyền, hoặc cần đổi mật khẩu tạm trước
+        '404':
+          description: Không tìm thấy tài nguyên trong phạm vi được phép
       security:
         - bearer: []
       tags:
@@ -761,7 +1032,7 @@ paths:
         '401':
           description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
         '403':
-          description: Không có quyền thực hiện thao tác
+          description: Không có quyền, hoặc cần đổi mật khẩu tạm trước
         '404':
           description: Không tìm thấy tài nguyên trong phạm vi được phép
         '409':
@@ -788,7 +1059,7 @@ paths:
         '401':
           description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
         '403':
-          description: Không có quyền thực hiện thao tác
+          description: Không có quyền, hoặc cần đổi mật khẩu tạm trước
         '404':
           description: Không tìm thấy tài nguyên trong phạm vi được phép
         '409':
@@ -822,7 +1093,7 @@ paths:
         '401':
           description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
         '403':
-          description: Không có quyền thực hiện thao tác
+          description: Không có quyền, hoặc cần đổi mật khẩu tạm trước
         '404':
           description: Không tìm thấy tài nguyên trong phạm vi được phép
         '409':
@@ -870,7 +1141,7 @@ paths:
         '401':
           description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
         '403':
-          description: Không có quyền thực hiện thao tác
+          description: Không có quyền, hoặc cần đổi mật khẩu tạm trước
         '404':
           description: Không tìm thấy tài nguyên trong phạm vi được phép
         '409':
@@ -916,7 +1187,7 @@ paths:
         '401':
           description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
         '403':
-          description: Không có quyền thực hiện thao tác
+          description: Không có quyền, hoặc cần đổi mật khẩu tạm trước
         '404':
           description: Không tìm thấy tài nguyên trong phạm vi được phép
         '409':
@@ -950,7 +1221,7 @@ paths:
         '401':
           description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
         '403':
-          description: Không có quyền thực hiện thao tác
+          description: Không có quyền, hoặc cần đổi mật khẩu tạm trước
         '404':
           description: Không tìm thấy tài nguyên trong phạm vi được phép
         '409':
@@ -964,20 +1235,41 @@ paths:
   /api/batches:
     get:
       operationId: ProductionBatchesController_listMine
-      parameters: []
+      parameters:
+        - name: page
+          required: false
+          in: query
+          schema:
+            minimum: 1
+            maximum: 1000000
+            default: 1
+            type: integer
+        - name: limit
+          required: false
+          in: query
+          schema:
+            minimum: 1
+            maximum: 100
+            default: 12
+            type: integer
+        - name: status
+          required: false
+          in: query
+          schema:
+            type: string
+            enum:
+              - PLANNED
+              - IN_PROGRESS
+              - COMPLETED
       responses:
         '200':
           description: Thành công
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  type: object
+        '400':
+          description: Tham số hoặc dữ liệu không hợp lệ
         '401':
           description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
         '403':
-          description: Không có quyền thực hiện thao tác
+          description: Không có quyền, hoặc cần đổi mật khẩu tạm trước
       security:
         - bearer: []
       tags:
@@ -1001,7 +1293,7 @@ paths:
         '401':
           description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
         '403':
-          description: Không có quyền thực hiện thao tác
+          description: Không có quyền, hoặc cần đổi mật khẩu tạm trước
         '409':
           description: Xung đột trạng thái hoặc dữ liệu
       security:
@@ -1031,7 +1323,7 @@ paths:
         '401':
           description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
         '403':
-          description: Không có quyền thực hiện thao tác
+          description: Không có quyền, hoặc cần đổi mật khẩu tạm trước
         '404':
           description: Không tìm thấy tài nguyên trong phạm vi được phép
       security:
@@ -1062,7 +1354,7 @@ paths:
         '401':
           description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
         '403':
-          description: Không có quyền thực hiện thao tác
+          description: Không có quyền, hoặc cần đổi mật khẩu tạm trước
         '404':
           description: Không tìm thấy tài nguyên trong phạm vi được phép
         '409':
@@ -1095,7 +1387,7 @@ paths:
         '401':
           description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
         '403':
-          description: Không có quyền thực hiện thao tác
+          description: Không có quyền, hoặc cần đổi mật khẩu tạm trước
         '404':
           description: Không tìm thấy tài nguyên trong phạm vi được phép
       security:
@@ -1128,7 +1420,7 @@ paths:
         '401':
           description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
         '403':
-          description: Không có quyền thực hiện thao tác
+          description: Không có quyền, hoặc cần đổi mật khẩu tạm trước
         '404':
           description: Không tìm thấy tài nguyên trong phạm vi được phép
         '409':
@@ -1167,7 +1459,7 @@ paths:
         '401':
           description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
         '403':
-          description: Không có quyền thực hiện thao tác
+          description: Không có quyền, hoặc cần đổi mật khẩu tạm trước
         '404':
           description: Không tìm thấy tài nguyên trong phạm vi được phép
         '409':
@@ -1199,7 +1491,7 @@ paths:
         '401':
           description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
         '403':
-          description: Không có quyền thực hiện thao tác
+          description: Không có quyền, hoặc cần đổi mật khẩu tạm trước
         '404':
           description: Không tìm thấy tài nguyên trong phạm vi được phép
         '409':
@@ -1252,7 +1544,7 @@ paths:
         '401':
           description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
         '403':
-          description: Không có quyền thực hiện thao tác
+          description: Không có quyền, hoặc cần đổi mật khẩu tạm trước
         '404':
           description: Không tìm thấy tài nguyên trong phạm vi được phép
         '409':
@@ -1343,7 +1635,36 @@ paths:
         '401':
           description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
         '403':
-          description: Không có quyền thực hiện thao tác
+          description: Không có quyền, hoặc cần đổi mật khẩu tạm trước
+        '409':
+          description: Xung đột trạng thái hoặc dữ liệu
+        '429':
+          description: Quá nhiều yêu cầu. Thử lại sau số giây trong Retry-After.
+      security:
+        - bearer: []
+      tags:
+        - rfqs (yêu cầu báo giá)
+      x-roles:
+        - BUYER
+  /api/rfqs/bulk:
+    post:
+      operationId: RfqsController_createMany
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateRfqsDto'
+      responses:
+        '201':
+          description: Đã tạo
+        '400':
+          description: Tham số hoặc dữ liệu không hợp lệ
+        '401':
+          description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
+        '403':
+          description: Không có quyền, hoặc cần đổi mật khẩu tạm trước
         '409':
           description: Xung đột trạng thái hoặc dữ liệu
         '429':
@@ -1363,6 +1684,7 @@ paths:
           in: query
           schema:
             minimum: 1
+            maximum: 1000000
             default: 1
             type: integer
         - name: limit
@@ -1378,6 +1700,7 @@ paths:
           in: query
           description: Từ khóa tìm kiếm
           schema:
+            maxLength: 200
             type: string
         - name: status
           required: false
@@ -1400,7 +1723,7 @@ paths:
         '401':
           description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
         '403':
-          description: Không có quyền thực hiện thao tác
+          description: Không có quyền, hoặc cần đổi mật khẩu tạm trước
       security:
         - bearer: []
       tags:
@@ -1416,6 +1739,7 @@ paths:
           in: query
           schema:
             minimum: 1
+            maximum: 1000000
             default: 1
             type: integer
         - name: limit
@@ -1431,6 +1755,7 @@ paths:
           in: query
           description: Từ khóa tìm kiếm
           schema:
+            maxLength: 200
             type: string
         - name: status
           required: false
@@ -1453,7 +1778,7 @@ paths:
         '401':
           description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
         '403':
-          description: Không có quyền thực hiện thao tác
+          description: Không có quyền, hoặc cần đổi mật khẩu tạm trước
       security:
         - bearer: []
       tags:
@@ -1481,7 +1806,7 @@ paths:
         '401':
           description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
         '403':
-          description: Không có quyền thực hiện thao tác
+          description: Không có quyền, hoặc cần đổi mật khẩu tạm trước
         '404':
           description: Không tìm thấy tài nguyên trong phạm vi được phép
       security:
@@ -1510,7 +1835,7 @@ paths:
         '401':
           description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
         '403':
-          description: Không có quyền thực hiện thao tác
+          description: Không có quyền, hoặc cần đổi mật khẩu tạm trước
         '404':
           description: Không tìm thấy tài nguyên trong phạm vi được phép
         '409':
@@ -1543,7 +1868,7 @@ paths:
         '401':
           description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
         '403':
-          description: Không có quyền thực hiện thao tác
+          description: Không có quyền, hoặc cần đổi mật khẩu tạm trước
         '404':
           description: Không tìm thấy tài nguyên trong phạm vi được phép
         '502':
@@ -1590,7 +1915,7 @@ paths:
         '401':
           description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
         '403':
-          description: Không có quyền thực hiện thao tác
+          description: Không có quyền, hoặc cần đổi mật khẩu tạm trước
         '404':
           description: Không tìm thấy tài nguyên trong phạm vi được phép
         '409':
@@ -1645,7 +1970,7 @@ paths:
         '401':
           description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
         '403':
-          description: Không có quyền thực hiện thao tác
+          description: Không có quyền, hoặc cần đổi mật khẩu tạm trước
         '404':
           description: Không tìm thấy tài nguyên trong phạm vi được phép
         '409':
@@ -1684,7 +2009,7 @@ paths:
         '401':
           description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
         '403':
-          description: Không có quyền thực hiện thao tác
+          description: Không có quyền, hoặc cần đổi mật khẩu tạm trước
         '404':
           description: Không tìm thấy tài nguyên trong phạm vi được phép
         '409':
@@ -1718,7 +2043,7 @@ paths:
         '401':
           description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
         '403':
-          description: Không có quyền thực hiện thao tác
+          description: Không có quyền, hoặc cần đổi mật khẩu tạm trước
         '404':
           description: Không tìm thấy tài nguyên trong phạm vi được phép
         '409':
@@ -1754,7 +2079,7 @@ paths:
         '401':
           description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
         '403':
-          description: Không có quyền thực hiện thao tác
+          description: Không có quyền, hoặc cần đổi mật khẩu tạm trước
         '404':
           description: Không tìm thấy tài nguyên trong phạm vi được phép
         '409':
@@ -1788,7 +2113,7 @@ paths:
         '401':
           description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
         '403':
-          description: Không có quyền thực hiện thao tác
+          description: Không có quyền, hoặc cần đổi mật khẩu tạm trước
         '404':
           description: Không tìm thấy tài nguyên trong phạm vi được phép
         '409':
@@ -1799,6 +2124,99 @@ paths:
         - rfqs (yêu cầu báo giá)
       x-roles:
         - BUYER
+        - ADMIN
+  /api/admin/rfqs:
+    get:
+      operationId: AdminRfqsController_list
+      parameters:
+        - name: page
+          required: false
+          in: query
+          schema:
+            minimum: 1
+            maximum: 1000000
+            default: 1
+            type: integer
+        - name: limit
+          required: false
+          in: query
+          schema:
+            minimum: 1
+            maximum: 100
+            default: 12
+            type: integer
+        - name: q
+          required: false
+          in: query
+          description: Từ khóa tìm kiếm
+          schema:
+            maxLength: 200
+            type: string
+        - name: status
+          required: false
+          in: query
+          schema:
+            type: string
+            enum:
+              - DRAFT
+              - SENT
+              - BIDDING
+              - ACCEPTED
+              - IN_PRODUCTION
+              - DELIVERED
+              - CANCELLED
+      responses:
+        '200':
+          description: Thành công
+        '400':
+          description: Tham số hoặc dữ liệu không hợp lệ
+        '401':
+          description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
+        '403':
+          description: Không có quyền, hoặc cần đổi mật khẩu tạm trước
+      security:
+        - bearer: []
+      tags:
+        - admin / rfqs
+      x-roles:
+        - ADMIN
+  /api/admin/rfqs/{id}/invitations:
+    post:
+      operationId: AdminRfqsController_invite
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InviteWorkshopsDto'
+      responses:
+        '201':
+          description: Đã tạo
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          description: Tham số hoặc dữ liệu không hợp lệ
+        '401':
+          description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
+        '403':
+          description: Không có quyền, hoặc cần đổi mật khẩu tạm trước
+        '404':
+          description: Không tìm thấy tài nguyên trong phạm vi được phép
+        '409':
+          description: Xung đột trạng thái hoặc dữ liệu
+      security:
+        - bearer: []
+      tags:
+        - admin / rfqs
+      x-roles:
         - ADMIN
   /api/rfqs/{rfqId}/bids:
     post:
@@ -1823,7 +2241,7 @@ paths:
         '401':
           description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
         '403':
-          description: Không có quyền thực hiện thao tác
+          description: Không có quyền, hoặc cần đổi mật khẩu tạm trước
         '404':
           description: Không tìm thấy tài nguyên trong phạm vi được phép
         '409':
@@ -1856,7 +2274,7 @@ paths:
         '401':
           description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
         '403':
-          description: Không có quyền thực hiện thao tác
+          description: Không có quyền, hoặc cần đổi mật khẩu tạm trước
         '404':
           description: Không tìm thấy tài nguyên trong phạm vi được phép
       security:
@@ -1865,23 +2283,36 @@ paths:
         - bids (chào giá)
       x-roles:
         - BUYER
+        - ADMIN
   /api/bids/mine:
     get:
       operationId: BidsController_listMine
-      parameters: []
+      parameters:
+        - name: page
+          required: false
+          in: query
+          schema:
+            minimum: 1
+            maximum: 1000000
+            default: 1
+            type: integer
+        - name: limit
+          required: false
+          in: query
+          schema:
+            minimum: 1
+            maximum: 100
+            default: 12
+            type: integer
       responses:
         '200':
           description: Thành công
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  type: object
+        '400':
+          description: Tham số hoặc dữ liệu không hợp lệ
         '401':
           description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
         '403':
-          description: Không có quyền thực hiện thao tác
+          description: Không có quyền, hoặc cần đổi mật khẩu tạm trước
       security:
         - bearer: []
       tags:
@@ -1905,7 +2336,7 @@ paths:
         '401':
           description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
         '403':
-          description: Không có quyền thực hiện thao tác
+          description: Không có quyền, hoặc cần đổi mật khẩu tạm trước
         '404':
           description: Không tìm thấy tài nguyên trong phạm vi được phép
         '409':
@@ -1939,7 +2370,7 @@ paths:
         '401':
           description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
         '403':
-          description: Không có quyền thực hiện thao tác
+          description: Không có quyền, hoặc cần đổi mật khẩu tạm trước
         '404':
           description: Không tìm thấy tài nguyên trong phạm vi được phép
         '409':
@@ -1977,17 +2408,19 @@ paths:
         '401':
           description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
         '403':
-          description: Không có quyền thực hiện thao tác
+          description: Không có quyền, hoặc cần đổi mật khẩu tạm trước
         '404':
           description: Không tìm thấy tài nguyên trong phạm vi được phép
         '409':
           description: Xung đột trạng thái hoặc dữ liệu
       security:
         - bearer: []
+      summary: Khách tự chọn, hoặc BQL điều phối thay khách.
       tags:
         - allocations (điều phối đơn)
       x-roles:
         - BUYER
+        - ADMIN
   /api/rfqs/{rfqId}/accepted-bids:
     get:
       operationId: AllocationsController_acceptedBids
@@ -2005,7 +2438,7 @@ paths:
         '401':
           description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
         '403':
-          description: Không có quyền thực hiện thao tác
+          description: Không có quyền, hoặc cần đổi mật khẩu tạm trước
         '404':
           description: Không tìm thấy tài nguyên trong phạm vi được phép
       security:
@@ -2041,7 +2474,7 @@ paths:
         '401':
           description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
         '403':
-          description: Không có quyền thực hiện thao tác
+          description: Không có quyền, hoặc cần đổi mật khẩu tạm trước
         '404':
           description: Không tìm thấy tài nguyên trong phạm vi được phép
         '409':
@@ -2079,7 +2512,7 @@ paths:
         '401':
           description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
         '403':
-          description: Không có quyền thực hiện thao tác
+          description: Không có quyền, hoặc cần đổi mật khẩu tạm trước
         '404':
           description: Không tìm thấy tài nguyên trong phạm vi được phép
         '409':
@@ -2112,7 +2545,7 @@ paths:
         '401':
           description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
         '403':
-          description: Không có quyền thực hiện thao tác
+          description: Không có quyền, hoặc cần đổi mật khẩu tạm trước
         '404':
           description: Không tìm thấy tài nguyên trong phạm vi được phép
       security:
@@ -2142,7 +2575,7 @@ paths:
         '401':
           description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
         '403':
-          description: Không có quyền thực hiện thao tác
+          description: Không có quyền, hoặc cần đổi mật khẩu tạm trước
         '404':
           description: Không tìm thấy tài nguyên trong phạm vi được phép
         '409':
@@ -2162,6 +2595,7 @@ paths:
           in: query
           schema:
             minimum: 1
+            maximum: 1000000
             default: 1
             type: integer
         - name: limit
@@ -2177,6 +2611,7 @@ paths:
           in: query
           description: Từ khóa tìm kiếm
           schema:
+            maxLength: 200
             type: string
       responses:
         '200':
@@ -2216,6 +2651,7 @@ paths:
           in: query
           schema:
             minimum: 1
+            maximum: 1000000
             default: 1
             type: integer
         - name: limit
@@ -2231,6 +2667,7 @@ paths:
           in: query
           description: Từ khóa tìm kiếm
           schema:
+            maxLength: 200
             type: string
       responses:
         '200':
@@ -2240,7 +2677,7 @@ paths:
         '401':
           description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
         '403':
-          description: Không có quyền thực hiện thao tác
+          description: Không có quyền, hoặc cần đổi mật khẩu tạm trước
       security:
         - bearer: []
       tags:
@@ -2264,7 +2701,7 @@ paths:
         '401':
           description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
         '403':
-          description: Không có quyền thực hiện thao tác
+          description: Không có quyền, hoặc cần đổi mật khẩu tạm trước
         '409':
           description: Xung đột trạng thái hoặc dữ liệu
       security:
@@ -2296,7 +2733,7 @@ paths:
         '401':
           description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
         '403':
-          description: Không có quyền thực hiện thao tác
+          description: Không có quyền, hoặc cần đổi mật khẩu tạm trước
         '404':
           description: Không tìm thấy tài nguyên trong phạm vi được phép
         '409':
@@ -2323,7 +2760,7 @@ paths:
         '401':
           description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
         '403':
-          description: Không có quyền thực hiện thao tác
+          description: Không có quyền, hoặc cần đổi mật khẩu tạm trước
         '404':
           description: Không tìm thấy tài nguyên trong phạm vi được phép
         '409':
@@ -2343,7 +2780,7 @@ paths:
           in: query
           schema:
             minimum: 1
-            maximum: 9007199254740991
+            maximum: 1000000
             default: 1
             type: integer
         - name: limit
@@ -2374,7 +2811,7 @@ paths:
         '401':
           description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
         '403':
-          description: Không có quyền thực hiện thao tác
+          description: Không có quyền, hoặc cần đổi mật khẩu tạm trước
       security:
         - bearer: []
       tags:
@@ -2390,7 +2827,7 @@ paths:
           in: query
           schema:
             minimum: 1
-            maximum: 9007199254740991
+            maximum: 1000000
             default: 1
             type: integer
         - name: limit
@@ -2421,7 +2858,7 @@ paths:
         '401':
           description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
         '403':
-          description: Không có quyền thực hiện thao tác
+          description: Không có quyền, hoặc cần đổi mật khẩu tạm trước
       security:
         - bearer: []
       tags:
@@ -2445,7 +2882,7 @@ paths:
         '401':
           description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
         '403':
-          description: Không có quyền thực hiện thao tác
+          description: Không có quyền, hoặc cần đổi mật khẩu tạm trước
         '404':
           description: Không tìm thấy tài nguyên trong phạm vi được phép
       security:
@@ -2479,7 +2916,7 @@ paths:
         '401':
           description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
         '403':
-          description: Không có quyền thực hiện thao tác
+          description: Không có quyền, hoặc cần đổi mật khẩu tạm trước
         '404':
           description: Không tìm thấy tài nguyên trong phạm vi được phép
         '409':
@@ -2507,7 +2944,7 @@ paths:
         '401':
           description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
         '403':
-          description: Không có quyền thực hiện thao tác
+          description: Không có quyền, hoặc cần đổi mật khẩu tạm trước
         '404':
           description: Không tìm thấy tài nguyên trong phạm vi được phép
         '409':
@@ -2535,7 +2972,7 @@ paths:
         '401':
           description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
         '403':
-          description: Không có quyền thực hiện thao tác
+          description: Không có quyền, hoặc cần đổi mật khẩu tạm trước
         '404':
           description: Không tìm thấy tài nguyên trong phạm vi được phép
         '409':
@@ -2563,7 +3000,7 @@ paths:
         '401':
           description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
         '403':
-          description: Không có quyền thực hiện thao tác
+          description: Không có quyền, hoặc cần đổi mật khẩu tạm trước
         '404':
           description: Không tìm thấy tài nguyên trong phạm vi được phép
         '409':
@@ -2591,7 +3028,7 @@ paths:
         '401':
           description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
         '403':
-          description: Không có quyền thực hiện thao tác
+          description: Không có quyền, hoặc cần đổi mật khẩu tạm trước
         '404':
           description: Không tìm thấy tài nguyên trong phạm vi được phép
         '409':
@@ -2631,7 +3068,7 @@ paths:
         '401':
           description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
         '403':
-          description: Không có quyền thực hiện thao tác
+          description: Không có quyền, hoặc cần đổi mật khẩu tạm trước
         '409':
           description: >-
             Không đủ tồn, không đủ điều kiện bán hoặc khóa đã dùng cho nội dung
@@ -2664,7 +3101,7 @@ paths:
         '401':
           description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
         '403':
-          description: Không có quyền thực hiện thao tác
+          description: Không có quyền, hoặc cần đổi mật khẩu tạm trước
         '409':
           description: Xung đột trạng thái hoặc dữ liệu
       security:
@@ -2696,7 +3133,7 @@ paths:
         '401':
           description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
         '403':
-          description: Không có quyền thực hiện thao tác
+          description: Không có quyền, hoặc cần đổi mật khẩu tạm trước
         '404':
           description: Không tìm thấy tài nguyên trong phạm vi được phép
         '409':
@@ -2708,16 +3145,16 @@ paths:
       x-roles:
         - BUYER
         - ADMIN
-  /api/admin/orders/refunds:
+  /api/admin/orders:
     get:
-      operationId: OrdersController_pendingRefunds
+      operationId: OrdersController_listAll
       parameters:
         - name: page
           required: false
           in: query
           schema:
             minimum: 1
-            maximum: 9007199254740991
+            maximum: 1000000
             default: 1
             type: integer
         - name: limit
@@ -2748,7 +3185,54 @@ paths:
         '401':
           description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
         '403':
-          description: Không có quyền thực hiện thao tác
+          description: Không có quyền, hoặc cần đổi mật khẩu tạm trước
+      security:
+        - bearer: []
+      tags:
+        - orders
+      x-roles:
+        - ADMIN
+  /api/admin/orders/refunds:
+    get:
+      operationId: OrdersController_pendingRefunds
+      parameters:
+        - name: page
+          required: false
+          in: query
+          schema:
+            minimum: 1
+            maximum: 1000000
+            default: 1
+            type: integer
+        - name: limit
+          required: false
+          in: query
+          schema:
+            minimum: 1
+            maximum: 100
+            default: 12
+            type: integer
+        - name: status
+          required: false
+          in: query
+          schema:
+            type: string
+            enum:
+              - PENDING
+              - CONFIRMED
+              - PROCESSING
+              - SHIPPING
+              - DELIVERED
+              - CANCELLED
+      responses:
+        '200':
+          description: Thành công
+        '400':
+          description: Tham số hoặc dữ liệu không hợp lệ
+        '401':
+          description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
+        '403':
+          description: Không có quyền, hoặc cần đổi mật khẩu tạm trước
       security:
         - bearer: []
       tags:
@@ -2783,7 +3267,7 @@ paths:
         '401':
           description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
         '403':
-          description: Không có quyền thực hiện thao tác
+          description: Không có quyền, hoặc cần đổi mật khẩu tạm trước
         '404':
           description: Không tìm thấy tài nguyên trong phạm vi được phép
         '409':
@@ -2822,7 +3306,7 @@ paths:
         '401':
           description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
         '403':
-          description: Không có quyền thực hiện thao tác
+          description: Không có quyền, hoặc cần đổi mật khẩu tạm trước
         '404':
           description: Không tìm thấy tài nguyên trong phạm vi được phép
         '409':
@@ -2856,7 +3340,7 @@ paths:
         '401':
           description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
         '403':
-          description: Không có quyền thực hiện thao tác
+          description: Không có quyền, hoặc cần đổi mật khẩu tạm trước
         '404':
           description: Không tìm thấy tài nguyên trong phạm vi được phép
         '409':
@@ -2890,7 +3374,7 @@ paths:
         '401':
           description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
         '403':
-          description: Không có quyền thực hiện thao tác
+          description: Không có quyền, hoặc cần đổi mật khẩu tạm trước
         '404':
           description: Không tìm thấy tài nguyên trong phạm vi được phép
         '409':
@@ -2924,7 +3408,7 @@ paths:
         '401':
           description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
         '403':
-          description: Không có quyền thực hiện thao tác
+          description: Không có quyền, hoặc cần đổi mật khẩu tạm trước
         '404':
           description: Không tìm thấy tài nguyên trong phạm vi được phép
         '409':
@@ -2963,7 +3447,6 @@ components:
         password:
           type: string
           minLength: 8
-          maxLength: 72
         fullName:
           type: string
           minLength: 2
@@ -2996,6 +3479,19 @@ components:
       required:
         - email
         - password
+      additionalProperties: false
+    ChangePasswordDto:
+      type: object
+      properties:
+        currentPassword:
+          type: string
+          maxLength: 1000
+        newPassword:
+          type: string
+          minLength: 8
+      required:
+        - currentPassword
+        - newPassword
       additionalProperties: false
     CreateUserDto:
       type: object
@@ -3085,6 +3581,32 @@ components:
           type: string
           maxLength: 200
       additionalProperties: false
+    CreateCertificateDto:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 2
+          maxLength: 200
+        issuer:
+          type: string
+          minLength: 2
+          maxLength: 200
+        issuedOn:
+          format: date-time
+          type: string
+      required:
+        - name
+        - issuer
+      additionalProperties: false
+    VerifyCertificateDto:
+      type: object
+      properties:
+        verified:
+          type: boolean
+      required:
+        - verified
+      additionalProperties: false
     ReviewWorkshopDto:
       type: object
       properties:
@@ -3093,6 +3615,11 @@ components:
           enum:
             - APPROVED
             - REJECTED
+        note:
+          type: string
+          description: Lý do từ chối, hiển thị cho chủ xưởng
+          minLength: 1
+          maxLength: 500
       required:
         - approvalStatus
       additionalProperties: false
@@ -3194,6 +3721,7 @@ components:
         quantity:
           type: integer
           minimum: 1
+          maximum: 1000000
         batchCode:
           type: string
           description: Để trống thì hệ thống tự sinh, ví dụ "DH-20261201-7F3A"
@@ -3211,8 +3739,10 @@ components:
         quantity:
           type: integer
           minimum: 1
+          maximum: 1000000
         status:
           type: string
+          description: 'Chỉ đi tới: PLANNED, IN_PROGRESS, COMPLETED'
           enum:
             - PLANNED
             - IN_PROGRESS
@@ -3235,6 +3765,7 @@ components:
             - OTHER
         title:
           type: string
+          minLength: 1
           maxLength: 200
         description:
           type: string
@@ -3243,6 +3774,8 @@ components:
           type: string
         sortOrder:
           type: integer
+          minimum: 0
+          maximum: 2147483647
       required:
         - kind
         - title
@@ -3263,6 +3796,7 @@ components:
           type: string
         title:
           type: string
+          minLength: 1
           maxLength: 200
         description:
           type: string
@@ -3271,6 +3805,8 @@ components:
           type: string
         sortOrder:
           type: integer
+          minimum: 0
+          maximum: 2147483647
       additionalProperties: false
     CreateRfqDto:
       type: object
@@ -3288,6 +3824,7 @@ components:
         quantity:
           type: integer
           minimum: 1
+          maximum: 1000000
         requiredDate:
           format: date-time
           type: string
@@ -3297,6 +3834,18 @@ components:
       required:
         - title
         - quantity
+      additionalProperties: false
+    CreateRfqsDto:
+      type: object
+      properties:
+        items:
+          minItems: 1
+          maxItems: 50
+          type: array
+          items:
+            $ref: '#/components/schemas/CreateRfqDto'
+      required:
+        - items
       additionalProperties: false
     UpdateRfqDto:
       type: object
@@ -3314,6 +3863,7 @@ components:
         quantity:
           type: integer
           minimum: 1
+          maximum: 1000000
         requiredDate:
           format: date-time
           type: string
@@ -3323,6 +3873,7 @@ components:
         version:
           type: integer
           minimum: 0
+          maximum: 2147483647
       required:
         - version
       additionalProperties: false
@@ -3340,6 +3891,7 @@ components:
         version:
           type: integer
           minimum: 0
+          maximum: 2147483647
       required:
         - version
       additionalProperties: false
@@ -3349,6 +3901,7 @@ components:
         version:
           type: integer
           minimum: 0
+          maximum: 2147483647
       required:
         - version
       additionalProperties: false
@@ -3358,22 +3911,46 @@ components:
         version:
           type: integer
           minimum: 0
+          maximum: 2147483647
         status:
           type: string
           enum:
             - IN_PRODUCTION
             - DELIVERED
             - CANCELLED
+        reason:
+          type: string
+          description: Lý do hủy. BQL bắt buộc ghi khi hủy yêu cầu đang sản xuất.
+          minLength: 1
+          maxLength: 500
       required:
         - version
         - status
+      additionalProperties: false
+    InviteWorkshopsDto:
+      type: object
+      properties:
+        version:
+          type: integer
+          minimum: 0
+          maximum: 2147483647
+        workshopIds:
+          minItems: 1
+          maxItems: 100
+          type: array
+          items:
+            type: string
+            format: uuid
+      required:
+        - version
+        - workshopIds
       additionalProperties: false
     CreateBidDto:
       type: object
       properties:
         unitPrice:
           type: number
-          minimum: 0
+          minimum: 0.01
           maximum: 999999999999.99
         offeredQuantity:
           type: integer
@@ -3398,6 +3975,7 @@ components:
         version:
           type: integer
           minimum: 0
+          maximum: 2147483647
         bidIds:
           uniqueItems: true
           minItems: 1
@@ -3429,6 +4007,7 @@ components:
         version:
           type: integer
           minimum: 0
+          maximum: 2147483647
         items:
           uniqueItems: true
           minItems: 1
@@ -3459,6 +4038,7 @@ components:
         version:
           type: integer
           minimum: 0
+          maximum: 2147483647
         items:
           uniqueItems: true
           minItems: 1
@@ -3542,7 +4122,6 @@ components:
           maxLength: 160
         receiverPhone:
           type: string
-          maxLength: 30
         deliveryAddress:
           type: string
           maxLength: 400

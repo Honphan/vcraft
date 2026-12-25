@@ -54,7 +54,7 @@ try {
   assert.equal(
     operations.filter((op) => op.requestBody?.content['multipart/form-data'])
       .length,
-    6,
+    7,
   );
   assert.deepEqual(
     body.paths['/api/batches/{id}/steps/{stepId}/images'].post['x-roles'],
@@ -69,8 +69,8 @@ try {
       body.paths[path].post.requestBody.content['multipart/form-data'];
     assert.equal(form.schema.properties.images.maxItems, limit);
   }
-  await writeFile(new URL('../docs/openapi.yaml', import.meta.url), text);
-  const contract = new URL('../docs/API_CONTRACT.md', import.meta.url);
+  await writeFile(new URL('../../docs/openapi.yaml', import.meta.url), text);
+  const contract = new URL('../../docs/04-api.md', import.meta.url);
   const markdown = await readFile(contract, 'utf8');
   const rows = [
     '| HTTP | Đường dẫn | Quyền | Dữ liệu | Thành công |',
@@ -81,7 +81,7 @@ try {
       const content = op.requestBody?.content;
       const input =
         content?.['application/json']?.schema.$ref?.split('/').pop() ??
-        content?.['multipart/form-data']?.schema.required.join(', ') ??
+        content?.['multipart/form-data']?.schema.required?.join(', ') ??
         '—';
       const roles =
         op['x-roles']?.join(', ') ??

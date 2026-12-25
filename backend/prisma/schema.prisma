@@ -1,5 +1,5 @@
 // vCraft — tranh Đông Hồ
-// 17 bảng, sơ đồ và giải thích: docs/03-co-so-du-lieu.md
+// 18 bảng, sơ đồ và giải thích: docs/03-co-so-du-lieu.md
 // Quy ước: model PascalCase, field camelCase, @@map / @map về snake_case trong DB.
 // CHECK cho tồn kho, số lượng và tiền nằm trong migration 20261207000100_numeric_constraints.
 // Prisma chưa biểu diễn CHECK trong schema: triển khai bằng migrate deploy, không dùng db push.
