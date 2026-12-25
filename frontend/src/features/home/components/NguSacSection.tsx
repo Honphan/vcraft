@@ -3,8 +3,30 @@ import { NGU_SAC_PIGMENTS } from '@/features/home/data/homeContent'
 
 export function NguSacSection() {
   const [activePigmentId, setActivePigmentId] = React.useState('do')
+  const radioRefs = React.useRef<(HTMLButtonElement | null)[]>([])
   const activePigment =
     NGU_SAC_PIGMENTS.find((p) => p.id === activePigmentId) ?? NGU_SAC_PIGMENTS[2]
+
+  const handleRadioKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>, currentIndex: number) => {
+    const total = NGU_SAC_PIGMENTS.length
+    let nextIndex: number | null = null
+
+    if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
+      nextIndex = (currentIndex + 1) % total
+    } else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') {
+      nextIndex = (currentIndex - 1 + total) % total
+    } else if (event.key === 'Home') {
+      nextIndex = 0
+    } else if (event.key === 'End') {
+      nextIndex = total - 1
+    }
+
+    if (nextIndex !== null) {
+      event.preventDefault()
+      setActivePigmentId(NGU_SAC_PIGMENTS[nextIndex].id)
+      radioRefs.current[nextIndex]?.focus()
+    }
+  }
 
   return (
     <section id="ngu-sac" className="bg-background py-20 lg:py-28">
@@ -24,19 +46,27 @@ export function NguSacSection() {
         <div
           role="radiogroup"
           aria-label="Chọn sắc liệu trong bảng Ngũ Sắc Đông Hồ"
-          className="mt-10 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5 lg:gap-5"
+          className="mt-10 grid grid-cols-2 gap-3.5 sm:grid-cols-3 sm:gap-4 lg:grid-cols-5 lg:gap-5"
         >
-          {NGU_SAC_PIGMENTS.map((pigment) => {
+          {NGU_SAC_PIGMENTS.map((pigment, index) => {
             const selected = pigment.id === activePigment.id
+            const isLastOdd = index === NGU_SAC_PIGMENTS.length - 1
             return (
               <button
                 key={pigment.id}
+                ref={(el) => {
+                  radioRefs.current[index] = el
+                }}
                 type="button"
                 role="radio"
                 aria-checked={selected}
+                tabIndex={selected ? 0 : -1}
                 onClick={() => setActivePigmentId(pigment.id)}
+                onKeyDown={(e) => handleRadioKeyDown(e, index)}
                 style={pigment.isDiep ? undefined : { backgroundColor: pigment.cssVar }}
-                className={`relative flex h-44 flex-col justify-end overflow-hidden rounded-xl border p-5 text-left transition-all duration-200 sm:h-56 cursor-pointer ${
+                className={`relative flex h-36 flex-col justify-end overflow-hidden rounded-xl border p-4 text-left transition-all duration-200 sm:h-56 sm:p-5 cursor-pointer ${
+                  isLastOdd ? 'col-span-2 sm:col-span-1' : ''
+                } ${
                   pigment.isDiep ? 'diep-sheen border-border' : 'border-black/10'
                 } ${
                   selected
@@ -46,7 +76,7 @@ export function NguSacSection() {
               >
                 <span
                   className={`font-serif text-xl font-semibold ${
-                    pigment.textLight ? 'text-background' : 'text-foreground'
+                    pigment.textLight ? 'text-diep' : 'text-than'
                   }`}
                 >
                   {pigment.name}
@@ -54,7 +84,7 @@ export function NguSacSection() {
                 <span
                   translate="no"
                   className={`mt-1 font-mono text-xs tracking-wider ${
-                    pigment.textLight ? 'text-background/75' : 'text-foreground/70'
+                    pigment.textLight ? 'text-diep/95' : 'text-than/85'
                   }`}
                 >
                   {pigment.hexLabel}
@@ -64,7 +94,10 @@ export function NguSacSection() {
           })}
         </div>
 
-        <div className="mt-7 flex flex-col items-start gap-5 rounded-2xl border border-border bg-card p-6 shadow-[var(--primitive-shadow-frame)] sm:flex-row sm:items-center sm:p-8">
+        <div
+          aria-live="polite"
+          className="mt-7 flex flex-col items-start gap-5 rounded-2xl border border-border bg-card p-6 shadow-[var(--primitive-shadow-frame)] sm:flex-row sm:items-center sm:p-8"
+        >
           <div
             aria-hidden="true"
             style={activePigment.isDiep ? undefined : { backgroundColor: activePigment.cssVar }}
