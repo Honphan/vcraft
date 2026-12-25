@@ -1,7 +1,7 @@
 import * as React from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { ArrowLeft, Minus, Plus, QrCode, Send, ShoppingBag } from 'lucide-react'
-import { toast } from 'sonner'
+import { showAddToCartToast } from '@/components/common/cartToast'
 import { ImageGallery } from '@/components/common/ImageGallery'
 import { Button } from '@/components/ui/button'
 import { ARCHIVAL_META, getArtworkCoverUrl, SHOWCASE_ARTWORKS } from '@/data/dongHoShowcase'
@@ -173,7 +173,7 @@ function ArtworkDetailContent({ slug }: { slug: string }) {
                   className="antique-btn antique-btn-primary h-11 rounded-[3px] px-5"
                   onClick={() => {
                     addItem(artwork.id, cartQty)
-                    toast.success(`Đã thêm “${artwork.title}” (+${cartQty}) vào giỏ hàng`)
+                    showAddToCartToast(artwork.title, cartQty)
                   }}
                 >
                   <ShoppingBag className="size-4" aria-hidden="true" />
