@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { getErrorMessage } from '@/lib/api-client'
 import { AuthField, AuthShell, PasswordInput } from '../components/AuthShell'
-import { homePathFor, useLogin } from '../hooks'
+import { postLoginPathFor, useLogin } from '../hooks'
 import { loginSchema, type LoginInput } from '../schemas'
 
 const ROLE_GUIDES = [
@@ -44,7 +44,7 @@ export default function LoginPage() {
     navigate(
       redirectParam?.startsWith('/') && !redirectParam.startsWith('//')
         ? redirectParam
-        : homePathFor(user.role),
+        : postLoginPathFor(user.role),
       { replace: true },
     )
   })

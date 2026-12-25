@@ -27,7 +27,7 @@ export function DashboardLayout({ nav }: { nav: DashboardNavItem[] }) {
         <div className="flex h-16 items-center px-4">
           <Logo />
         </div>
-        <nav className="flex gap-1 overflow-x-auto px-2 pb-2 md:flex-col md:pb-0">
+        <nav aria-label="Điều hướng bảng điều khiển" className="flex gap-1 overflow-x-auto px-2 pb-2 md:flex-col md:pb-0">
           {nav.map(({ to, label, icon: Icon, end }) => (
             <NavLink
               key={to}
@@ -40,14 +40,14 @@ export function DashboardLayout({ nav }: { nav: DashboardNavItem[] }) {
                 )
               }
             >
-              <Icon className="size-4" />
+              <Icon className="size-4 shrink-0" aria-hidden="true" />
               {label}
             </NavLink>
           ))}
         </nav>
       </aside>
 
-      <div className="flex flex-1 flex-col">
+      <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex h-16 items-center justify-end gap-3 border-b px-4">
           <div className="text-right text-sm leading-tight">
             <div className="font-medium">{user?.fullName}</div>
