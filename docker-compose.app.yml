@@ -2,12 +2,11 @@
 #
 #   docker compose -f docker-compose.app.yml up -d --build
 #
-# Mở http://localhost:8080 (Swagger: http://localhost:8080/api/docs)
-# Tài khoản mẫu: admin@vcraft.vn / Vcraft@123
+# Mở http://localhost:8080. Tài khoản mẫu: admin@vcraft.vn / Vcraft@123
 #
-# Mọi giá trị đều có mặc định cho máy dev. Khi deploy, đặt các biến dưới đây
-# trong file `.env` cạnh file này (hoặc biến môi trường) để ghi đè:
-#   APP_PORT, APP_URL, POSTGRES_PASSWORD, JWT_ACCESS_SECRET, JWT_REFRESH_SECRET
+# Chạy trên máy cá nhân thì không cần đặt gì. Khi deploy lên tên miền thật, tạo file `.env`
+# cạnh file này với tối thiểu các biến sau (xem docs/07-trien-khai.md):
+#   APP_URL, POSTGRES_PASSWORD, JWT_ACCESS_SECRET, JWT_REFRESH_SECRET, ADMIN_EMAIL, ADMIN_PASSWORD
 
 name: vcraft-app
 
@@ -21,6 +20,7 @@ x-backend-env: &backend-env
   TRUST_PROXY_HOPS: ${TRUST_PROXY_HOPS:-1}
   COOKIE_SAME_SITE: ${COOKIE_SAME_SITE:-lax}
   RATE_LOGIN: ${RATE_LOGIN:-10}
+  RATE_REGISTER: ${RATE_REGISTER:-10}
   RATE_UPLOAD: ${RATE_UPLOAD:-20}
   RATE_RFQ: ${RATE_RFQ:-10}
   # Link ảnh và mã QR trỏ về địa chỉ người dùng mở trong trình duyệt
@@ -34,6 +34,10 @@ x-backend-env: &backend-env
   CLOUDINARY_API_KEY: ${CLOUDINARY_API_KEY:-}
   CLOUDINARY_API_SECRET: ${CLOUDINARY_API_SECRET:-}
   CLOUDINARY_FOLDER: ${CLOUDINARY_FOLDER:-vcraft}
+  # Thiếu một trong ba biến thì khách không chọn được chuyển khoản
+  BANK_NAME: ${BANK_NAME:-}
+  BANK_ACCOUNT_NUMBER: ${BANK_ACCOUNT_NUMBER:-}
+  BANK_ACCOUNT_HOLDER: ${BANK_ACCOUNT_HOLDER:-}
 
 services:
   postgres:
@@ -59,6 +63,9 @@ services:
     environment:
       <<: *backend-env
       NODE_ENV: production
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      SEED_DEMO: ${SEED_DEMO:-}
     command: sh -c "npx prisma migrate deploy && npx prisma db seed"
     depends_on:
       postgres:
@@ -77,6 +84,8 @@ services:
     volumes:
       - uploads:/app/uploads
       - private-uploads:/app/private-uploads
+      # Biên nhận thu tiền, cần sao lưu cùng database
+      - payment-receipts:/app/payment-receipts
       # Hàng đợi xóa ảnh Cloudinary, cần giữ lại khi tạo lại container
       - cloudinary-cleanup:/app/cloudinary-cleanup
     depends_on:
@@ -103,4 +112,5 @@ volumes:
   pgdata:
   uploads:
   private-uploads:
+  payment-receipts:
   cloudinary-cleanup:
