@@ -64,6 +64,7 @@ export function useApi() {
   let buyerId = '',
     artworkId = '',
     workshopId = '',
+    outsiderWorkshopId = '',
     ownerId = '';
   const api = () => request(app.getHttpServer());
   beforeAll(async () => {
@@ -153,6 +154,7 @@ export function useApi() {
           },
         });
         if (name === 'owner') workshopId = w.id;
+        if (name === 'outsider') outsiderWorkshopId = w.id;
       }
     }
     artworkId = (await artwork(10)).id;
@@ -166,6 +168,7 @@ export function useApi() {
         displayPrice: 100000,
         saleEnabled: true,
         status: 'PUBLISHED',
+        firstPublishedAt: new Date(),
         stockQuantity,
       },
     });
@@ -254,6 +257,9 @@ export function useApi() {
     },
     get workshopId() {
       return workshopId;
+    },
+    get outsiderWorkshopId() {
+      return outsiderWorkshopId;
     },
     get buyerId() {
       return buyerId;

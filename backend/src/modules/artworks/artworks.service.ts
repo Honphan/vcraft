@@ -108,8 +108,15 @@ export class ArtworksService {
       const workshop = await this.lockOwnWorkshop(tx, ownerId);
       this.assertApproved(workshop.approvalStatus, dto.saleEnabled);
       this.assertSalePrice(dto.saleEnabled ?? false, dto.displayPrice);
+      const firstPublishedAt =
+        dto.status === ArtworkStatus.PUBLISHED ? new Date() : undefined;
       return tx.artwork.create({
-        data: { ...dto, workshopId: workshop.id, slug: uniqueSlug(dto.title) },
+        data: {
+          ...dto,
+          firstPublishedAt,
+          workshopId: workshop.id,
+          slug: uniqueSlug(dto.title),
+        },
       });
     }, this.writeTransactionOptions);
   }
@@ -124,7 +131,14 @@ export class ArtworksService {
           : artwork.displayPrice;
       this.assertApproved(artwork.workshop.approvalStatus, saleEnabled);
       this.assertSalePrice(saleEnabled, price);
-      return tx.artwork.update({ where: { id }, data: dto });
+      return tx.artwork.update({
+        where: { id },
+        data: {
+          ...dto,
+          ...(dto.status === ArtworkStatus.PUBLISHED &&
+            !artwork.firstPublishedAt && { firstPublishedAt: new Date() }),
+        },
+      });
     }, this.writeTransactionOptions);
   }
 

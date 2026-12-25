@@ -14,20 +14,45 @@ import {
 import { AllocationStatus } from '../../../generated/prisma/enums.js';
 import { VersionedDto } from '../../rfqs/dto/rfqs.dto.js';
 
-export class AllocationItemDto {
-  @Transform(({ value }: { value: unknown }) =>
-    typeof value === 'string' ? value.toLowerCase() : value,
-  )
-  @IsUUID()
-  bidId: string;
-
+class AllocationQuantityDto {
   @IsInt()
   @Min(1)
   @Max(2_147_483_647)
   allocatedQuantity: number;
 }
 
-/** Buyer chỉ chọn báo giá. Admin phân bổ riêng sau khi chấp nhận. */
+export class AllocationItemDto extends AllocationQuantityDto {
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.toLowerCase() : value,
+  )
+  @IsUUID()
+  bidId: string;
+}
+
+export class WorkshopAllocationItemDto extends AllocationQuantityDto {
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.toLowerCase() : value,
+  )
+  @IsUUID()
+  workshopId: string;
+}
+
+export class AllocateWorkshopsDto extends VersionedDto {
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayUnique(
+    (item: WorkshopAllocationItemDto | null | undefined) => item?.workshopId,
+    {
+      message: 'Mỗi xưởng chỉ được phân bổ một lần',
+    },
+  )
+  @IsObject({ each: true })
+  @ValidateNested({ each: true })
+  @Type(() => WorkshopAllocationItemDto)
+  items: WorkshopAllocationItemDto[];
+}
+
+/** Chọn báo giá trước khi người mua phân bổ số lượng. */
 export class AcceptBidsDto extends VersionedDto {
   @IsArray()
   @ArrayMinSize(1)

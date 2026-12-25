@@ -14,7 +14,7 @@ vCraft là triển lãm số cho làng tranh dân gian Đông Hồ: hồ sơ xư
 |---|---|
 | **D1 / commit `983dfa9`** | Schema có **14 model**; chưa có `orders`, `order_items`, tồn kho bán hàng hoặc thanh toán trực tiếp. `displayPrice` là giá trưng bày; `order_allocations` là phần việc sản xuất từ bid của RFQ. Quyền và hành vi tại các mục 2–7 giữ nguyên baseline này. |
 | **D2–D5 / thiết kế mở rộng** | [Schema tại `backend/prisma/schema.prisma`](../../backend/prisma/schema.prisma) và [ERD 16 bảng](ERD-v1.drawio) là đích thiết kế: giữ 14 model/enum/nghiệp vụ cũ, thêm `Order`, `OrderItem`, `Artwork.saleEnabled` và `Artwork.stockQuantity`, cùng các quan hệ mới. Không đặt schema thứ hai tại `apps/api`. |
-| **D6 / hợp đồng đích** | Giữ 16 model/21 FK; Order có 22 scalar field, OrderItem có 6. Chốt phí 30000, giữ kho khi tạo PENDING, idempotency, timeout 24 giờ/đối soát 48 giờ, quyền hủy/thanh toán, upload private và RFQ aggregate CAS. API v0.4 có 12 operation Orders planned; inventory D1 có 57 operation. |
+| **D6 / hợp đồng đích** | Giữ 16 model/21 FK; Order có 22 scalar field, OrderItem có 6. Chốt phí 30000, giữ kho khi tạo PENDING, idempotency, hạn PENDING 24 giờ, hạn chuyển khoản 24 giờ từ xác nhận cộng grace 48 giờ cho xưởng ghi nhận tiền, quyền hủy/thanh toán, upload private và RFQ aggregate CAS. API v0.4 có 12 operation Orders planned; inventory D1 có 57 operation. |
 | **Sau D7 / source đến 09/12** | Migration thứ tư ngày 07/12 bổ sung CHECK số lượng, tồn và tiền; không thêm bảng hoặc module Orders. Storage hỗ trợ local hoặc Cloudinary theo cấu hình; Cloudinary hiện vẫn cấp URL public, chưa có private gate D6. Các mục D1 bên dưới giữ phạm vi baseline; chi tiết thay đổi mới nằm ở mục 8–10. |
 | **Triển khai API/UI** | Có schema/ERD không đồng nghĩa DB đã migrate hoặc API Orders đã tồn tại. Backend chưa có OrdersModule/controller/service và checkout frontend hiện tại vẫn là mô phỏng. Ba bước RFQ send/bid/accept vẫn trả 501. |
 
@@ -80,9 +80,9 @@ Nguồn: [WorkshopsService](../../backend/src/modules/workshops/workshops.servic
 2. Lô mặc định PLANNED, còn có IN_PROGRESS và COMPLETED. `publicVisible` mặc định **true**. Công đoạn gồm WOODBLOCK_CARVING, PAPER_COATING, COLOR_PREPARATION, PRINTING, DRYING, FINISHING, OTHER.
 3. Nghệ nhân quản lý công đoạn/ảnh sau khi kiểm tra chuỗi owner → artwork → batch → step. Step ID phải thuộc đúng batch trong URL.
 4. Nghệ nhân lấy QR PNG của lô mình; QR trỏ tới `{FRONTEND_URL}/trace/{batchCode}`. Sản phẩm cùng lô dùng chung QR.
-5. Public đọc `GET /api/public/trace/:batchCode` khi lô `publicVisible=true`; không thấy/không công khai trả 404.
+5. Public đọc `GET /api/public/trace/:batchCode` khi lô `publicVisible=true`, xưởng `APPROVED` và artwork `PUBLISHED` hoặc `ARCHIVED` sau khi đã từng `PUBLISHED`; không đủ điều kiện trả 404. `firstPublishedAt` được ghi khi tạo/cập nhật artwork sang `PUBLISHED`.
 
-Trace hiện chưa yêu cầu lô COMPLETED, tranh PUBLISHED hoặc xưởng APPROVED. Step không có cờ public riêng. URL ảnh tĩnh đã biết không tự mất quyền truy cập khi ẩn batch. Những giới hạn này được ghi trong checklist, không coi là đã được sửa trong D1.
+Migration backfill `firstPublishedAt` cho artwork đang `PUBLISHED`; artwork đã `ARCHIVED` trước migration không thể xác định lịch sử từ dữ liệu hiện có và mặc định không được truy xuất cho tới khi được publish lại. Trace không yêu cầu lô COMPLETED. Step không có cờ public riêng. URL ảnh tĩnh đã biết không tự mất quyền truy cập khi ẩn batch.
 
 Nguồn: [ProductionBatchesController](../../backend/src/modules/production-batches/production-batches.controller.ts), [ProductionBatchesService](../../backend/src/modules/production-batches/production-batches.service.ts), [QrService](../../backend/src/modules/production-batches/qr.service.ts), [static assets](../../backend/src/main.ts).
 
@@ -147,7 +147,7 @@ Thiết kế đến D6 giữ generator, UUID, timestamp, nullability, enum và F
 | Điều kiện mua | Server phải kiểm BUYER, tranh PUBLISHED, saleEnabled, displayPrice >0, đủ stockQuantity, xưởng APPROVED và mọi item cùng xưởng. Không tự gán ADMIN quyền đặt mua hoặc quyền sửa tranh dành cho ARTISAN. |
 | Giá, phí và tồn kho | Server tính Decimal, snapshot shippingFee=30000 và totalAmount=sum(lineTotal)+shippingFee; trừ tồn khi tạo PENDING cùng transaction Order/Items. Khóa artwork theo thứ tự ID, kiểm điều kiện bán/tồn lại dưới lock; không giảm thêm khi confirm/process/ship/deliver. Một item lỗi rollback toàn đơn/kho. |
 | Idempotency | Header `Idempotency-Key` bắt buộc, regex `^[A-Za-z0-9._:-]{1,128}$`, unique theo buyer. Fresh 201; cùng key/canonical payload 200 cùng Order, giữ giá/phí và không trừ lại; payload khác 409. Fingerprint SHA-256 do server tính; timeout sau commit retry key cũ. |
-| Đơn treo | expiresAt=createdAt+24 giờ từ server. Job chỉ hủy PENDING+UNPAID đã đến hạn, CAS và restock một lần. CONFIRMED BANK_TRANSFER chưa trả sau confirmedAt+48 giờ chỉ vào rà soát thủ công, không auto-cancel. Legacy thiếu mốc không tự suy deadline. |
+| Đơn treo | expiresAt ban đầu=createdAt+24 giờ để xưởng xác nhận PENDING. Khi xưởng xác nhận BANK_TRANSFER, expiresAt=confirmedAt+24 giờ cho buyer thanh toán; ARTISAN có grace 48 giờ sau hạn này để ghi nhận tiền đã đối chiếu. Job tự hủy PENDING+UNPAID khi hạn đầu tới, hoặc CONFIRMED+BANK_TRANSFER+UNPAID khi hết grace; cả hai đều CAS và restock một lần. Legacy thiếu mốc không tự suy deadline. |
 | Thanh toán | ARTISAN chủ xưởng xác nhận thủ công qua payment; BANK_TRANSFER chỉ UNPAID→PAID khi CONFIRMED sau kiểm tiền thực tế, reference bắt buộc. COD chỉ ghi PAID khi DELIVERED. Ghi paidAt atomic; không có webhook/hoàn tiền tự động. |
 
 ```text

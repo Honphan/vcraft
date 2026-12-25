@@ -8,6 +8,8 @@ import {
   UseInterceptors,
   Get,
   Header,
+  HttpCode,
+  HttpStatus,
   Param,
   ParseUUIDPipe,
   Patch,
@@ -20,13 +22,14 @@ import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
 import { Roles } from '../../common/decorators/roles.decorator.js';
 import type { AuthUser } from '../../common/types/auth-user.js';
-import { UserRole } from '../../generated/prisma/enums.js';
+import { RfqStatus, UserRole } from '../../generated/prisma/enums.js';
 import {
   ChangeRfqStatusDto,
   CreateRfqDto,
   ListRfqsQueryDto,
   SendRfqDto,
   UpdateRfqDto,
+  VersionedDto,
 } from './dto/rfqs.dto.js';
 import { RfqsService } from './rfqs.service.js';
 
@@ -130,6 +133,20 @@ export class RfqsController {
     @Body() dto: SendRfqDto,
   ) {
     return this.rfqs.send(userId, id, dto);
+  }
+
+  @Roles(UserRole.BUYER)
+  @Post(':id/complete')
+  @HttpCode(HttpStatus.OK)
+  complete(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: VersionedDto,
+  ) {
+    return this.rfqs.changeStatus(user, id, {
+      version: dto.version,
+      status: RfqStatus.DELIVERED,
+    });
   }
 
   @Roles(UserRole.BUYER, UserRole.ADMIN)

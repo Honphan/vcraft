@@ -12,9 +12,11 @@ info:
 
     One workshop/order, server Decimal snapshots, shippingFee=30000.00 for new orders, totalAmount=sum(lineTotal)+shippingFee,
     atomic stock decrement when creating PENDING. Legacy migration preserves shippingFee=0 and historic totals.
-    Idempotency-Key is required for creation; fresh 201, matching replay 200, different payload 409. New expiry
-    is createdAt+24h; only PENDING UNPAID auto-cancels. CONFIRMED BANK_TRANSFER UNPAID beyond 48h needs manual review,
-    not auto-cancellation.
+    Idempotency-Key is required for creation; fresh 201, matching replay 200, different payload 409. New PENDING
+    orders start with createdAt+24h for workshop confirmation. When a workshop confirms an UNPAID BANK_TRANSFER
+    order, expiresAt is reset to confirmedAt+24h for the buyer payment window. The workshop may record a verified
+    transfer during the following 48h; the worker then auto-cancels CONFIRMED BANK_TRANSFER UNPAID and restocks.
+    The backend does not independently verify the timestamp reported by the bank.
 
     Cancellation uses actor-specific expectedStatus and UNPAID, restores stock once, and replays CANCELLED as 200.
     Workshop owners manually record received payment through /artisan/orders/{id}/payment; BANK_TRANSFER requires
@@ -244,7 +246,8 @@ paths:
       description: Own workshop only; no request body. Lock/CAS PENDING and set CONFIRMED, confirmedAt=serverNow.
         For UNPAID orders with a new-order deadline require serverNow < expiresAt; an expired UNPAID order returns
         409 even if the expiry worker has not run. A PENDING PAID order is not rejected merely because the UNPAID
-        24h deadline has passed. Legacy null deadlines need manual review, not invented timestamps. Do not change
+        initial         24h deadline has passed. For an UNPAID BANK_TRANSFER order, also set expiresAt=confirmedAt+24h as
+        the buyer payment deadline. Legacy null deadlines need manual review, not invented timestamps. Do not change
         paymentStatus or decrement stock again. Missing/out-of-scope order is 404; invalid source/payment/time is
         409 ORDER_STATE_CONFLICT. No implicit ADMIN access. Repeating a successful status action against its new
         source returns 409.
@@ -588,7 +591,7 @@ components:
           schema:
             $ref: '#/components/schemas/Order'
     OrderCreated:
-      description: 'Fresh creation: PENDING/UNPAID, new 24h expiry, server shippingFee, one stock decrement; 201.'
+      description: 'Fresh creation: PENDING/UNPAID, initial 24h workshop-confirmation deadline, server shippingFee, one stock decrement; 201.'
       content:
         application/json:
           schema:
@@ -853,14 +856,15 @@ components:
           type: string
           format: date-time
           nullable: true
-          description: Server createdAt+24h for new checkout; nullable for legacy. Only PENDING UNPAID with a due
-            non-null deadline is auto-cancelled.
+          description: Initial server createdAt+24h workshop-confirmation deadline; reset to confirmedAt+24h when an
+            UNPAID BANK_TRANSFER order is confirmed. For that state, the worker cancels and restocks after an
+            additional 48h grace. Nullable for legacy.
         confirmedAt:
           type: string
           format: date-time
           nullable: true
-          description: Server timestamp recorded once on PENDING to CONFIRMED; basis for 48h manual review, not
-            automatic expiry.
+          description: Server timestamp recorded on PENDING to CONFIRMED; starts the 24h BANK_TRANSFER payment window.
+            The workshop can record a verified payment during the 48h grace after expiresAt.
         paidAt:
           type: string
           format: date-time

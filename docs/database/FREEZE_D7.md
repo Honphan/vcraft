@@ -56,6 +56,8 @@ Không áp migration lên database dự án; chưa chạy build/e2e, API/RBAC/ID
 
 Thay field/enum/FK, payload/status code, quyền/visibility, tiền/kho/thời hạn sau snapshot phải có thay đổi được mô tả trong PR, cập nhật các artifact liên quan và xác nhận TV1/TV3. Không sửa migration đã áp ở môi trường dùng chung; thêm migration tăng dần. Chưa merge hoặc áp DB chỉ dựa trên việc tồn tại biên bản này.
 
+**Điều chỉnh chính sách sau snapshot D7:** với BANK_TRANSFER, buyer có 24 giờ từ lúc ARTISAN xác nhận đơn để thanh toán; sau hạn đó ARTISAN có thêm 48 giờ để ghi nhận khoản đã đối chiếu. Hết grace, worker tự hủy đơn CONFIRMED còn UNPAID và hoàn kho. Quy tắc hiện hành được mô tả trong [API contract](../api/API_CONTRACT.md), [D6 decisions](D6_DECISIONS.md) và [transaction locking](TRANSACTION_LOCKING.md); bảng Freeze ở mục 2 và manifest vẫn là hồ sơ lịch sử, không phải trạng thái approval mới.
+
 ## 5. Phần ngoài MVP
 
 Cổng thanh toán và xác minh ngân hàng tự động, hoàn tiền/đổi trả tự động, carrier/tracking, malware scan chuyên dụng, audit nâng cao và load test/alert nâng cao được hoãn. Kiểm quyền, magic/decode ảnh, quota, private gate, durable cleanup/receipt tối thiểu, stock và CAS vẫn bắt buộc khi triển khai; không dùng mục hoãn để bỏ qua chúng.

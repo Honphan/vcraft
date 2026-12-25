@@ -55,14 +55,17 @@
 | PUT | `/api/rfqs/{id}/reference-image` | BUYER | image | 200 |
 | DELETE | `/api/rfqs/{id}/reference-image` | BUYER | — | 200 |
 | POST | `/api/rfqs/{id}/send` | BUYER | SendRfqDto | 201 |
+| POST | `/api/rfqs/{id}/complete` | BUYER | VersionedDto | 200 |
 | PATCH | `/api/rfqs/{id}/status` | BUYER, ADMIN | ChangeRfqStatusDto | 200 |
 | POST | `/api/rfqs/{rfqId}/bids` | ARTISAN | CreateBidDto | 201 |
 | GET | `/api/rfqs/{rfqId}/bids` | BUYER | — | 200 |
 | GET | `/api/bids/mine` | ARTISAN | — | 200 |
 | PATCH | `/api/bids/{id}/withdraw` | ARTISAN | — | 200 |
 | POST | `/api/rfqs/{rfqId}/accept` | BUYER | AcceptBidsDto | 201 |
-| GET | `/api/admin/rfqs/{rfqId}/accepted-bids` | ADMIN | — | 200 |
-| POST | `/api/admin/rfqs/{rfqId}/allocations` | ADMIN | AllocateBidsDto | 201 |
+| PUT | `/api/rfqs/{rfqId}/selection` | BUYER | AllocateBidsDto | 200 |
+| GET | `/api/rfqs/{rfqId}/accepted-bids` | BUYER | — | 200 |
+| POST | `/api/rfqs/{rfqId}/assignments` | BUYER | AllocateBidsDto | 201 |
+| POST | `/api/rfqs/{rfqId}/allocations` | BUYER | AllocateWorkshopsDto | 201 |
 | GET | `/api/rfqs/{rfqId}/allocations` | JWT | — | 200 |
 | PATCH | `/api/allocations/{id}/status` | ARTISAN | UpdateAllocationStatusDto | 200 |
 | GET | `/api/news` | Công khai | — | 200 |
