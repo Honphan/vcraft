@@ -21,6 +21,19 @@ export function formatDate(value: string | Date | null | undefined): string {
   return dateFmt.format(new Date(value))
 }
 
+const dateTimeFmt = new Intl.DateTimeFormat('vi-VN', {
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+})
+
+export function formatDateTime(value: string | Date | null | undefined): string {
+  if (!value) return '—'
+  return dateTimeFmt.format(new Date(value))
+}
+
 export type ImageVariant = 'thumb' | 'medium' | 'large'
 
 const VARIANT_WIDTH: Record<ImageVariant, number> = {

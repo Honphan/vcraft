@@ -17,6 +17,6 @@ const VARIANT: Record<string, 'default' | 'secondary' | 'destructive' | 'outline
 }
 
 /** Hiển thị trạng thái enum bằng nhãn tiếng Việt. */
-export function StatusBadge({ status }: { status: string }) {
-  return <Badge variant={VARIANT[status] ?? 'secondary'}>{LABELS[status] ?? status}</Badge>
+export function StatusBadge({ status, label }: { status: string; label?: string }) {
+  return <Badge variant={VARIANT[status] ?? 'secondary'}>{label ?? LABELS[status] ?? status}</Badge>
 }

@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button'
 import { NEWS_EXTRA_BY_SLUG, SHOWCASE_NEWS } from '@/data/dongHoShowcase'
 import { useNewsList } from '@/features/news/hooks'
 import { formatDate, normalizeVietnamese } from '@/lib/format'
+import { siteImage } from '@/lib/siteImage'
 
 const NEWS_CATEGORIES = [
   'Tất cả',
@@ -159,7 +160,7 @@ export default function NewsListPage() {
                 <Link to={`/news/${leadPost.slug}`} className="grid items-stretch lg:grid-cols-12">
                   <div className="overflow-hidden bg-muted lg:col-span-6">
                     <img
-                      src={NEWS_EXTRA_BY_SLUG[leadPost.slug]?.coverUrl ?? '/images/craft/workshop-courtyard.webp'}
+                      src={NEWS_EXTRA_BY_SLUG[leadPost.slug]?.coverUrl ?? siteImage('craft/workshop-courtyard.webp')}
                       alt={leadPost.title}
                       width={800}
                       height={500}
@@ -219,7 +220,7 @@ export default function NewsListPage() {
                       <Link to={`/news/${post.slug}`} className="flex flex-1 flex-col">
                         <div className="overflow-hidden bg-muted">
                           <img
-                            src={extra?.coverUrl ?? '/images/craft/step-diep-paper.webp'}
+                            src={extra?.coverUrl ?? siteImage('craft/step-diep-paper.webp')}
                             alt={post.title}
                             width={640}
                             height={400}

@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { NEWS_EXTRA_BY_SLUG, SHOWCASE_NEWS } from '@/data/dongHoShowcase'
 import { useNewsPost } from '@/features/news/hooks'
 import { formatDate } from '@/lib/format'
+import { siteImage } from '@/lib/siteImage'
 
 export default function NewsDetailPage() {
   const { slug = '' } = useParams()
@@ -206,7 +207,7 @@ export default function NewsDetailPage() {
                   >
                     <Link to={`/news/${item.slug}`} className="flex h-full flex-col">
                       <img
-                        src={itemExtra?.coverUrl ?? '/images/craft/step-diep-paper.webp'}
+                        src={itemExtra?.coverUrl ?? siteImage('craft/step-diep-paper.webp')}
                         alt={item.title}
                         width={400}
                         height={240}

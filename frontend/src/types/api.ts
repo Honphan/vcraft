@@ -3,6 +3,9 @@ import type {
   ArtworkStatus,
   BatchStatus,
   BidStatus,
+  OrderStatus,
+  PaymentMethod,
+  PaymentStatus,
   RfqStatus,
   StepKind,
   UserRole,
@@ -175,6 +178,52 @@ export interface OrderAllocation {
   bidId: string
   allocatedQuantity: number
   status: AllocationStatus
+}
+
+/** Đơn mua lẻ, mỗi đơn thuộc một xưởng. Tiền là chuỗi hai số lẻ. */
+export interface Order {
+  id: string
+  orderCode: string
+  buyerId: string
+  workshopId: string
+  workshop: Pick<Workshop, 'name' | 'slug'>
+  receiverName: string
+  receiverPhone: string
+  deliveryAddress: string
+  note: string | null
+  shippingFee: string
+  totalAmount: string
+  status: OrderStatus
+  paymentMethod: PaymentMethod
+  paymentStatus: PaymentStatus
+  expiresAt: string | null
+  confirmedAt: string | null
+  paidAt: string | null
+  /** Chỉ có khi đơn chuyển khoản còn chờ tiền */
+  bankTransfer: {
+    ready: boolean
+    bank: { name: string; accountNumber: string; accountHolder: string } | null
+    amount: string
+    content: string
+    instructions: string
+  } | null
+  refund: {
+    id: string
+    status: 'PENDING' | 'REJECTED' | 'REFUNDED'
+    reason: string
+    rejection: string | null
+  } | null
+  cancelledAt: string | null
+  cancelReason: string | null
+  createdAt: string
+  items: {
+    id: string
+    artworkId: string
+    artwork: Pick<Artwork, 'title' | 'slug'>
+    quantity: number
+    unitPrice: string
+    lineTotal: string
+  }[]
 }
 
 export interface NewsPost {

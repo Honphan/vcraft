@@ -9,6 +9,7 @@ import {
   Newspaper,
   QrCode,
   ShieldCheck,
+  ShoppingBag,
   Users,
 } from 'lucide-react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
@@ -34,6 +35,7 @@ function getMenuItems(role: UserRole): AccountLinkItem[] {
   switch (role) {
     case UserRole.BUYER:
       return [
+        { to: '/buyer/orders', label: 'Đơn hàng của tôi', icon: ShoppingBag },
         { to: '/buyer', label: 'Yêu cầu báo giá sỉ (RFQ)', icon: ClipboardList },
         { to: '/buyer/rfqs/new', label: 'Tạo yêu cầu báo giá mới', icon: FilePlus2 },
       ]
@@ -43,6 +45,7 @@ function getMenuItems(role: UserRole): AccountLinkItem[] {
         { to: '/artisan/profile', label: 'Hồ sơ xưởng', icon: Building2 },
         { to: '/artisan/artworks', label: 'Tác phẩm của xưởng', icon: Image },
         { to: '/artisan/batches', label: 'Lô sản xuất & QR', icon: QrCode },
+        { to: '/artisan/orders', label: 'Đơn bán lẻ', icon: ShoppingBag },
         { to: '/artisan/invitations', label: 'Yêu cầu báo giá sỉ', icon: ClipboardList },
       ]
     case UserRole.ADMIN:

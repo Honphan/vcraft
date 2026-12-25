@@ -1,0 +1,412 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { AxiosError, type AxiosResponse } from 'axios'
+import { createMemoryRouter, RouterProvider } from 'react-router-dom'
+import { CartDrawer } from '@/components/common/CartDrawer'
+import { artworksApi } from '@/features/artworks/api'
+import { useAuthStore } from '@/stores/auth.store'
+import { useCartStore } from '@/stores/cart.store'
+import type { Artwork, Order } from '@/types/api'
+import { UserRole } from '@/types/enums'
+import { ordersApi, type OrderPreview } from './api'
+import { placeOrder } from './checkout'
+import OrderDetailPage from './pages/OrderDetailPage'
+import { checkoutSchema } from './schemas'
+
+const A = '11111111-1111-4111-8111-111111111111'
+const B = '22222222-2222-4222-8222-222222222222'
+const C = '33333333-3333-4333-8333-333333333333'
+
+const artwork = (id: string, title: string): Artwork => ({
+  id,
+  workshopId: 'ws',
+  slug: title,
+  title,
+  theme: null,
+  story: null,
+  paperType: null,
+  technique: null,
+  displayPrice: '100000.00',
+  coverUrl: null,
+  status: 'PUBLISHED',
+  createdAt: '',
+  updatedAt: '',
+})
+
+const order = (extra: Partial<Order> = {}): Order => ({
+  id: 'order-1',
+  orderCode: 'VC-1',
+  buyerId: 'u1',
+  workshopId: 'ws-a',
+  workshop: { name: 'Xưởng A', slug: 'xuong-a' },
+  receiverName: 'Nguyễn An',
+  receiverPhone: '0912345678',
+  deliveryAddress: 'Hà Nội',
+  note: null,
+  shippingFee: '30000.00',
+  totalAmount: '130000.00',
+  status: 'PENDING',
+  paymentMethod: 'COD',
+  paymentStatus: 'UNPAID',
+  expiresAt: null,
+  confirmedAt: null,
+  paidAt: null,
+  bankTransfer: null,
+  refund: null,
+  cancelledAt: null,
+  cancelReason: null,
+  createdAt: '2026-12-20T00:00:00Z',
+  items: [
+    { id: 'i1', artworkId: A, artwork: { title: 'Gà', slug: 'ga' }, quantity: 1, unitPrice: '100000.00', lineTotal: '100000.00' },
+  ],
+  ...extra,
+})
+
+const preview: OrderPreview = {
+  checkoutGroups: [
+    {
+      workshopId: 'ws-a',
+      workshopName: 'Xưởng A',
+      items: [{ artworkId: A, quantity: 1 }],
+      subtotal: '100000.00',
+      shippingFee: '30000.00',
+      totalAmount: '130000.00',
+    },
+    {
+      workshopId: 'ws-b',
+      workshopName: 'Xưởng B',
+      items: [{ artworkId: B, quantity: 10 }],
+      subtotal: '1000000.00',
+      shippingFee: '0.00',
+      totalAmount: '1000000.00',
+    },
+  ],
+  rfqItems: [{ artworkId: C, quantity: 2 }],
+  unavailable: [],
+}
+
+const receiver = {
+  receiverName: 'Nguyễn An',
+  receiverPhone: '0912345678',
+  deliveryAddress: 'Hà Nội',
+  paymentMethod: 'COD' as const,
+}
+
+function httpError(status: number, data: object) {
+  return new AxiosError('fail', undefined, undefined, undefined, { status, data } as AxiosResponse)
+}
+
+function signIn(role: UserRole | null) {
+  useAuthStore.setState({
+    accessToken: role ? 'tok' : null,
+    user: role && {
+      id: 'u1',
+      email: 'a@example.org',
+      fullName: 'Nguyễn An',
+      role,
+      status: 'ACTIVE',
+      mustChangePassword: false,
+      createdAt: '',
+      updatedAt: '',
+    },
+  })
+}
+
+function renderAt(path: string) {
+  const router = createMemoryRouter(
+    [
+      { path: '/artworks', element: <CartDrawer /> },
+      { path: '/login', element: <p>Trang đăng nhập</p> },
+      { path: '/buyer/rfqs/new', element: <p>Trang RFQ</p> },
+      { path: '/buyer/orders/:id', element: <OrderDetailPage /> },
+      { path: '/artisan/orders/:id', element: <OrderDetailPage /> },
+    ],
+    { initialEntries: [path] },
+  )
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  )
+  return router
+}
+
+beforeEach(() => {
+  localStorage.clear()
+  sessionStorage.clear()
+  useCartStore.getState().clear()
+  signIn(UserRole.BUYER)
+})
+afterEach(() => vi.restoreAllMocks())
+
+describe('Đặt mua từ giỏ', () => {
+  beforeEach(() => {
+    vi.spyOn(artworksApi, 'byIds').mockResolvedValue({
+      items: [artwork(A, 'Gà'), artwork(B, 'Lợn'), artwork(C, 'Cá')],
+      meta: { page: 1, limit: 3, total: 3, totalPages: 1 },
+    })
+    vi.spyOn(ordersApi, 'preview').mockImplementation((items) => {
+      const ids = new Set(items.map((i) => i.artworkId))
+      return Promise.resolve({
+        ...preview,
+        checkoutGroups: preview.checkoutGroups.filter((g) => ids.has(g.items[0].artworkId)),
+      })
+    })
+    const cart = useCartStore.getState()
+    cart.addItem(A, 1)
+    cart.addItem(B, 10)
+    cart.addItem(C, 2)
+    cart.openCart()
+  })
+
+  async function openCheckout(user: ReturnType<typeof userEvent.setup>) {
+    await user.click(await screen.findByRole('button', { name: /Tiến hành đặt mua/ }))
+    await screen.findByLabelText('Số điện thoại')
+  }
+
+  it('đưa khách chưa đăng nhập tới trang đăng nhập và giữ nguyên giỏ', async () => {
+    signIn(null)
+    const user = userEvent.setup()
+    const router = renderAt('/artworks?page=2')
+    await user.click(await screen.findByRole('button', { name: /Tiến hành đặt mua/ }))
+    expect(router.state.location.pathname).toBe('/login')
+    expect(new URLSearchParams(router.state.location.search).get('redirect')).toBe('/artworks?page=2')
+    expect(useCartStore.getState().items).toHaveLength(3)
+  })
+
+  it('đổi mã tranh mẫu thêm lúc API chưa trả lời sang tranh thật, gộp số lượng', async () => {
+    vi.spyOn(artworksApi, 'bySlug').mockImplementation((slug) =>
+      slug === 'ga-dai-cat' ? Promise.resolve(artwork(A, 'Gà')) : Promise.reject(httpError(404, {})),
+    )
+    const cart = useCartStore.getState()
+    cart.clear()
+    cart.addItem(A, 1)
+    cart.addItem('art-03', 2)
+    cart.addItem('art-01', 1)
+    renderAt('/artworks')
+    await waitFor(() =>
+      expect(useCartStore.getState().items).toEqual([
+        { artworkId: A, quantity: 3 },
+        { artworkId: 'art-01', quantity: 1 },
+      ]),
+    )
+  })
+
+  it('tạo yêu cầu báo giá đủ tranh ngay khi mã mẫu vừa đổi, thông tin tranh chưa tải xong', async () => {
+    vi.spyOn(artworksApi, 'bySlug').mockResolvedValue(artwork(A, 'Gà'))
+    vi.mocked(artworksApi.byIds).mockImplementation((ids) =>
+      ids.includes(A)
+        ? new Promise(() => undefined)
+        : Promise.resolve({ items: [artwork(B, 'Lợn')], meta: { page: 1, limit: 1, total: 1, totalPages: 1 } }),
+    )
+    const cart = useCartStore.getState()
+    cart.clear()
+    cart.addItem('art-03', 1)
+    cart.addItem(B, 1)
+    const user = userEvent.setup()
+    const router = renderAt('/artworks')
+    await screen.findByText('Lợn')
+    await waitFor(() => expect(useCartStore.getState().items[0].artworkId).toBe(A))
+    expect(screen.queryByText(/không còn trưng bày/)).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /Tạo yêu cầu báo giá/ }))
+    expect(new URLSearchParams(router.state.location.search).get('items')).toBe(`${A}:1,${B}:1`)
+  })
+
+  it('không cho nghệ nhân đặt mua', async () => {
+    signIn(UserRole.ARTISAN)
+    renderAt('/artworks')
+    expect(await screen.findByRole('button', { name: /Tiến hành đặt mua/ })).toBeDisabled()
+    expect(screen.getByText(/Chỉ tài khoản khách mua/)).toBeInTheDocument()
+  })
+
+  it('hiện phí theo từng xưởng, chặn số điện thoại sai, tạo mỗi xưởng một đơn', async () => {
+    const create = vi
+      .spyOn(ordersApi, 'create')
+      .mockResolvedValueOnce(order())
+      .mockResolvedValueOnce(
+        order({ id: 'order-2', orderCode: 'VC-2', workshop: { name: 'Xưởng B', slug: 'b' }, totalAmount: '1000000.00' }),
+      )
+    const user = userEvent.setup()
+    renderAt('/artworks')
+    await openCheckout(user)
+
+    expect(within(screen.getByRole('region', { name: 'Đơn của Xưởng A' })).getByText(/^30\.000/)).toBeInTheDocument()
+    expect(within(screen.getByRole('region', { name: 'Đơn của Xưởng B' })).getByText('Miễn phí')).toBeInTheDocument()
+    expect(screen.getByText(/Chỉ nhận đặt sỉ/)).toBeInTheDocument()
+
+    expect(screen.getByText('Tổng thanh toán')).toHaveTextContent(/1\.130\.000/)
+    const submit = screen.getByRole('button', { name: 'Xác nhận đặt mua' })
+    await user.type(screen.getByLabelText('Số điện thoại'), 'abc')
+    await user.type(screen.getByLabelText('Địa chỉ giao tranh'), 'Số 1 Hà Nội')
+    await user.click(submit)
+    expect(await screen.findByText(/Số điện thoại không hợp lệ/)).toBeInTheDocument()
+    expect(create).not.toHaveBeenCalled()
+
+    await user.clear(screen.getByLabelText('Số điện thoại'))
+    await user.type(screen.getByLabelText('Số điện thoại'), '0912 345 678')
+    await user.dblClick(submit)
+
+    expect(await screen.findByText('Mã đơn: VC-1')).toBeInTheDocument()
+    expect(screen.getByText('Mã đơn: VC-2')).toBeInTheDocument()
+    expect(create).toHaveBeenCalledTimes(2)
+    expect(create.mock.calls[0][0]).toMatchObject({
+      receiverPhone: '0912345678',
+      paymentMethod: 'COD',
+      items: [{ artworkId: A, quantity: 1 }],
+    })
+    expect(create.mock.calls[0][1]).not.toBe(create.mock.calls[1][1])
+    // Tranh chỉ đặt sỉ vẫn nằm trong giỏ
+    expect(useCartStore.getState().items).toEqual([{ artworkId: C, quantity: 2 }])
+  })
+
+  it('một xưởng lỗi: báo rõ, chỉ giữ lại tranh chưa đặt được và dùng lại khoá khi thử lại', async () => {
+    const create = vi
+      .spyOn(ordersApi, 'create')
+      .mockResolvedValueOnce(order())
+      .mockRejectedValueOnce(httpError(409, { code: 'OUT_OF_STOCK', message: 'Tác phẩm không còn đủ tồn kho' }))
+      .mockResolvedValueOnce(order({ id: 'order-2', orderCode: 'VC-2' }))
+    const user = userEvent.setup()
+    renderAt('/artworks')
+    await openCheckout(user)
+    await user.type(screen.getByLabelText('Số điện thoại'), '0912345678')
+    await user.type(screen.getByLabelText('Địa chỉ giao tranh'), 'Số 1 Hà Nội')
+    await user.click(screen.getByRole('button', { name: /Xác nhận đặt mua/ }))
+
+    expect(await screen.findByText(/Xưởng B: Tác phẩm không còn đủ tồn kho/)).toBeInTheDocument()
+    expect(screen.getByText(/Đã đặt thành công 1 đơn/)).toBeInTheDocument()
+    expect(useCartStore.getState().items.map((i) => i.artworkId)).toEqual([B, C])
+
+    await waitFor(() => expect(screen.getByText('Tổng thanh toán')).toHaveTextContent(/1\.000\.000/))
+    const retry = screen.getByRole('button', { name: 'Xác nhận đặt mua' })
+    await waitFor(() => expect(retry).toBeEnabled())
+    await user.click(retry)
+    expect(await screen.findByText('Mã đơn: VC-2')).toBeInTheDocument()
+    expect(screen.getByText('Mã đơn: VC-1')).toBeInTheDocument()
+    expect(create).toHaveBeenCalledTimes(3)
+    expect(create.mock.calls[2][1]).toBe(create.mock.calls[1][1])
+  })
+
+  it('không gửi đơn khi giá vừa đổi so với số tiền khách đang thấy', async () => {
+    const create = vi.spyOn(ordersApi, 'create')
+    const user = userEvent.setup()
+    renderAt('/artworks')
+    await openCheckout(user)
+    await user.type(screen.getByLabelText('Số điện thoại'), '0912345678')
+    await user.type(screen.getByLabelText('Địa chỉ giao tranh'), 'Số 1 Hà Nội')
+    vi.mocked(ordersApi.preview).mockResolvedValue({
+      ...preview,
+      checkoutGroups: [{ ...preview.checkoutGroups[0], subtotal: '200000.00', totalAmount: '230000.00' }],
+    })
+    await user.click(screen.getByRole('button', { name: /Xác nhận đặt mua/ }))
+    expect(await screen.findByText(/vừa thay đổi/)).toBeInTheDocument()
+    expect(screen.getByText('Tổng thanh toán')).toHaveTextContent(/230\.000/)
+    expect(create).not.toHaveBeenCalled()
+  })
+})
+
+describe('Khoá chống trùng đơn', () => {
+  const group = preview.checkoutGroups[0]
+
+  it('giữ khoá khi mất mạng, bỏ khoá khi đặt xong', async () => {
+    const create = vi
+      .spyOn(ordersApi, 'create')
+      .mockRejectedValueOnce(new AxiosError('Network Error'))
+      .mockResolvedValue(order())
+    await expect(placeOrder('u1', group, receiver)).rejects.toThrow('Không kết nối được máy chủ')
+    await placeOrder('u1', group, receiver)
+    await placeOrder('u1', group, receiver)
+    const keys = create.mock.calls.map((call) => call[1])
+    expect(keys[1]).toBe(keys[0])
+    expect(keys[2]).not.toBe(keys[0])
+    expect(keys[0]).toMatch(/^[0-9a-f]{32}$/)
+  })
+
+  it('tạo đơn mới khi khoá cũ trỏ tới đơn đã huỷ', async () => {
+    const create = vi
+      .spyOn(ordersApi, 'create')
+      .mockResolvedValueOnce(order({ status: 'CANCELLED' }))
+      .mockResolvedValueOnce(order({ id: 'order-9' }))
+    expect((await placeOrder('u1', group, receiver)).id).toBe('order-9')
+    expect(create.mock.calls[0][1]).not.toBe(create.mock.calls[1][1])
+  })
+
+  it('báo đơn trước đã được ghi nhận khi khách đổi thông tin rồi gửi lại', async () => {
+    vi.spyOn(ordersApi, 'create').mockRejectedValue(httpError(409, { code: 'IDEMPOTENCY_CONFLICT' }))
+    await expect(placeOrder('u1', group, receiver)).rejects.toThrow(/đã được ghi nhận/)
+  })
+})
+
+it.each([
+  ['0912 345 678', '0912345678'],
+  ['+84 912.345.678', '+84912345678'],
+  ['024 3825 1234', '02438251234'],
+  ['abc', null],
+  ['12345', null],
+  ['0000000000', null],
+])('số điện thoại %s', (input, expected) => {
+  const result = checkoutSchema.safeParse({ ...receiver, receiverPhone: input })
+  expect(result.success ? result.data.receiverPhone : null).toBe(expected)
+})
+
+describe('Trang chi tiết đơn', () => {
+  it('khách huỷ đơn chờ xác nhận sau khi xác nhận lại', async () => {
+    vi.spyOn(ordersApi, 'byId').mockResolvedValue(order())
+    const cancel = vi.spyOn(ordersApi, 'cancel').mockResolvedValue(order({ status: 'CANCELLED' }))
+    const user = userEvent.setup()
+    renderAt('/buyer/orders/order-1')
+    expect(await screen.findByText('Chờ xác nhận')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Xác nhận đơn' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Huỷ đơn' }))
+    expect(cancel).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: 'Xác nhận huỷ' }))
+    await waitFor(() => expect(cancel).toHaveBeenCalledWith('mine', 'order-1', 'PENDING', undefined))
+  })
+
+  it('khách không huỷ được đơn đã xác nhận, thấy tài khoản nhận tiền', async () => {
+    vi.spyOn(ordersApi, 'byId').mockResolvedValue(
+      order({
+        status: 'CONFIRMED',
+        paymentMethod: 'BANK_TRANSFER',
+        bankTransfer: {
+          ready: true,
+          bank: { name: 'Ngân hàng Mẫu', accountNumber: '001234', accountHolder: 'LANG TRANH' },
+          amount: '130000.00',
+          content: 'VC-1',
+          instructions: 'Chuyển đúng tổng tiền',
+        },
+      }),
+    )
+    renderAt('/buyer/orders/order-1')
+    expect(await screen.findByText('001234')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Huỷ đơn' })).not.toBeInTheDocument()
+  })
+
+  it('xưởng chỉ được chuẩn bị đơn chuyển khoản sau khi ghi nhận tiền kèm mã giao dịch', async () => {
+    signIn(UserRole.ARTISAN)
+    vi.spyOn(ordersApi, 'byId').mockResolvedValue(order({ status: 'CONFIRMED', paymentMethod: 'BANK_TRANSFER' }))
+    const pay = vi.spyOn(ordersApi, 'confirmPayment').mockResolvedValue(order())
+    const user = userEvent.setup()
+    renderAt('/artisan/orders/order-1')
+    await user.click(await screen.findByRole('button', { name: 'Ghi nhận thanh toán' }))
+    expect(screen.queryByRole('button', { name: 'Bắt đầu chuẩn bị' })).not.toBeInTheDocument()
+    const done = screen.getByRole('button', { name: 'Đã nhận đủ tiền' })
+    expect(done).toBeDisabled()
+    await user.type(screen.getByLabelText('Mã giao dịch ngân hàng'), 'FT001')
+    await user.click(done)
+    await waitFor(() =>
+      expect(pay).toHaveBeenCalledWith('order-1', { receivedAmount: '130000.00', reference: 'FT001' }),
+    )
+  })
+
+  it('báo lỗi và tải lại đơn khi trạng thái vừa bị đổi', async () => {
+    signIn(UserRole.ARTISAN)
+    const byId = vi.spyOn(ordersApi, 'byId').mockResolvedValue(order())
+    vi.spyOn(ordersApi, 'advance').mockRejectedValue(httpError(409, { message: 'Trạng thái đơn không phù hợp' }))
+    const user = userEvent.setup()
+    renderAt('/artisan/orders/order-1')
+    await user.click(await screen.findByRole('button', { name: 'Xác nhận đơn' }))
+    expect(await screen.findByText('Trạng thái đơn không phù hợp')).toBeInTheDocument()
+    expect(byId).toHaveBeenCalledTimes(2)
+  })
+})

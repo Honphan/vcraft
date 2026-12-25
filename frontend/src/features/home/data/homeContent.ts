@@ -1,3 +1,5 @@
+import { siteImage } from '@/lib/siteImage'
+
 export const MARQUEE_PHRASES = [
   'Đám cưới chuột',
   'Lý ngư vọng nguyệt',
@@ -47,7 +49,7 @@ export const PROCESS_STEPS = [
     title: 'Chọn & tu bổ bộ ván khắc gỗ thị',
     subtitle: 'Bản khắc có thể tái sử dụng nhiều lô in',
     desc: 'Nghệ nhân chọn đúng bộ 4–5 ván khắc (1 ván nét, 3–4 ván màu), vệ sinh bụi mực cũ và kiểm tra từng nét khắc mảnh trước khi đưa lên bàn in.',
-    img: '/images/craft/step-woodblock.webp',
+    img: siteImage('craft/step-woodblock.webp'),
     caption: 'Nghệ nhân kiểm tra và tu bổ nét đục trên ván gỗ thị trước mùa in mới.',
   },
   {
@@ -55,7 +57,7 @@ export const PROCESS_STEPS = [
     title: 'Nghiền vỏ sò điệp & quét lên giấy dó',
     subtitle: 'Tạo nền giấy điệp ánh trai đặc trưng',
     desc: 'Bột vỏ điệp biển hòa hồ gạo nếp nấu loãng, chải đều bằng chổi lá thông lên từng tờ giấy dó thủ công giúp tranh bền màu và ánh lên dưới ánh sáng.',
-    img: '/images/craft/step-diep-paper.webp',
+    img: siteImage('craft/step-diep-paper.webp'),
     caption: 'Đường chổi lá thông trải lớp hồ điệp lấp lánh trên mặt giấy dó.',
   },
   {
@@ -63,7 +65,7 @@ export const PROCESS_STEPS = [
     title: 'Ủ & pha chế ngũ sắc từ tự nhiên',
     subtitle: 'Không hóa chất công nghiệp',
     desc: 'Đỏ từ sỏi son đồi Thiên Thai, vàng từ nụ hoa hòe, xanh từ lá chàm, đen từ than lá tre ủ kỹ trong chum sành và trắng óng từ bột điệp.',
-    img: '/images/craft/step-pigments-printing.webp',
+    img: siteImage('craft/step-pigments-printing.webp'),
     caption: 'Các bát màu khoáng – thảo mộc đặt cạnh ván khắc mộc bản tại xưởng.',
   },
   {
@@ -71,7 +73,7 @@ export const PROCESS_STEPS = [
     title: 'In chồng nhiều lớp & ép tay bằng xơ mướp',
     subtitle: 'Mỗi màu một bản ván riêng, ván nét đen sau cùng',
     desc: 'Từng lượt màu được dập lên bìa chấm màu rồi úp giấy, xoa đều tay bằng xơ mướp khô; chờ se mặt giữa các lượt để đường nét sắc gọn không lem.',
-    img: '/images/artworks/dam-cuoi-chuot.webp',
+    img: siteImage('artworks/dam-cuoi-chuot.webp'),
     caption: 'Bản in Đám cưới chuột hoàn thiện sau 5 lượt chồng bản khắc thủ công.',
   },
   {
@@ -79,7 +81,7 @@ export const PROCESS_STEPS = [
     title: 'Hong nắng giàn tre & gắn mã QR lô in',
     subtitle: 'Truy xuất công khai tại /trace/:batchCode',
     desc: 'Tranh hong gió nhẹ trên giàn tre sân gạch đến khi phẳng đều, nghệ nhân nghiệm thu số lượng đạt chuẩn, đóng dấu triện và công bố mã QR lô in.',
-    img: '/images/craft/step-drying.webp',
+    img: siteImage('craft/step-drying.webp'),
     caption: 'Giàn tre phơi giấy điệp và tranh mới in trong nắng sớm sân gạch Song Hồ.',
   },
 ]

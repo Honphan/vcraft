@@ -7,6 +7,7 @@ import {
   Newspaper,
   QrCode,
   ShieldCheck,
+  ShoppingBag,
   Users,
 } from 'lucide-react'
 import type { ComponentType } from 'react'
@@ -26,12 +27,14 @@ const artisanNav: DashboardNavItem[] = [
   { to: '/artisan/profile', label: 'Hồ sơ xưởng', icon: Building2 },
   { to: '/artisan/artworks', label: 'Tác phẩm', icon: Image },
   { to: '/artisan/batches', label: 'Lô sản xuất & QR', icon: QrCode },
+  { to: '/artisan/orders', label: 'Đơn bán lẻ', icon: ShoppingBag },
   { to: '/artisan/invitations', label: 'Yêu cầu báo giá', icon: ClipboardList },
 ]
 
 const buyerNav: DashboardNavItem[] = [
   { to: '/buyer', label: 'Yêu cầu báo giá', icon: ClipboardList, end: true },
   { to: '/buyer/rfqs/new', label: 'Tạo yêu cầu mới', icon: FileText },
+  { to: '/buyer/orders', label: 'Đơn hàng của tôi', icon: ShoppingBag },
 ]
 
 const adminNav: DashboardNavItem[] = [
@@ -71,6 +74,8 @@ export const router = createBrowserRouter([
           { path: 'artworks/new', lazy: page(() => import('@/features/artworks/pages/ArtworkFormPage')) },
           { path: 'batches', lazy: page(() => import('@/features/traceability/pages/BatchListPage')) },
           { path: 'batches/:id', lazy: page(() => import('@/features/traceability/pages/BatchDetailPage')) },
+          { path: 'orders', lazy: page(() => import('@/features/orders/pages/WorkshopOrdersPage')) },
+          { path: 'orders/:id', lazy: page(() => import('@/features/orders/pages/OrderDetailPage')) },
           { path: 'invitations', lazy: page(() => import('@/features/bids/pages/InvitationsPage')) },
         ],
       },
@@ -86,6 +91,8 @@ export const router = createBrowserRouter([
           { index: true, lazy: page(() => import('@/features/rfqs/pages/MyRfqsPage')) },
           { path: 'rfqs/new', lazy: page(() => import('@/features/rfqs/pages/RfqCreatePage')) },
           { path: 'rfqs/:id', lazy: page(() => import('@/features/rfqs/pages/RfqDetailPage')) },
+          { path: 'orders', lazy: page(() => import('@/features/orders/pages/MyOrdersPage')) },
+          { path: 'orders/:id', lazy: page(() => import('@/features/orders/pages/OrderDetailPage')) },
         ],
       },
     ],
