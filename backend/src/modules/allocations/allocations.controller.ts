@@ -41,14 +41,15 @@ export class AllocationsController {
     return this.allocations.accept(userId, rfqId, dto);
   }
 
-  @Roles(UserRole.BUYER)
+  /** Khách tự chọn, hoặc BQL điều phối thay khách. */
+  @Roles(UserRole.BUYER, UserRole.ADMIN)
   @Put('rfqs/:rfqId/selection')
   select(
-    @CurrentUser('id') buyerId: string,
+    @CurrentUser() user: AuthUser,
     @Param('rfqId', ParseUUIDPipe) rfqId: string,
     @Body() dto: AllocateBidsDto,
   ) {
-    return this.allocations.select(buyerId, rfqId, dto);
+    return this.allocations.select(user, rfqId, dto);
   }
 
   @Roles(UserRole.BUYER)

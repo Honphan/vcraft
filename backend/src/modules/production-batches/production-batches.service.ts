@@ -1,8 +1,14 @@
 import { Prisma } from '../../generated/prisma/client.js';
+import { BatchStatus } from '../../generated/prisma/enums.js';
+import { paginate } from '../../common/dto/paginated-response.js';
 import type { AuthUser } from '../../common/types/auth-user.js';
 import { STEP_IMAGE_LIMIT } from '../../storage/upload.config.js';
 import { uploadGallery, workshopAccess } from '../../storage/gallery-upload.js';
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { randomBytes } from 'node:crypto';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { ImageProcessingService } from '../../storage/image-processing.service.js';
@@ -11,6 +17,7 @@ import { ArtworksService } from '../artworks/artworks.service.js';
 import type {
   CreateBatchDto,
   CreateStepDto,
+  ListBatchesQueryDto,
   UpdateBatchDto,
   UpdateStepDto,
 } from './dto/production-batches.dto.js';
@@ -39,6 +46,12 @@ function generateBatchCode(): string {
   const ymd = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
   return `DH-${ymd}-${randomBytes(2).toString('hex').toUpperCase()}`;
 }
+
+const STATUS_ORDER: BatchStatus[] = [
+  BatchStatus.PLANNED,
+  BatchStatus.IN_PROGRESS,
+  BatchStatus.COMPLETED,
+];
 
 @Injectable()
 export class ProductionBatchesService {
@@ -92,13 +105,26 @@ export class ProductionBatchesService {
 
   // ───────────── Artisan ─────────────
 
-  async listMine(ownerId: string) {
+  async listMine(
+    ownerId: string,
+    { page, limit, status }: ListBatchesQueryDto,
+  ) {
     const workshop = await this.workshops.requireOwnWorkshop(ownerId);
-    return this.prisma.productionBatch.findMany({
-      where: { artwork: { workshopId: workshop.id } },
-      include: { artwork: { select: { id: true, title: true, slug: true } } },
-      orderBy: { createdAt: 'desc' },
-    });
+    const where: Prisma.ProductionBatchWhereInput = {
+      status,
+      artwork: { workshopId: workshop.id },
+    };
+    const [items, total] = await this.prisma.$transaction([
+      this.prisma.productionBatch.findMany({
+        where,
+        include: { artwork: { select: { id: true, title: true, slug: true } } },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        skip: (page - 1) * limit,
+        take: limit,
+      }),
+      this.prisma.productionBatch.count({ where }),
+    ]);
+    return paginate(items, total, page, limit);
   }
 
   async create(ownerId: string, dto: CreateBatchDto) {
@@ -124,8 +150,31 @@ export class ProductionBatchesService {
 
   async update(ownerId: string, id: string, dto: UpdateBatchDto) {
     await this.requireOwnBatch(ownerId, id);
-    // TODO: tự gán startedAt / completedAt khi status đổi sang IN_PROGRESS / COMPLETED
-    return this.prisma.productionBatch.update({ where: { id }, data: dto });
+    return this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM production_batches WHERE id=${id}::uuid FOR UPDATE`;
+      const batch = await tx.productionBatch.findUniqueOrThrow({
+        where: { id },
+      });
+      const next = dto.status ?? batch.status;
+      if (STATUS_ORDER.indexOf(next) < STATUS_ORDER.indexOf(batch.status))
+        throw new ConflictException(
+          'Không thể chuyển lô về trạng thái trước đó',
+        );
+      const now = new Date();
+      return tx.productionBatch.update({
+        where: { id },
+        data: {
+          ...dto,
+          ...(dto.status &&
+            next !== BatchStatus.PLANNED && {
+              startedAt: batch.startedAt ?? now,
+            }),
+          ...(dto.status === BatchStatus.COMPLETED && {
+            completedAt: batch.completedAt ?? now,
+          }),
+        },
+      });
+    });
   }
 
   async addStep(ownerId: string, batchId: string, dto: CreateStepDto) {

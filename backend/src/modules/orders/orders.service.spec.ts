@@ -135,7 +135,13 @@ function setup(rows?: Partial<TestArtwork>[]) {
         (Array.isArray(query) ? query : (query as Prisma.Sql).strings)
           .join(' ')
           .includes('workshops')
-          ? [{ id: workshopId, approvalStatus: WorkshopApproval.APPROVED }]
+          ? [
+              {
+                id: workshopId,
+                approvalStatus: WorkshopApproval.APPROVED,
+                ownerStatus: 'ACTIVE',
+              },
+            ]
           : artworks.map(({ id }) => ({ id })),
       ),
     artwork: {

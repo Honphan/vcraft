@@ -1,6 +1,7 @@
 import { IntersectionType, PartialType } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
+  ArrayMaxSize,
   ArrayMinSize,
   ArrayUnique,
   IsArray,
@@ -8,14 +9,24 @@ import {
   IsEnum,
   IsIn,
   IsInt,
+  IsObject,
   IsOptional,
   IsString,
   IsUUID,
+  Length,
+  Max,
   MaxLength,
   Min,
+  MinDate,
   MinLength,
-  ValidateIf,
+  ValidateNested,
 } from 'class-validator';
+import {
+  IsOmittable,
+  MAX_INT,
+  MAX_QUANTITY,
+  trim,
+} from '../../../common/decorators/validation.decorator.js';
 import { PaginationQueryDto } from '../../../common/dto/pagination-query.dto.js';
 import { RfqStatus } from '../../../generated/prisma/enums.js';
 
@@ -38,11 +49,13 @@ export class CreateRfqDto {
   @Type(() => Number)
   @IsInt()
   @Min(1)
+  @Max(MAX_QUANTITY)
   quantity: number;
 
   @IsOptional()
   @Type(() => Date)
   @IsDate()
+  @MinDate(() => new Date(), { message: 'Ngày cần hàng phải ở tương lai' })
   requiredDate?: Date;
 
   @IsOptional()
@@ -55,17 +68,29 @@ export class CreateRfqDto {
 export class VersionedDto {
   @IsInt()
   @Min(0)
+  @Max(MAX_INT)
   version: number;
 }
 
 export class UpdateRfqDto extends IntersectionType(
-  PartialType(CreateRfqDto),
+  PartialType(CreateRfqDto, { skipNullProperties: false }),
   VersionedDto,
 ) {}
 
+/** Tách giỏ hàng thành nhiều yêu cầu, tạo tất cả hoặc không tạo gì. */
+export class CreateRfqsDto {
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(50)
+  @IsObject({ each: true })
+  @ValidateNested({ each: true })
+  @Type(() => CreateRfqDto)
+  items: CreateRfqDto[];
+}
+
 export class SendRfqDto extends VersionedDto {
   /** Chỉ tự chọn khi không truyền workshopIds. */
-  @ValidateIf((_object, value: unknown) => value !== undefined)
+  @IsOmittable()
   @IsArray()
   @ArrayMinSize(1)
   @ArrayUnique((id: unknown) =>
@@ -78,6 +103,22 @@ export class SendRfqDto extends VersionedDto {
 export class ChangeRfqStatusDto extends VersionedDto {
   @IsIn([RfqStatus.IN_PRODUCTION, RfqStatus.DELIVERED, RfqStatus.CANCELLED])
   status: RfqStatus;
+
+  /** Lý do hủy. BQL bắt buộc ghi khi hủy yêu cầu đang sản xuất. */
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @Length(1, 500)
+  reason?: string;
+}
+
+/** BQL mời thêm xưởng vào một yêu cầu đang nhận báo giá. */
+export class InviteWorkshopsDto extends VersionedDto {
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(100)
+  @IsUUID('all', { each: true })
+  workshopIds: string[];
 }
 
 export class ListRfqsQueryDto extends PaginationQueryDto {

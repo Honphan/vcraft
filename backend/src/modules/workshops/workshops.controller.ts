@@ -11,11 +11,13 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Put,
   Query,
+  UploadedFile,
   UploadedFiles,
   UseInterceptors,
 } from '@nestjs/common';
-import { FilesInterceptor } from '@nestjs/platform-express';
+import { FileInterceptor, FilesInterceptor } from '@nestjs/platform-express';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
 import { Public } from '../../common/decorators/public.decorator.js';
@@ -27,10 +29,12 @@ import {
 } from '../../storage/upload.config.js';
 import {
   AdminListWorkshopsQueryDto,
+  CreateCertificateDto,
   CreateWorkshopDto,
   ListWorkshopsQueryDto,
   ReviewWorkshopDto,
   UpdateWorkshopDto,
+  VerifyCertificateDto,
 } from './dto/workshops.dto.js';
 import { WorkshopsService } from './workshops.service.js';
 
@@ -105,6 +109,49 @@ export class WorkshopsController {
     return this.workshops.removeImage(userId, imageId);
   }
 
+  /** Xưởng bị từ chối sửa hồ sơ xong thì gửi duyệt lại. */
+  @ApiBearerAuth()
+  @Roles(UserRole.ARTISAN)
+  @Post('me/resubmit')
+  @HttpCode(HttpStatus.OK)
+  resubmit(@CurrentUser('id') userId: string) {
+    return this.workshops.resubmit(userId);
+  }
+
+  @ApiBearerAuth()
+  @Roles(UserRole.ARTISAN)
+  @Post('me/certificates')
+  addCertificate(
+    @CurrentUser('id') userId: string,
+    @Body() dto: CreateCertificateDto,
+  ) {
+    return this.workshops.addCertificate(userId, dto);
+  }
+
+  @ApiBearerAuth()
+  @ApiImageUpload(true)
+  @Roles(UserRole.ARTISAN)
+  @Put('me/certificates/:certificateId/image')
+  @UseInterceptors(FileInterceptor('image', imageUploadOptions))
+  setCertificateImage(
+    @CurrentUser('id') userId: string,
+    @Param('certificateId', ParseUUIDPipe) certificateId: string,
+    @UploadedFile() file: Express.Multer.File,
+  ) {
+    return this.workshops.setCertificateImage(userId, certificateId, file);
+  }
+
+  @ApiBearerAuth()
+  @Roles(UserRole.ARTISAN)
+  @Delete('me/certificates/:certificateId')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  removeCertificate(
+    @CurrentUser('id') userId: string,
+    @Param('certificateId', ParseUUIDPipe) certificateId: string,
+  ) {
+    return this.workshops.removeCertificate(userId, certificateId);
+  }
+
   @Public()
   @Get(':slug')
   findBySlug(@Param('slug') slug: string) {
@@ -135,6 +182,20 @@ export class AdminWorkshopsController {
     @UploadedFiles() files: Express.Multer.File[],
   ) {
     return this.workshops.addImages(user, files ?? [], id);
+  }
+
+  /** BQL xác minh hoặc bỏ xác minh một chứng nhận. */
+  @Patch('certificates/:certificateId')
+  verifyCertificate(
+    @CurrentUser('id') adminId: string,
+    @Param('certificateId', ParseUUIDPipe) certificateId: string,
+    @Body() dto: VerifyCertificateDto,
+  ) {
+    return this.workshops.verifyCertificate(
+      adminId,
+      certificateId,
+      dto.verified,
+    );
   }
 
   @Patch(':id/review')

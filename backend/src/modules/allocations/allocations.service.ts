@@ -124,7 +124,9 @@ export class AllocationsService {
     return rfq;
   }
 
-  select(buyerId: string, rfqId: string, dto: AllocateBidsDto) {
+  select(user: AuthUser, rfqId: string, dto: AllocateBidsDto) {
+    // BQL được điều phối mọi yêu cầu nên không giới hạn theo khách.
+    const buyerId = user.role === UserRole.ADMIN ? null : user.id;
     return this.saveAllocations(buyerId, rfqId, dto, 'selection');
   }
 
@@ -137,14 +139,15 @@ export class AllocationsService {
   }
 
   private saveAllocations(
-    buyerId: string,
+    buyerId: string | null,
     rfqId: string,
     { version, items }: AllocateBidsDto | AllocateWorkshopsDto,
     source: 'bid' | 'workshop' | 'selection',
   ) {
     return this.prisma.$transaction(async (tx) => {
       const rfq = await lockRfq(tx, rfqId);
-      if (rfq.buyerId !== buyerId) throw new ForbiddenException();
+      if (buyerId !== null && rfq.buyerId !== buyerId)
+        throw new ForbiddenException();
       const selecting = source === 'selection';
       const firstSelection = selecting && rfq.status === RfqStatus.BIDDING;
       if (

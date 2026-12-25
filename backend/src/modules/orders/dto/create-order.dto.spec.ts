@@ -67,7 +67,6 @@ describe('Checkout request DTO', () => {
 
   it.each([
     ['receiverName', 160],
-    ['receiverPhone', 30],
     ['deliveryAddress', 400],
     ['note', 1000],
   ] as const)(
@@ -79,6 +78,26 @@ describe('Checkout request DTO', () => {
       await expect(
         validate(payload({ [field]: 'a'.repeat(max + 1) })),
       ).rejects.toBeInstanceOf(BadRequestException);
+    },
+  );
+
+  it.each([
+    ['0912 345 678', '0912345678'],
+    ['+84 912.345.678', '+84912345678'],
+    ['(024) 3825-1234', '02438251234'],
+  ])('normalizes the phone number %s', async (receiverPhone, expected) => {
+    await expect(validate(payload({ receiverPhone }))).resolves.toHaveProperty(
+      'receiverPhone',
+      expected,
+    );
+  });
+
+  it.each(['khong-phai-so', '12345', '0012345678', '09123456789012'])(
+    'rejects the phone number %s',
+    async (receiverPhone) => {
+      await expect(validate(payload({ receiverPhone }))).rejects.toBeInstanceOf(
+        BadRequestException,
+      );
     },
   );
 

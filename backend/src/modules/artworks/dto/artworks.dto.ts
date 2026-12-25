@@ -15,8 +15,8 @@ import {
   Min,
   MinLength,
   NotEquals,
-  ValidateIf,
 } from 'class-validator';
+import { IsOmittable } from '../../../common/decorators/validation.decorator.js';
 import { PaginationQueryDto } from '../../../common/dto/pagination-query.dto.js';
 import { ArtworkStatus } from '../../../generated/prisma/enums.js';
 
@@ -58,10 +58,16 @@ export class CreateArtworkDto {
   displayPrice?: number | null;
 
   /** Bật bán trực tiếp; tồn kho được điều chỉnh bằng endpoint inventory riêng. */
-  @ValidateIf((_object, value: unknown) => value !== undefined)
+  @IsOmittable()
   @IsBoolean()
   saleEnabled?: boolean;
 
+  @IsOmittable()
+  @IsEnum(ArtworkStatus)
+  status?: ArtworkStatus;
+}
+
+export class ListMyArtworksQueryDto extends PaginationQueryDto {
   @IsOptional()
   @IsEnum(ArtworkStatus)
   status?: ArtworkStatus;

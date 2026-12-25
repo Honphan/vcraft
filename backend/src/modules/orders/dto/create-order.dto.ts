@@ -16,6 +16,10 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
+import {
+  IsVietnamesePhone,
+  normalizePhone,
+} from '../../../common/decorators/validation.decorator.js';
 import { PaymentMethod } from '../../../generated/prisma/enums.js';
 
 export class CreateOrderItemDto {
@@ -41,12 +45,8 @@ export class CreateOrderDto {
   @MaxLength(160)
   receiverName: string;
 
-  @Transform(({ value }: { value: unknown }) =>
-    typeof value === 'string' ? value.trim() : value,
-  )
-  @IsString()
-  @IsNotEmpty()
-  @MaxLength(30)
+  @Transform(({ value }: { value: unknown }) => normalizePhone(value))
+  @IsVietnamesePhone()
   receiverPhone: string;
 
   @Transform(({ value }: { value: unknown }) =>

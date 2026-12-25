@@ -623,10 +623,10 @@ describe.skipIf(!databaseUrl)(
               .get('/api/bids/mine')
               .set('Authorization', owner)
               .expect(200);
-            expect(mine.body).toMatchObject([
+            expect(mine.body.items).toMatchObject([
               { workshopId: fixture.workshopId },
             ]);
-            await withdraw(mine.body[0].id, 1, other).expect(404);
+            await withdraw(mine.body.items[0].id, 1, other).expect(404);
           }, 15000);
           it('serializes a new bid with another workshop withdrawing', async () => {
             const other = await inviteBoth();
@@ -768,15 +768,14 @@ describe.skipIf(!databaseUrl)(
                 .post(path + '/allocations')
                 .set('Authorization', token)
                 .send({ version, items });
-            it('lets only the buyer revise the selection and checks eligibility again at production', async () => {
+            it('lets the buyer or an admin revise the selection and checks eligibility again at production', async () => {
               const select = (version: number, bidId: string, token = a) =>
                 api(0)
                   .put(path + '/selection')
                   .set('Authorization', token)
                   .send({ version, items: [item(bidId)] });
-              await select(3, left, adminToken).expect(403);
               await select(3, left, b).expect(403);
-              await select(3, left).expect(200);
+              await select(3, left, adminToken).expect(200);
               await select(3, right).expect(409);
               await select(4, right).expect(200);
               expect(await assigned()).toMatchObject([item(right)]);
@@ -1785,9 +1784,10 @@ describe.skipIf(!databaseUrl)(
       await expect(
         services[0].detail(admin, randomUUID()),
       ).rejects.toMatchObject({ status: 404 });
-      await expect(
-        services[0].list(admin, { page: 1, limit: 12 }),
-      ).rejects.toMatchObject({ status: 403 });
+      // BQL xem được đơn của mọi xưởng.
+      expect(
+        (await services[0].list(admin, { page: 1, limit: 100 })).items,
+      ).toContainEqual(expect.objectContaining({ id }));
       await expect(
         services[0].list(
           { ...artisan, id: randomUUID() },
@@ -1810,15 +1810,41 @@ describe.skipIf(!databaseUrl)(
       });
     }
 
-    const payment = { receivedAmount: '280000.00', reference: 'BANK-001' };
-    async function fresh(bank = false) {
+    const payment = { receivedAmount: '280000.00', reference: '' };
+    beforeEach(() => {
+      payment.reference = 'BANK-' + randomUUID();
+    });
+    async function fresh(bank = false, key = 'new') {
       const { order } = await services[0].create(
         buyer().id,
         { ...request(), paymentMethod: bank ? 'BANK_TRANSFER' : 'COD' },
-        'new',
+        key,
       );
       return order.id;
     }
+
+    it('accepts one bank reference for one order only, even concurrently', async () => {
+      const owner = fixture.artisanId;
+      const ids = [await fresh(true, 'ref-1'), await fresh(true, 'ref-2')];
+      for (const id of ids) await services[0].advance(owner, id, 'confirm');
+      const results = await Promise.allSettled(
+        ids.map((id, i) => services[i].confirmPayment(owner, id, payment)),
+      );
+      expect(results.map((r) => r.status).sort()).toEqual([
+        'fulfilled',
+        'rejected',
+      ]);
+      const loser = results.findIndex((r) => r.status === 'rejected');
+      expect((results[loser] as PromiseRejectedResult).reason).toMatchObject({
+        status: 409,
+      });
+      await expect(
+        services[0].confirmPayment(owner, ids[loser], payment),
+      ).rejects.toMatchObject({ status: 409 });
+      expect(
+        await clients[0].order.findUniqueOrThrow({ where: { id: ids[loser] } }),
+      ).toMatchObject({ paymentStatus: 'UNPAID', paymentReference: null });
+    });
 
     it('enforces ownership, expiry, one-way progress and COD receipt after delivery only', async () => {
       const owner = fixture.artisanId;

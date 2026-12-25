@@ -15,11 +15,6 @@ describe('ArtworksService.remove', () => {
     const prisma = {
       $transaction: vi.fn((callback) => callback(prisma)),
       $queryRaw: vi.fn(),
-      productionStepImage: {
-        findMany: vi
-          .fn()
-          .mockResolvedValue([{ cloudinaryPublicId: 'steps/file' }]),
-      },
       artwork: {
         findFirst: vi.fn().mockResolvedValue({ id: artworkId, workshopId }),
         delete: vi.fn().mockResolvedValue({ id: artworkId }),
@@ -38,7 +33,6 @@ describe('ArtworksService.remove', () => {
     };
     const images = {
       remove: vi.fn().mockResolvedValue(undefined),
-      removeReference: vi.fn(),
     };
     const service = new ArtworksService(
       prisma as unknown as PrismaService,
@@ -67,7 +61,6 @@ describe('ArtworksService.remove', () => {
     expect(images.remove).toHaveBeenCalledTimes(2);
     expect(images.remove).toHaveBeenCalledWith('artworks/image-1');
     expect(images.remove).toHaveBeenCalledWith('artworks/image-2');
-    expect(images.removeReference).toHaveBeenCalledWith('steps/file');
   });
 
   it('chỉ dọn ảnh sau khi thao tác xóa DB hoàn tất thành công', async () => {
@@ -108,7 +101,7 @@ describe('ArtworksService.remove', () => {
     expect(error).toBeInstanceOf(ConflictException);
     expect((error as ConflictException).getStatus()).toBe(409);
     expect((error as ConflictException).message).toBe(
-      'Tác phẩm đã có trong đơn hàng nên không thể xóa. Hãy chuyển sang trạng thái lưu trữ để ngừng trưng bày.',
+      'Tác phẩm đã có đơn hàng hoặc lô sản xuất nên không thể xóa. Hãy chuyển sang trạng thái lưu trữ để ngừng trưng bày.',
     );
     expect(prisma.artwork.delete).toHaveBeenCalledTimes(1);
     expect(images.remove).not.toHaveBeenCalled();

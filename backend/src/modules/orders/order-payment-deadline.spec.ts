@@ -44,13 +44,12 @@ function setup(overrides: Record<string, unknown> = {}) {
   const tx = {
     $queryRaw: vi.fn().mockResolvedValue([{ id: orderId }]),
     order: {
+      findFirst: vi.fn().mockResolvedValue(null),
       findUniqueOrThrow: vi.fn(async () => currentOrder),
-      updateMany: vi.fn(
-        async ({ data }: { data: Record<string, unknown> }) => {
-          currentOrder = { ...currentOrder, ...data };
-          return { count: 1 };
-        },
-      ),
+      updateMany: vi.fn(async ({ data }: { data: Record<string, unknown> }) => {
+        currentOrder = { ...currentOrder, ...data };
+        return { count: 1 };
+      }),
     },
   };
   const prisma = {
@@ -98,9 +97,7 @@ it('starts the 24-hour bank-transfer payment window when the workshop confirms t
 
 it('lets the workshop record an on-time transfer during the 48-hour grace period', async () => {
   vi.useFakeTimers();
-  vi.setSystemTime(
-    new Date(paymentDeadline.getTime() + 47 * 60 * 60 * 1000),
-  );
+  vi.setSystemTime(new Date(paymentDeadline.getTime() + 47 * 60 * 60 * 1000));
   const { service, receipts, tx } = setup({
     status: OrderStatus.CONFIRMED,
   });
@@ -130,9 +127,7 @@ it('lets the workshop record an on-time transfer during the 48-hour grace period
 
 it('rejects payment confirmation at or after the end of the grace period', async () => {
   vi.useFakeTimers();
-  vi.setSystemTime(
-    new Date(paymentDeadline.getTime() + 48 * 60 * 60 * 1000),
-  );
+  vi.setSystemTime(new Date(paymentDeadline.getTime() + 48 * 60 * 60 * 1000));
   const { service, receipts, tx } = setup({
     status: OrderStatus.CONFIRMED,
   });
