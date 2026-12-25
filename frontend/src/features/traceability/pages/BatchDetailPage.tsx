@@ -26,6 +26,9 @@ const BATCH_STATUSES: BatchStatus[] = [
   BatchStatus.COMPLETED,
 ]
 
+/** Giới hạn ảnh minh chứng trên mỗi công đoạn theo backend (`STEP_IMAGE_LIMIT = 6`). */
+const STEP_IMAGE_LIMIT = 6
+
 export default function BatchDetailPage() {
   const { id = '' } = useParams()
   const batch = useBatch(id)
@@ -133,6 +136,8 @@ export default function BatchDetailPage() {
                 renderStepFooter={(step) => {
                   const isUploadOpen = expandedStepId === step.id
                   const isConfirmingDelete = confirmDeleteStepId === step.id
+                  const existingImagesCount = step.images?.length ?? 0
+                  const remainingImageSlots = Math.max(0, STEP_IMAGE_LIMIT - existingImagesCount)
                   return (
                     <div className="mt-3 space-y-3">
                       <div className="flex flex-wrap items-center gap-2">
@@ -184,21 +189,30 @@ export default function BatchDetailPage() {
                       {isUploadOpen && (
                         <div className="rounded-lg border border-border/80 bg-muted/30 p-4">
                           <p className="mb-2 text-xs font-medium text-muted-foreground">
-                            Tải ảnh minh chứng cho công đoạn “{step.title}”
+                            Tải ảnh minh chứng cho công đoạn “{step.title}” ({existingImagesCount}/
+                            {STEP_IMAGE_LIMIT} ảnh)
                           </p>
-                          <ImageUploader
-                            isUploading={uploadStepImages.isPending}
-                            onUpload={async (files) => {
-                              try {
-                                await uploadStepImages.mutateAsync({ stepId: step.id, files })
-                                toast.success(`Đã tải lên ${files.length} ảnh minh chứng`)
-                                setExpandedStepId(null)
-                              } catch (err) {
-                                toast.error(getErrorMessage(err))
-                                throw err
-                              }
-                            }}
-                          />
+                          {remainingImageSlots === 0 ? (
+                            <p className="text-sm text-muted-foreground">
+                              Công đoạn này đã đủ tối đa {STEP_IMAGE_LIMIT} ảnh minh chứng.
+                            </p>
+                          ) : (
+                            <ImageUploader
+                              maxFiles={remainingImageSlots}
+                              hint="JPEG, PNG hoặc WebP tĩnh · 400–6000 px mỗi cạnh · tối đa 20 MP và 10 MB/ảnh"
+                              isUploading={uploadStepImages.isPending}
+                              onUpload={async (files) => {
+                                try {
+                                  await uploadStepImages.mutateAsync({ stepId: step.id, files })
+                                  toast.success(`Đã tải lên ${files.length} ảnh minh chứng`)
+                                  setExpandedStepId(null)
+                                } catch (err) {
+                                  toast.error(getErrorMessage(err))
+                                  throw err
+                                }
+                              }}
+                            />
+                          )}
                         </div>
                       )}
                     </div>
