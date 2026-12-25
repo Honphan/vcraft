@@ -1,5 +1,12 @@
 # API backend vCraft
 
+## Phiên đăng nhập và giới hạn yêu cầu
+
+- `POST /api/auth/login` nhận JSON. Login và refresh trả `{user, accessToken}` với `Cache-Control: no-store`. Refresh token chỉ được gửi trong cookie HttpOnly `vcraft_refresh` có path `/api/auth`. Các API cần JWT vẫn dùng `Authorization: Bearer <accessToken>`.
+- Refresh và logout cần cookie cùng header `X-Vcraft-Session: 1`. Gửi với `withCredentials: true` hoặc `credentials: 'include'`. Mỗi lần refresh thành công thay cookie và thu hồi phiên trước. Logout thu hồi phiên và xóa cookie. Access token đã cấp còn hiệu lực đến khi hết hạn nếu tài khoản vẫn hợp lệ.
+- Mặc định trong 60 giây mỗi IP có 10 lượt login. Mỗi tài khoản có 20 lượt upload dùng chung giữa các API ảnh và 10 lượt tạo hoặc gửi RFQ. Khi nhận 429, đọc `Retry-After` theo giây. Yêu cầu thất bại sau bước kiểm tra hạn mức cũng tính một lượt.
+- Lỗi máy chủ trả `statusCode`, `message` và `requestId`. Dùng `requestId` để đối chiếu log máy chủ.
+
 <!-- operations -->
 
 | HTTP | Đường dẫn | Quyền | Dữ liệu | Thành công |
@@ -7,8 +14,8 @@
 | GET | `/api/health` | Công khai | — | 200 |
 | POST | `/api/auth/register` | Công khai | RegisterDto | 201 |
 | POST | `/api/auth/login` | Công khai | LoginDto | 200 |
-| POST | `/api/auth/refresh` | Công khai | RefreshTokenDto | 200 |
-| POST | `/api/auth/logout` | Công khai | RefreshTokenDto | 204 |
+| POST | `/api/auth/refresh` | Cookie | — | 200 |
+| POST | `/api/auth/logout` | Cookie | — | 204 |
 | GET | `/api/auth/me` | JWT | — | 200 |
 | GET | `/api/admin/users` | ADMIN | — | 200 |
 | POST | `/api/admin/users` | ADMIN | CreateUserDto | 201 |

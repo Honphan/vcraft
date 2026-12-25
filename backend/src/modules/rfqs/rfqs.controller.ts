@@ -1,3 +1,4 @@
+import { LimitRequests } from '../../common/guards/rate-limit.guard.js';
 import { ApiImageUpload } from '../../storage/upload-api.js';
 import {
   Body,
@@ -41,6 +42,7 @@ export class RfqsController {
 
   @Roles(UserRole.BUYER)
   @Post()
+  @LimitRequests('rfq')
   create(@CurrentUser('id') userId: string, @Body() dto: CreateRfqDto) {
     return this.rfqs.create(userId, dto);
   }
@@ -127,6 +129,7 @@ export class RfqsController {
 
   @Roles(UserRole.BUYER)
   @Post(':id/send')
+  @LimitRequests('rfq')
   send(
     @CurrentUser('id') userId: string,
     @Param('id', ParseUUIDPipe) id: string,

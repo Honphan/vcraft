@@ -1,23 +1,67 @@
 import {
   Body,
+  ForbiddenException,
+  Header,
+  Req,
+  Res,
+  UnauthorizedException,
+  UnsupportedMediaTypeException,
   Controller,
   Get,
   HttpCode,
   HttpStatus,
   Post,
 } from '@nestjs/common';
-import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { ConfigService } from '@nestjs/config';
+import type { Request, Response } from 'express';
+import type { AppConfig } from '../../config/configuration.js';
+import { LimitRequests } from '../../common/guards/rate-limit.guard.js';
+import {
+  ApiBearerAuth,
+  ApiCookieAuth,
+  ApiHeader,
+  ApiTags,
+} from '@nestjs/swagger';
 import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
 import { Public } from '../../common/decorators/public.decorator.js';
 import { AuthService } from './auth.service.js';
 import { LoginDto } from './dto/login.dto.js';
-import { RefreshTokenDto } from './dto/refresh-token.dto.js';
+
 import { RegisterDto } from './dto/register.dto.js';
 
 @ApiTags('auth')
 @Controller('auth')
 export class AuthController {
-  constructor(private readonly auth: AuthService) {}
+  constructor(
+    private readonly auth: AuthService,
+    private readonly config: ConfigService,
+  ) {}
+
+  private get security() {
+    return this.config.getOrThrow<AppConfig['security']>('security');
+  }
+
+  private issueCookie(
+    res: Response,
+    session: Awaited<ReturnType<AuthService['login']>>,
+  ) {
+    const { refreshToken, ...body } = session;
+    const { cookie, refreshDays } = this.security;
+    res.cookie('vcraft_refresh', refreshToken, {
+      ...cookie,
+      maxAge: refreshDays * 86_400_000,
+    });
+    return body;
+  }
+
+  private readCookie(req: Request) {
+    // Header riêng buộc trình duyệt khác origin thực hiện CORS preflight.
+    if (req.get('X-Vcraft-Session') !== '1')
+      throw new ForbiddenException('Thiếu xác nhận phiên');
+    return /(?:^|;\s*)vcraft_refresh=([A-Za-z0-9_-]{64})(?:;|$)/.exec(
+      req.headers.cookie ?? '',
+    )?.[1];
+  }
 
   @Public()
   @Post('register')
@@ -27,23 +71,43 @@ export class AuthController {
 
   @Public()
   @Post('login')
+  @LimitRequests('login')
+  @Header('Cache-Control', 'no-store')
   @HttpCode(HttpStatus.OK)
-  login(@Body() dto: LoginDto) {
-    return this.auth.login(dto);
+  async login(
+    @Body() dto: LoginDto,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    if (!req.is('application/json'))
+      throw new UnsupportedMediaTypeException('Cần gửi JSON');
+    return this.issueCookie(res, await this.auth.login(dto));
   }
 
   @Public()
   @Post('refresh')
+  @ApiCookieAuth('session')
+  @ApiHeader({ name: 'X-Vcraft-Session', required: true, example: '1' })
+  @Header('Cache-Control', 'no-store')
   @HttpCode(HttpStatus.OK)
-  refresh(@Body() dto: RefreshTokenDto) {
-    return this.auth.refresh(dto.refreshToken);
+  async refresh(
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const token = this.readCookie(req);
+    if (!token) throw new UnauthorizedException('Thiếu phiên đăng nhập');
+    return this.issueCookie(res, await this.auth.refresh(token));
   }
 
   @Public()
   @Post('logout')
+  @ApiCookieAuth('session')
+  @ApiHeader({ name: 'X-Vcraft-Session', required: true, example: '1' })
   @HttpCode(HttpStatus.NO_CONTENT)
-  logout(@Body() dto: RefreshTokenDto) {
-    return this.auth.logout(dto.refreshToken);
+  async logout(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    const token = this.readCookie(req);
+    if (token) await this.auth.logout(token);
+    res.clearCookie('vcraft_refresh', this.security.cookie);
   }
 
   @ApiBearerAuth()

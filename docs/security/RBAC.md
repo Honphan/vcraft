@@ -51,8 +51,8 @@ Nguồn: [AuthController](../../backend/src/modules/auth/auth.controller.ts), [A
 |---|---|---|---|
 | `POST /api/auth/register` | Public | Body chỉ chọn `BUYER` hoặc `ARTISAN`, không tự đăng ký ADMIN. BUYER được tạo `ACTIVE`; ARTISAN được tạo `PENDING`. Email trùng trả 409. Trả user không có `passwordHash`, không tự cấp token. | Đã cài đặt |
 | `POST /api/auth/login` | Public | Kiểm tra email/mật khẩu; sai trả 401. User `LOCKED` trả 403; `PENDING` vẫn đăng nhập được. Trả access/refresh token và user không có `passwordHash`. | Đã cài đặt |
-| `POST /api/auth/refresh` | Public | Cần `refreshToken` trong body, không cần access JWT. Session phải tồn tại, chưa thu hồi, chưa hết hạn: nếu không trả 401. User `LOCKED` trả 403. Thu hồi session cũ và cấp cặp token mới. | Đã cài đặt |
-| `POST /api/auth/logout` | Public | Cần body `refreshToken`; chỉ thu hồi session có hash khớp và chưa thu hồi. Không yêu cầu JWT của chủ session; token không khớp bản ghi vẫn kết thúc 204. | Đã cài đặt |
+| `POST /api/auth/refresh` | Cookie | Cần cookie HttpOnly `vcraft_refresh` và header `X-Vcraft-Session: 1`. Phiên hết hạn hoặc đã thu hồi trả 401. Cấp cookie mới và access JWT khi thành công. | Đã cài đặt |
+| `POST /api/auth/logout` | Cookie | Cần header `X-Vcraft-Session: 1`. Thu hồi phiên ứng với cookie `vcraft_refresh`, xóa cookie và trả 204. | Đã cài đặt |
 | `GET /api/auth/me` | JWT / mọi vai trò | `userId` lấy từ access JWT; đọc user mới nhất ở DB bằng `findUniqueOrThrow`, trả qua `toPublicUser` bỏ `passwordHash`. User đã xóa dẫn tới Prisma P2025 → 404; không kiểm tra `LOCKED` tại đây. | Đã cài đặt |
 | `GET /api/admin/users` | ADMIN | Danh sách tài khoản, lọc `role`, `status`, `q`, phân trang; service chọn trường công khai, không trả hash mật khẩu. Không giới hạn theo owner. | Đã cài đặt |
 | `POST /api/admin/users` | ADMIN | Admin được cấp tài khoản với bất kỳ `UserRole` hợp lệ trong DTO, gồm ADMIN; tạo `ACTIVE`, `mustChangePassword=true`, hash mật khẩu tạm. Email trùng trả 409. | Đã cài đặt |

@@ -1,6 +1,20 @@
 # Bàn giao API cho frontend vCraft
 
-Đối chiếu với `main` tại `7cc78b1` (PR #11 và #12). Dùng tiền tố `/api`. Xem [danh sách endpoint](API_CONTRACT.md) và [OpenAPI](openapi.yaml). Chạy `npm run openapi` trong backend để xuất lại hai tệp.
+Đối chiếu với `main` tại `3a99f81` (PR #17) và nhánh bảo mật. Dùng tiền tố `/api`. Xem [danh sách endpoint](API_CONTRACT.md) và [OpenAPI](openapi.yaml). Chạy `npm run openapi` trong backend để xuất lại hai tệp.
+
+## Triển khai phiên đăng nhập
+
+Triển khai frontend và backend cùng đợt. Người dùng phiên bản cũ cần đăng nhập lại một lần. Frontend xóa khóa `vcraft-auth`, chỉ lưu dấu hiệu có phiên `vcraft-session` và giữ JWT trong bộ nhớ. Tải lại trang sẽ gọi refresh trước khi hiển thị các trang cần đăng nhập. Xem [hợp đồng phiên](API_CONTRACT.md).
+
+| Biến môi trường | Cấu hình |
+| --- | --- |
+| `CORS_ORIGIN` | Danh sách origin frontend cách nhau bằng dấu phẩy, gồm giao thức và cổng nếu có. Production yêu cầu khai báo cụ thể, ví dụ `https://shop.example.org,https://admin.example.org`. Không chấp nhận wildcard, đường dẫn hoặc HTTP ngoài loopback trong production. Compose dùng `APP_URL` khi không đặt riêng. |
+| `COOKIE_SAME_SITE` | Mặc định `lax`. Có thể chọn `strict` hoặc `none`. Dùng `none` cho frontend khác site qua HTTPS. Cookie luôn có Secure trong production hoặc khi chọn `none`. |
+| `TRUST_PROXY_HOPS` | Mặc định 0 khi gọi API trực tiếp, Compose dùng 1 vì đi qua Nginx. Chỉ tăng khi các proxy tin cậy kiểm soát địa chỉ chuyển tiếp và không thể truy cập API qua đường ngắn hơn. |
+| `RATE_LOGIN`, `RATE_UPLOAD`, `RATE_RFQ` | Số lượt trong 60 giây. Bộ đếm riêng cho mỗi tiến trình API, đặt lại khi khởi động. Nếu chạy nhiều replica cần thêm hạn mức dùng chung ở gateway hoặc kho dữ liệu chung. |
+| `MAX_UPLOAD_MB` | Số nguyên từ 1 đến 10 MiB mỗi ảnh. Chỉ nhận JPEG, PNG, WebP tĩnh. Server so khớp MIME với nội dung và giải mã trước khi lưu. |
+
+Khi triển khai, dùng HTTPS và kiểm tra phản hồi đăng nhập có `Secure`, `HttpOnly`, `SameSite` như cấu hình. Kiểm tra tải lại trang, logout và thử dùng lại cookie cũ phải nhận 401. Không ghi giá trị cookie vào log.
 
 ## Tình trạng tích hợp
 

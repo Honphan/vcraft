@@ -1,3 +1,4 @@
+import { toast } from 'sonner'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useAuthStore } from '@/stores/auth.store'
 import { UserRole } from '@/types/enums'
@@ -32,9 +33,8 @@ export function useRegister() {
 export function useLogout() {
   const qc = useQueryClient()
   return () => {
-    const { refreshToken, clear } = useAuthStore.getState()
-    if (refreshToken) void authApi.logout(refreshToken).catch(() => undefined)
-    clear()
+    useAuthStore.getState().clear()
+    void authApi.logout().catch(() => toast.error('Không thể thu hồi phiên trên máy chủ.'))
     qc.clear()
   }
 }

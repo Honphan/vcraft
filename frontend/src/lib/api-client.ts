@@ -1,11 +1,11 @@
 import axios, { AxiosError, type InternalAxiosRequestConfig } from 'axios'
-import { useAuthStore } from '@/stores/auth.store'
+import { sessionMarker, type Session, useAuthStore } from '@/stores/auth.store'
 import type { ApiError } from '@/types/api'
 
 export const API_URL = import.meta.env.VITE_API_URL ?? '/api'
 
 /** Axios dùng chung. Mọi file features/<x>/api.ts đều import từ đây. */
-export const api = axios.create({ baseURL: API_URL })
+export const api = axios.create({ baseURL: API_URL, withCredentials: true })
 
 // Gắn access token vào mọi request
 api.interceptors.request.use((config) => {
@@ -17,20 +17,46 @@ api.interceptors.request.use((config) => {
 // Khi gặp 401: gọi /auth/refresh một lần (dùng chung cho các request song song) rồi thử lại
 let refreshing: Promise<string | null> | null = null
 
+// Tuần tự hóa các thao tác đổi cookie giữa những tab cùng origin khi trình duyệt hỗ trợ.
+export function withSessionLock<T>(work: () => Promise<T>): Promise<T> {
+  return navigator.locks ? navigator.locks.request('vcraft-session', work) : work()
+}
+
 async function refreshAccessToken(): Promise<string | null> {
-  const { refreshToken, setTokens, clear } = useAuthStore.getState()
-  if (!refreshToken) return null
+  if (!localStorage.getItem(sessionMarker)) return null
+  const previous = useAuthStore.getState()
   try {
-    const { data } = await axios.post<{ accessToken: string; refreshToken: string }>(
+    const { data } = await axios.post<Session>(
       `${API_URL}/auth/refresh`,
-      { refreshToken },
+      {},
+      { withCredentials: true, headers: { 'X-Vcraft-Session': '1' }, timeout: 10000 },
     )
-    setTokens(data)
+    // Không phát lại thao tác của tài khoản cũ khi tab khác vừa đổi tài khoản.
+    if (useAuthStore.getState() !== previous || !localStorage.getItem(sessionMarker)) return null
+    if (previous.user && previous.user.id !== data.user.id) {
+      previous.clear()
+      return null
+    }
+    previous.setSession(data)
     return data.accessToken
-  } catch {
-    clear()
+  } catch (err) {
+    if (
+      useAuthStore.getState() === previous &&
+      axios.isAxiosError(err) &&
+      [401, 403].includes(err.response?.status ?? 0)
+    )
+      previous.clear()
     return null
   }
+}
+
+export function restoreSession() {
+  // Xóa dữ liệu token của phiên bản cũ.
+  localStorage.removeItem('vcraft-auth')
+  refreshing ??= withSessionLock(refreshAccessToken).finally(() => {
+    refreshing = null
+  })
+  return refreshing
 }
 
 api.interceptors.response.use(
@@ -41,11 +67,11 @@ api.interceptors.response.use(
     if (error.response?.status !== 401 || !original || original._retry || isAuthCall) {
       return Promise.reject(error)
     }
+    // Không tự gửi lại request nếu người dùng đã đăng xuất hoặc đổi phiên.
+    const current = useAuthStore.getState().accessToken
+    if (!current || original.headers.Authorization !== `Bearer ${current}`) return Promise.reject(error)
     original._retry = true
-    refreshing ??= refreshAccessToken().finally(() => {
-      refreshing = null
-    })
-    const token = await refreshing
+    const token = await restoreSession()
     if (!token) return Promise.reject(error)
     original.headers.Authorization = `Bearer ${token}`
     return api(original)
