@@ -34,7 +34,7 @@ x-backend-env: &backend-env
   CLOUDINARY_API_KEY: ${CLOUDINARY_API_KEY:-}
   CLOUDINARY_API_SECRET: ${CLOUDINARY_API_SECRET:-}
   CLOUDINARY_FOLDER: ${CLOUDINARY_FOLDER:-vcraft}
-  # Thiếu một trong ba biến thì khách không chọn được chuyển khoản
+  # Thiếu một trong ba biến thì đơn chuyển khoản không hiện tài khoản nhận tiền
   BANK_NAME: ${BANK_NAME:-}
   BANK_ACCOUNT_NUMBER: ${BANK_ACCOUNT_NUMBER:-}
   BANK_ACCOUNT_HOLDER: ${BANK_ACCOUNT_HOLDER:-}
