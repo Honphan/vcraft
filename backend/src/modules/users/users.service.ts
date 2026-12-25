@@ -1,7 +1,12 @@
-import { ConflictException, Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+} from '@nestjs/common';
 import { paginate } from '../../common/dto/paginated-response.js';
 import { hashPassword } from '../../common/utils/password.util.js';
-import type { Prisma } from '../../generated/prisma/client.js';
+import { Prisma } from '../../generated/prisma/client.js';
+import { searchIds } from '../../common/utils/search.js';
 import { UserStatus } from '../../generated/prisma/enums.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { toPublicUser } from '../auth/auth.service.js';
@@ -30,12 +35,10 @@ export class UsersService {
     const where: Prisma.UserWhereInput = {
       role: query.role,
       status: query.status,
-      ...(query.q && {
-        OR: [
-          { email: { contains: query.q, mode: 'insensitive' } },
-          { fullName: { contains: query.q, mode: 'insensitive' } },
-        ],
-      }),
+      id: await searchIds(this.prisma, query.q, Prisma.sql`users t`, [
+        Prisma.sql`t.email`,
+        Prisma.sql`t.full_name`,
+      ]),
     };
     const [items, total] = await this.prisma.$transaction([
       this.prisma.user.findMany({
@@ -68,7 +71,11 @@ export class UsersService {
     return toPublicUser(user);
   }
 
-  updateStatus(id: string, dto: UpdateUserStatusDto) {
+  async updateStatus(adminId: string, id: string, dto: UpdateUserStatusDto) {
+    if (id === adminId)
+      throw new BadRequestException(
+        'Không thể đổi trạng thái tài khoản của chính mình',
+      );
     return this.prisma.user.update({
       where: { id },
       data: { status: dto.status },

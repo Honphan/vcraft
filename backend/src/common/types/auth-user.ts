@@ -12,4 +12,6 @@ export interface AuthUser {
   id: string;
   email: string;
   role: UserRole;
+  /** Đang dùng mật khẩu tạm do BQL cấp */
+  mustChangePassword?: boolean;
 }

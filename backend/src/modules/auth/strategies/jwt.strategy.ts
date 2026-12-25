@@ -24,10 +24,21 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     if (!isUUID(payload.sub)) throw new UnauthorizedException();
     const user = await this.prisma.user.findUnique({
       where: { id: payload.sub },
-      select: { id: true, email: true, role: true, status: true },
+      select: {
+        id: true,
+        email: true,
+        role: true,
+        status: true,
+        mustChangePassword: true,
+      },
     });
     if (!user || user.status === 'LOCKED' || user.role !== payload.role)
       throw new UnauthorizedException('Phiên đăng nhập không còn hợp lệ');
-    return { id: user.id, email: user.email, role: user.role };
+    return {
+      id: user.id,
+      email: user.email,
+      role: user.role,
+      mustChangePassword: user.mustChangePassword,
+    };
   }
 }

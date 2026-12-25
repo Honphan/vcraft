@@ -44,8 +44,8 @@ export class RateLimitGuard implements CanActivate {
     const http = context.switchToHttp();
     const request = http.getRequest<Request & { user?: AuthUser }>();
     const response = http.getResponse<Response>();
-    const key =
-      group + ':' + (group === 'login' ? request.ip : request.user?.id);
+    // Chưa đăng nhập thì đếm theo IP, đã đăng nhập thì đếm theo tài khoản.
+    const key = group + ':' + (request.user?.id ?? request.ip);
     const limit =
       this.config.getOrThrow<AppConfig['security']['limits']>(
         'security.limits',
