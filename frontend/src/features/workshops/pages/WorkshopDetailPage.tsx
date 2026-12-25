@@ -1,48 +1,218 @@
-import { Clock, MapPin } from 'lucide-react'
-import { useParams } from 'react-router-dom'
+import { Award, Clock, Map, MapPin, QrCode, ShieldCheck, Sparkles } from 'lucide-react'
+import { useMemo } from 'react'
+import { Link, useParams } from 'react-router-dom'
 import { ImageGallery } from '@/components/common/ImageGallery'
-import { QueryState } from '@/components/common/QueryState'
+import { EmptyState } from '@/components/common/QueryState'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Skeleton } from '@/components/ui/skeleton'
+import { SHOWCASE_ARTWORKS, SHOWCASE_WORKSHOPS } from '@/data/dongHoShowcase'
 import { ArtworkCard } from '@/features/artworks/components/ArtworkCard'
+import { formatDate } from '@/lib/format'
+import { WorkshopApproval } from '@/types/enums'
 import { useWorkshop } from '../hooks'
+
+const QUALITY_COMMITMENTS = [
+  {
+    icon: Sparkles,
+    label: 'Giấy dó quét điệp thủ công',
+    detail: 'Sử dụng bột vỏ sò điệp tự nhiên trộn hồ nếp quét bằng chổi lá thông',
+  },
+  {
+    icon: Award,
+    label: 'Ngũ sắc khoáng – thảo mộc',
+    detail: 'Sắc liệu truyền thống từ sỏi son, hoa hoè, lá chàm và tro rơm nếp',
+  },
+  {
+    icon: QrCode,
+    label: 'Truy xuất nguồn gốc theo lô in',
+    detail: 'Ghi nhận nhật ký công đoạn và cấp mã QR xác thực cho từng mẻ tranh',
+  },
+]
 
 export default function WorkshopDetailPage() {
   const { slug = '' } = useParams()
-  const workshop = useWorkshop(slug)
+  const workshopQuery = useWorkshop(slug)
+
+  const workshop = useMemo(() => {
+    if (workshopQuery.data) return workshopQuery.data
+    if (workshopQuery.isLoading) return null
+    const fallback = SHOWCASE_WORKSHOPS.find((w) => w.slug === slug)
+    if (!fallback) return null
+    return {
+      ...fallback,
+      artworks: SHOWCASE_ARTWORKS.filter((a) => a.workshopId === fallback.id),
+    }
+  }, [workshopQuery.data, workshopQuery.isLoading, slug])
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-10">
-      <QueryState query={workshop}>
-        {(w) => (
+    <div className="bg-background py-10 lg:py-14">
+      <div className="mx-auto max-w-[1400px] px-5 sm:px-10">
+        {workshopQuery.isLoading ? (
+          <div className="grid gap-10 md:grid-cols-2">
+            <Skeleton className="aspect-[4/3] w-full rounded-xl" />
+            <div className="space-y-4">
+              <Skeleton className="h-6 w-48" />
+              <Skeleton className="h-12 w-full" />
+              <Skeleton className="h-32 w-full" />
+            </div>
+          </div>
+        ) : !workshop ? (
+          <div className="mx-auto max-w-lg py-10 text-center">
+            <h1 id="main-content" tabIndex={-1} className="font-serif text-2xl font-semibold">
+              Không tìm thấy xưởng tranh
+            </h1>
+            <p className="mt-2 text-sm text-muted-foreground">
+              Hồ sơ xưởng có thể chưa được công bố hoặc đường dẫn không còn tồn tại.
+            </p>
+            <Button asChild variant="outline" className="mt-5">
+              <Link to="/workshops">Xem danh sách các xưởng tranh</Link>
+            </Button>
+          </div>
+        ) : (
           <>
-            <div className="grid gap-10 md:grid-cols-2">
-              <ImageGallery images={w.images ?? []} title={w.name} />
-              <div>
-                <p className="text-sm text-muted-foreground">Nghệ nhân {w.owner?.fullName}</p>
-                <h1 className="mt-1 text-3xl font-bold md:text-4xl">{w.name}</h1>
-                {w.address && (
-                  <p className="mt-3 flex items-center gap-2 text-muted-foreground">
-                    <MapPin className="size-4" /> {w.address}
+            <nav aria-label="Đường dẫn trang" className="text-xs font-medium text-muted-foreground">
+              <ol className="flex flex-wrap items-center gap-2">
+                <li>
+                  <Link to="/" className="hover:text-primary">
+                    Trang chủ
+                  </Link>
+                </li>
+                <li aria-hidden="true">/</li>
+                <li>
+                  <Link to="/workshops" className="hover:text-primary">
+                    Các xưởng tranh
+                  </Link>
+                </li>
+                <li aria-hidden="true">/</li>
+                <li aria-current="page" className="text-foreground">
+                  {workshop.name}
+                </li>
+              </ol>
+            </nav>
+
+            <div className="mt-6 grid gap-10 lg:grid-cols-[1.05fr_1fr]">
+              <div className="woodblock-frame overflow-hidden p-3">
+                <ImageGallery images={workshop.images ?? []} title={workshop.name} />
+              </div>
+
+              <div className="flex flex-col">
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="editorial-eyebrow text-primary">
+                    {workshop.owner?.fullName ?? 'Hộ nghệ nhân làng Đông Hồ'}
+                  </p>
+                  {workshop.visitingEnabled ? (
+                    <Badge className="bg-cham text-diep">Đang mở cửa đón khách</Badge>
+                  ) : (
+                    <Badge variant="secondary">Đón khách theo lịch hẹn</Badge>
+                  )}
+                </div>
+
+                <h1
+                  id="main-content"
+                  tabIndex={-1}
+                  className="mt-2 font-serif text-[clamp(2rem,1.4rem+1.8vw,3rem)] font-semibold leading-[1.18]"
+                >
+                  {workshop.name}
+                </h1>
+
+                <div className="mt-4 space-y-2 text-sm text-muted-foreground">
+                  {workshop.address && (
+                    <p className="flex items-start gap-2">
+                      <MapPin className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
+                      <span>{workshop.address}</span>
+                    </p>
+                  )}
+                  {workshop.visitingHours && (
+                    <p className="flex items-start gap-2">
+                      <Clock className="mt-0.5 size-4 shrink-0 text-cham" aria-hidden="true" />
+                      <span>Giờ đón khách: {workshop.visitingHours}</span>
+                    </p>
+                  )}
+                </div>
+
+                {workshop.story && (
+                  <p className="mt-6 leading-relaxed whitespace-pre-line text-foreground/90">
+                    {workshop.story}
                   </p>
                 )}
-                {w.visitingEnabled && (
-                  <p className="mt-1 flex items-center gap-2 text-muted-foreground">
-                    <Clock className="size-4" /> Đón khách: {w.visitingHours ?? 'liên hệ trước'}
-                  </p>
-                )}
-                {w.story && <p className="mt-6 leading-relaxed whitespace-pre-line">{w.story}</p>}
-                {/* TODO: chứng nhận chất lượng của xưởng */}
+
+                <section
+                  aria-labelledby="workshop-certification-heading"
+                  className="mt-7 rounded-xl border border-frame-border bg-paper-card p-5"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h2
+                      id="workshop-certification-heading"
+                      className="flex items-center gap-2 font-serif text-lg font-semibold text-ink-warm"
+                    >
+                      <ShieldCheck className="size-5 text-cham" aria-hidden="true" />
+                      Chứng nhận chất lượng &amp; xác thực làng nghề
+                    </h2>
+                    {workshop.approvalStatus === WorkshopApproval.APPROVED && (
+                      <Badge className="bg-cham-soft text-cham">
+                        Đã kiểm duyệt{workshop.approvedAt ? ` · ${formatDate(workshop.approvedAt)}` : ''}
+                      </Badge>
+                    )}
+                  </div>
+
+                  <ul className="mt-4 grid gap-3 sm:grid-cols-3">
+                    {QUALITY_COMMITMENTS.map(({ icon: Icon, label, detail }) => (
+                      <li
+                        key={label}
+                        className="rounded-lg border border-border/80 bg-card p-3 text-xs leading-relaxed"
+                      >
+                        <Icon className="size-4 text-primary" aria-hidden="true" />
+                        <p className="mt-1.5 font-semibold text-foreground">{label}</p>
+                        <p className="mt-1 text-muted-foreground">{detail}</p>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+
+                <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+                  <Button asChild variant="outline" className="w-full sm:w-auto">
+                    <Link to="/map">
+                      <Map className="size-4" aria-hidden="true" />
+                      Xem vị trí trên bản đồ làng
+                    </Link>
+                  </Button>
+                  <Button asChild className="w-full sm:w-auto">
+                    <Link to="/buyer/rfqs/new">Đặt in sỉ / gửi yêu cầu báo giá</Link>
+                  </Button>
+                </div>
               </div>
             </div>
 
-            <h2 className="mt-14 mb-6 text-2xl font-semibold">Tác phẩm của xưởng</h2>
-            <div className="grid grid-cols-2 gap-6 md:grid-cols-4">
-              {w.artworks?.map((a) => (
-                <ArtworkCard key={a.id} artwork={{ ...a, workshop: { id: w.id, slug: w.slug, name: w.name } }} />
-              ))}
-            </div>
+            <section className="mt-14 border-t border-border pt-10">
+              <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+                <div>
+                  <p className="editorial-eyebrow text-primary">Tác phẩm trưng bày</p>
+                  <h2 className="mt-1 font-serif text-2xl font-semibold md:text-3xl">
+                    Tác phẩm của xưởng
+                  </h2>
+                </div>
+                <Link to="/artworks" className="text-sm font-medium text-primary hover:underline">
+                  Xem toàn bộ bộ sưu tập →
+                </Link>
+              </div>
+
+              {workshop.artworks && workshop.artworks.length > 0 ? (
+                <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
+                  {workshop.artworks.map((a) => (
+                    <ArtworkCard
+                      key={a.id}
+                      artwork={{ ...a, workshop: { id: workshop.id, slug: workshop.slug, name: workshop.name } }}
+                    />
+                  ))}
+                </div>
+              ) : (
+                <EmptyState>Xưởng chưa trưng bày tác phẩm công khai nào.</EmptyState>
+              )}
+            </section>
           </>
         )}
-      </QueryState>
+      </div>
     </div>
   )
 }
