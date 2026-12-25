@@ -75,7 +75,7 @@ Các path dưới đây đều tương đối với **`/api`**. “Owner” là 
 | PATCH | `/batches/:id/steps/:stepId` | ARTISAN owner; step thuộc batch | Công đoạn |
 | DELETE | `/batches/:id/steps/:stepId` | ARTISAN owner; step thuộc batch | 204; cleanup còn TODO |
 | POST | `/batches/:id/steps/:stepId/images` | ARTISAN owner; step thuộc batch | Array ảnh; multipart images |
-| GET | `/public/trace/:batchCode` | Public | Lô publicVisible; hiện không kiểm artwork/xưởng/user status |
+| GET | `/public/trace/:batchCode` | Public | Lô `publicVisible=true`, artwork `PUBLISHED` hoặc `ARCHIVED` đã từng `PUBLISHED`, xưởng `APPROVED`; không đủ điều kiện → 404 |
 | POST | `/rfqs` | BUYER | Entity RFQ DRAFT, version 0 |
 | GET | `/rfqs/mine` | BUYER owner | Phân trang; status; q kế thừa DTO nhưng service chưa lọc |
 | GET | `/rfqs/invited` | ARTISAN được mời | Phân trang; status; chỉ bid của xưởng mình |
@@ -156,7 +156,7 @@ Cả 12 operation dưới đây **chưa nằm trong 57 route hiện hành**. Bac
 | GET | `/orders/:id` | BUYER owner, ARTISAN owner xưởng hoặc ADMIN | 200 Order; ADMIN được cấp quyền đọc cụ thể ở D6; thiếu/ngoài owner scope→404 |
 | POST | `/orders/:id/cancel` | BUYER owner | PENDING + UNPAID; body expectedStatus/reason; 200 Order |
 | GET | `/artisan/orders` | ARTISAN owner xưởng | Chỉ workshop của JWT; 200 phân trang |
-| POST | `/artisan/orders/:id/confirm` | ARTISAN owner xưởng | PENDING→CONFIRMED, ghi confirmedAt; UNPAID phải còn hạn; 200 |
+| POST | `/artisan/orders/:id/confirm` | ARTISAN owner xưởng | PENDING→CONFIRMED, ghi confirmedAt; UNPAID phải còn hạn; BANK_TRANSFER đặt hạn thanh toán mới 24h từ lúc xác nhận; 200 |
 | POST | `/artisan/orders/:id/process` | ARTISAN owner xưởng | CONFIRMED→PROCESSING; BANK_TRANSFER phải PAID; 200 |
 | POST | `/artisan/orders/:id/ship` | ARTISAN owner xưởng | PROCESSING→SHIPPING; 200 |
 | POST | `/artisan/orders/:id/deliver` | ARTISAN owner xưởng | SHIPPING→DELIVERED; không tự ghi PAID; 200 |
@@ -219,7 +219,7 @@ Transaction thắng CAS sang CANCELLED ghi cancelledAt/cancelReason và tăng t�
 
 POST `/api/artisan/orders/:id/payment` body **`{receivedAmount, reference?}`**. receivedAmount là Money string đúng hai số lẻ và phải bằng totalAmount snapshot **bao gồm shippingFee**; không khớp amount→400. Reference nếu có phải 1–160 sau trim, không chuỗi trắng. Không nhận paymentStatus/paidAt/paymentMethod/actor từ body. Actor phải ARTISAN owner xưởng; BUYER/ADMIN không dùng route này.
 
-- BANK_TRANSFER: chỉ ghi UNPAID→PAID khi order CONFIRMED; reference bắt buộc và artisan đã đối chiếu tiền thực vào tài khoản. Reference client gửi không chứng minh ngân hàng đã xác nhận; MVP không có webhook/xác minh ngân hàng tự động.
+- BANK_TRANSFER: chỉ ghi UNPAID→PAID khi order CONFIRMED; reference bắt buộc và artisan đã đối chiếu tiền thực vào tài khoản. Buyer có 24 giờ từ confirmedAt để chuyển khoản; artisan được thêm 48 giờ sau expiresAt để ghi nhận khoản đã xác minh. Reference client gửi không chứng minh ngân hàng đã xác nhận; MVP không có webhook/xác minh ngân hàng tự động.
 - COD: chỉ ghi UNPAID→PAID sau DELIVERED khi artisan đã xác nhận thực nhận tiền; reference optional.
 - Kiểm auth/owner, body, amount=total và reference bắt buộc trước replay. Đã PAID trả 200, giữ paidAt, không tạo receipt/side effect lần nữa; không yêu cầu source CONFIRMED/DELIVERED còn giữ nguyên cho replay (BANK đã đi tiếp vẫn trả lại được). CANCELLED hoặc REFUNDED→409. Sai amount hoặc thiếu BANK reference→400; source/payment state conflict→409.
 
@@ -227,7 +227,7 @@ Trong lock Order, CAS UNPAID→PAID và ghi paidAt theo server UTC; không thay 
 
 ### 4.5. Đơn treo và field bán hàng
 
-Đơn mới có `expiresAt = createdAt + 24 giờ` từ server UTC. Worker chỉ hủy **PENDING + UNPAID + expiresAt đã tới hạn**, dùng cùng CAS/hoàn kho; không có endpoint client giả worker. PENDING PAID không auto-expire. CONFIRMED BANK_TRANSFER còn UNPAID quá 48 giờ từ confirmedAt đưa vào đối soát/nhắc thủ công, không tự hủy; giữ expiresAt cũ làm dấu vết. Legacy null deadline/mốc không tự suy thời gian hoặc auto-expire.
+Đơn mới bắt đầu với `expiresAt = createdAt + 24 giờ` từ server UTC để giới hạn thời gian xưởng xác nhận PENDING; worker hủy **PENDING + UNPAID** đã tới hạn bằng cùng CAS/hoàn kho. Khi xưởng xác nhận PENDING BANK_TRANSFER còn UNPAID, server ghi `confirmedAt` và đặt lại `expiresAt = confirmedAt + 24 giờ`, là hạn thanh toán của buyer. Nếu chưa ghi PAID, xưởng có thể xác nhận khoản chuyển đã kiểm tra trong 48 giờ tiếp theo; worker chỉ tự hủy **CONFIRMED + BANK_TRANSFER + UNPAID** khi `expiresAt + 48 giờ` đã tới hạn, đồng thời hoàn kho. Sau mốc này endpoint xác nhận thanh toán trả 409. PENDING PAID không auto-expire. Thời điểm tiền vào ngân hàng được xưởng kiểm tra thủ công, backend không xác minh độc lập. Legacy null deadline/mốc không tự suy thời gian hoặc auto-expire.
 
 Artwork.saleEnabled/stockQuantity đã có trong schema thiết kế nhưng DTO artwork hiện chưa nhận; gửi chúng vào baseline bị 400. D6 yêu cầu cập nhật DTO/service/DB và mọi writer tồn/giá theo lock order khi triển khai. Nút Mua ngay chỉ hỗ trợ UX khi saleEnabled && displayPrice>0 && stockQuantity>0; server checkout vẫn quyết định dưới lock.
 

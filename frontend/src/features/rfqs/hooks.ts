@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import type { RfqStatus } from '@/types/enums'
+import { RfqStatus } from '@/types/enums'
 import { rfqsApi, type RfqListParams } from './api'
 import type { RfqInput } from './schemas'
 
@@ -43,7 +43,7 @@ export function useChangeRfqStatus(id: string) {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: ({ version, status }: { version: number; status: RfqStatus }) =>
-      rfqsApi.changeStatus(id, version, status),
+      status === RfqStatus.DELIVERED ? rfqsApi.complete(id, version) : rfqsApi.changeStatus(id, version, status),
     // Luôn tải lại: nếu 409 (người khác vừa đổi) thì cần version mới
     onSettled: () => qc.invalidateQueries({ queryKey: rfqKeys.all }),
   })

@@ -11,7 +11,7 @@ import { RfqStatus } from '../../generated/prisma/enums.js';
  * - DRAFT      : buyer đang soạn yêu cầu
  * - SENT       : đã gửi lời mời tới các xưởng phù hợp
  * - BIDDING    : đã có ít nhất một xưởng chào giá
- * - ACCEPTED   : buyer chọn bid, sau đó admin phân bổ số lượng
+ * - ACCEPTED   : buyer chọn xưởng và phân bổ số lượng
  * - IN_PRODUCTION / DELIVERED : các xưởng sản xuất và giao hàng
  */
 export const RFQ_TRANSITIONS: Readonly<

@@ -23,6 +23,8 @@ const initial = {
   workshopId,
   saleEnabled: false,
   stockQuantity: 5,
+  status: ArtworkStatus.DRAFT,
+  firstPublishedAt: null,
   displayPrice: new Prisma.Decimal('120000.00') as Prisma.Decimal | null,
 };
 
@@ -59,6 +61,37 @@ function setup(overrides: Partial<typeof initial> = {}) {
 }
 
 describe('Artwork sale price invariants', () => {
+  it('records the first public date when publishing a draft artwork', async () => {
+    const { service, tx } = setup();
+    await service.update(ownerId, artworkId, {
+      status: ArtworkStatus.PUBLISHED,
+    });
+    expect(tx.artwork.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: {
+          status: ArtworkStatus.PUBLISHED,
+          firstPublishedAt: expect.any(Date),
+        },
+      }),
+    );
+  });
+
+  it('sets the first public date when creating an already-published artwork', async () => {
+    const { service, tx } = setup();
+    await service.create(ownerId, {
+      title: 'Tranh mới',
+      status: ArtworkStatus.PUBLISHED,
+    });
+    expect(tx.artwork.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          status: ArtworkStatus.PUBLISHED,
+          firstPublishedAt: expect.any(Date),
+        }),
+      }),
+    );
+  });
+
   it('enables direct sales using the current DB price when no new price is supplied', async () => {
     const { service, tx } = setup();
     await service.update(ownerId, artworkId, { saleEnabled: true });

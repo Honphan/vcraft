@@ -1711,6 +1711,40 @@ paths:
         - rfqs (yêu cầu báo giá)
       x-roles:
         - BUYER
+  /api/rfqs/{id}/complete:
+    post:
+      operationId: RfqsController_complete
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VersionedDto'
+      responses:
+        '200':
+          description: Thành công
+        '400':
+          description: Tham số hoặc dữ liệu không hợp lệ
+        '401':
+          description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
+        '403':
+          description: Không có quyền thực hiện thao tác
+        '404':
+          description: Không tìm thấy tài nguyên trong phạm vi được phép
+        '409':
+          description: Xung đột trạng thái hoặc dữ liệu
+      security:
+        - bearer: []
+      tags:
+        - rfqs (yêu cầu báo giá)
+      x-roles:
+        - BUYER
   /api/rfqs/{id}/status:
     patch:
       operationId: RfqsController_changeStatus
@@ -1896,7 +1930,45 @@ paths:
         - allocations (điều phối đơn)
       x-roles:
         - BUYER
-  /api/admin/rfqs/{rfqId}/accepted-bids:
+  /api/rfqs/{rfqId}/selection:
+    put:
+      operationId: AllocationsController_select
+      parameters:
+        - name: rfqId
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AllocateBidsDto'
+      responses:
+        '200':
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          description: Tham số hoặc dữ liệu không hợp lệ
+        '401':
+          description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
+        '403':
+          description: Không có quyền thực hiện thao tác
+        '404':
+          description: Không tìm thấy tài nguyên trong phạm vi được phép
+        '409':
+          description: Xung đột trạng thái hoặc dữ liệu
+      security:
+        - bearer: []
+      tags:
+        - allocations (điều phối đơn)
+      x-roles:
+        - BUYER
+  /api/rfqs/{rfqId}/accepted-bids:
     get:
       operationId: AllocationsController_acceptedBids
       parameters:
@@ -1921,8 +1993,8 @@ paths:
       tags:
         - allocations (điều phối đơn)
       x-roles:
-        - ADMIN
-  /api/admin/rfqs/{rfqId}/allocations:
+        - BUYER
+  /api/rfqs/{rfqId}/assignments:
     post:
       operationId: AllocationsController_allocate
       parameters:
@@ -1940,6 +2012,10 @@ paths:
       responses:
         '201':
           description: Đã tạo
+          content:
+            application/json:
+              schema:
+                type: object
         '400':
           description: Tham số hoặc dữ liệu không hợp lệ
         '401':
@@ -1955,8 +2031,45 @@ paths:
       tags:
         - allocations (điều phối đơn)
       x-roles:
-        - ADMIN
+        - BUYER
   /api/rfqs/{rfqId}/allocations:
+    post:
+      operationId: AllocationsController_allocateWorkshops
+      parameters:
+        - name: rfqId
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AllocateWorkshopsDto'
+      responses:
+        '201':
+          description: Đã tạo
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          description: Tham số hoặc dữ liệu không hợp lệ
+        '401':
+          description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
+        '403':
+          description: Không có quyền thực hiện thao tác
+        '404':
+          description: Không tìm thấy tài nguyên trong phạm vi được phép
+        '409':
+          description: Xung đột trạng thái hoặc dữ liệu
+      security:
+        - bearer: []
+      tags:
+        - allocations (điều phối đơn)
+      x-roles:
+        - BUYER
     get:
       operationId: AllocationsController_listForRfq
       parameters:
@@ -3214,21 +3327,30 @@ components:
       required:
         - version
       additionalProperties: false
+    VersionedDto:
+      type: object
+      properties:
+        version:
+          type: integer
+          minimum: 0
+      required:
+        - version
+      additionalProperties: false
     ChangeRfqStatusDto:
       type: object
       properties:
+        version:
+          type: integer
+          minimum: 0
         status:
           type: string
           enum:
             - IN_PRODUCTION
             - DELIVERED
             - CANCELLED
-        version:
-          type: integer
-          minimum: 0
       required:
-        - status
         - version
+        - status
       additionalProperties: false
     CreateBidDto:
       type: object
@@ -3257,6 +3379,9 @@ components:
     AcceptBidsDto:
       type: object
       properties:
+        version:
+          type: integer
+          minimum: 0
         bidIds:
           uniqueItems: true
           minItems: 1
@@ -3264,12 +3389,9 @@ components:
           items:
             type: string
             format: uuid
-        version:
-          type: integer
-          minimum: 0
       required:
-        - bidIds
         - version
+        - bidIds
       additionalProperties: false
     AllocationItemDto:
       type: object
@@ -3288,18 +3410,48 @@ components:
     AllocateBidsDto:
       type: object
       properties:
+        version:
+          type: integer
+          minimum: 0
         items:
           uniqueItems: true
           minItems: 1
           type: array
           items:
             $ref: '#/components/schemas/AllocationItemDto'
+      required:
+        - version
+        - items
+      additionalProperties: false
+    WorkshopAllocationItemDto:
+      type: object
+      properties:
+        workshopId:
+          type: string
+          format: uuid
+        allocatedQuantity:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+      required:
+        - workshopId
+        - allocatedQuantity
+      additionalProperties: false
+    AllocateWorkshopsDto:
+      type: object
+      properties:
         version:
           type: integer
           minimum: 0
+        items:
+          uniqueItems: true
+          minItems: 1
+          type: array
+          items:
+            $ref: '#/components/schemas/WorkshopAllocationItemDto'
       required:
-        - items
         - version
+        - items
       additionalProperties: false
     UpdateAllocationStatusDto:
       type: object
