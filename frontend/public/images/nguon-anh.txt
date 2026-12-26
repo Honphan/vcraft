@@ -1,0 +1,40 @@
+NGUỒN VÀ GIẤY PHÉP ẢNH
+
+Các xưởng mẫu trên vCraft là hư cấu. Ảnh chỉ để minh họa, tác giả ảnh không liên quan đến dự án.
+Mọi ảnh đã được thu nhỏ và đổi sang WebP. Ảnh CC BY-SA vẫn giữ đúng giấy phép CC BY-SA:
+https://creativecommons.org/licenses/by-sa/4.0/
+
+Ảnh xưởng lấy bằng link từ báo và trang du lịch không nằm ở đây; nguồn ghi ngay dưới ảnh trên trang
+xưởng và trong backend/prisma/data/workshops-v2.json.
+
+workshops/
+gian-in-tranh         RG72, CC BY-SA 4.0
+                      https://commons.wikimedia.org/wiki/File:Kreado_de_pentra%C4%B5o_en_vila%C4%9Do_%C4%90%C3%B4ng_H%E1%BB%93_01.jpg
+
+artworks/
+phu-quy               Tranh dân gian Đông Hồ, phạm vi công cộng, đã cắt viền
+                      https://commons.wikimedia.org/wiki/File:Ph%C3%BA_qu%C3%BD.JPG
+nhan-nghia            Tranh dân gian Đông Hồ, phạm vi công cộng
+                      https://commons.wikimedia.org/wiki/File:Dong_Ho_painting_-_Nhan_nghia.jpg
+tu-binh-net-den       RG72, CC BY-SA 4.0
+                      https://commons.wikimedia.org/wiki/File:Pentra%C4%B5oj_en_vila%C4%9Do_%C4%90%C3%B4ng_H%E1%BB%93_01.jpg
+nghi-ngoi             Tranh dân gian Đông Hồ, phạm vi công cộng, đã cắt viền
+                      https://commons.wikimedia.org/wiki/File:Ngh%E1%BB%89_ng%C6%A1i.JPG
+ngo-quyen             Tranh dân gian Đông Hồ, phạm vi công cộng
+                      https://commons.wikimedia.org/wiki/File:Ng%C3%B4_Quy%E1%BB%81n_%C4%91%E1%BA%A1i_ph%C3%A1_qu%C3%A2n_Nam_H%C3%A1n_tr%C3%AAn_s%C3%B4ng_B%E1%BA%A1ch_%C4%90%E1%BA%B1ng.jpg
+phu-dong              Tranh dân gian Đông Hồ, phạm vi công cộng
+                      https://commons.wikimedia.org/wiki/File:Tranh_%C4%90%C3%B4ng_H%E1%BB%93_v%E1%BA%BD_Ph%C3%B9_%C4%90%E1%BB%95ng_Thi%C3%AAn_V%C6%B0%C6%A1ng.jpg
+ba-trieu              Tranh dân gian Đông Hồ, phạm vi công cộng
+                      https://commons.wikimedia.org/wiki/File:Ba_trieu_cuoi_voi.jpg
+chuot-ruoc-den        Tranh dân gian Đông Hồ, phạm vi công cộng
+                      https://commons.wikimedia.org/wiki/File:Chu%E1%BB%99t_r%C6%B0%E1%BB%9Bc_%C4%91%C3%A8n.JPG
+ong-to-ba-nguyet      Tranh dân gian Đông Hồ, phạm vi công cộng
+                      https://commons.wikimedia.org/wiki/File:Tranh_%C3%94ng_T%C6%A1_-_B%C3%A0_Nguy%E1%BB%87t_d%C3%A2n_gian_%C4%90%C3%B4ng_H%E1%BB%93.jpg
+choi-chim             Tranh dân gian Đông Hồ, phạm vi công cộng, đã cắt viền
+                      https://commons.wikimedia.org/wiki/File:Ch%C6%A1i_chim.JPG
+muc-dong-tha-dieu     Tranh dân gian Đông Hồ, phạm vi công cộng, đã cắt viền
+                      https://commons.wikimedia.org/wiki/File:M%E1%BB%A5c_%C4%91%E1%BB%93ng_th%E1%BA%A3_di%E1%BB%81u.JPG
+dam-cuoi-chuot-khung  RG72, CC BY-SA 4.0
+                      https://commons.wikimedia.org/wiki/File:Pentra%C4%B5o_en_la_stilo_Dong_Ho_%22Geedzi%C4%9Do_de_ratoj%22.jpg
+thay-do-coc           Tranh dân gian Đông Hồ, phạm vi công cộng
+                      https://commons.wikimedia.org/wiki/File:Grenouilles2.jpg

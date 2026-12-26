@@ -8,6 +8,7 @@
 import 'dotenv/config';
 import { PrismaPg } from '@prisma/adapter-pg';
 import bcrypt from 'bcrypt';
+import { randomUUID } from 'node:crypto';
 import { isPublicDeployment } from '../src/config/security.js';
 import { PrismaClient } from '../src/generated/prisma/client.js';
 import {
@@ -18,80 +19,18 @@ import {
   UserStatus,
   WorkshopApproval,
 } from '../src/generated/prisma/enums.js';
+import {
+  OLD_STORIES,
+  SEED_WORKSHOPS,
+  SITE_IMAGES_URL,
+  type SeedArtwork,
+} from './seed-workshops.js';
 
 const prisma = new PrismaClient({
   adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL! }),
 });
 
-// Ảnh mẫu nằm trên Cloudinary, thư mục vcraft/artworks. DB chỉ lưu URL.
-const SITE_IMAGES_URL =
-  'https://res.cloudinary.com/dq5jpjdgu/image/upload/v1/vcraft/';
-
-interface SeedArtwork {
-  workshopIndex: number;
-  slug: string;
-  title: string;
-  theme: string;
-  story: string;
-  paperType: string;
-  technique: string;
-  displayPrice: number;
-  coverUrl: string;
-  batchCode?: string;
-}
-
-const SEED_WORKSHOPS = [
-  {
-    email: 'nghenhan1@vcraft.vn',
-    fullName: 'Nguyễn Văn A',
-    slug: 'xuong-tranh-nguyen-van-a',
-    name: 'Xưởng tranh Nguyễn Văn A',
-    story: 'Gia đình bốn đời giữ nghề in tranh khắc gỗ dân gian Đông Hồ, lưu giữ hàng trăm bản khắc cổ.',
-    address: 'Thôn Đông Hồ, xã Song Hồ, Thuận Thành, Bắc Ninh',
-    latitude: 21.0546,
-    longitude: 106.087,
-    visitingEnabled: true,
-    visitingHours: '08:00 – 17:00, thứ 2 – chủ nhật',
-  },
-  {
-    email: 'nghenhan2@vcraft.vn',
-    fullName: 'Trần Thị B',
-    slug: 'xuong-tranh-tran-thi-b',
-    name: 'Xưởng tranh Trần Thị B',
-    story: 'Chuyên tranh chúc tụng ngày Tết, giấy dó quét điệp làm thủ công và dòng tranh sinh hoạt làng quê.',
-    address: 'Xóm Đông Khê, xã Song Hồ, Thuận Thành, Bắc Ninh',
-    latitude: 21.0559,
-    longitude: 106.0852,
-    visitingEnabled: true,
-    visitingHours: '08:30 – 17:00, thứ 2 – chủ nhật',
-  },
-  {
-    email: 'nghenhan3@vcraft.vn',
-    fullName: 'Trần Đình Thọ',
-    slug: 'xuong-giay-diep-tran-dinh',
-    name: 'Xưởng Giấy Điệp & Bản In Trần Đình',
-    story: 'Chuyên sản xuất giấy điệp ánh trai thượng hạng, pha chế màu khoáng – thảo mộc và in tranh khổ dài.',
-    address: 'Ngõ Bến Đò, làng Đông Hồ, Song Hồ, Bắc Ninh',
-    latitude: 21.0572,
-    longitude: 106.0884,
-    visitingEnabled: false,
-    visitingHours: 'Đón khách theo lịch hẹn trước (Thứ 3 – Thứ 7)',
-  },
-  {
-    email: 'nghenhan4@vcraft.vn',
-    fullName: 'Bùi Thị Lan',
-    slug: 'khong-gian-di-san-bui-thi-lan',
-    name: 'Không gian Di sản trẻ Bùi Thị Lan',
-    story: 'Kết nối thế hệ trẻ với tranh dân gian qua trải nghiệm in mộc bản cuối tuần và số hóa nhật ký từng lô tranh.',
-    address: 'Đường Đê Sông Đuống, Song Hồ, Thuận Thành, Bắc Ninh',
-    latitude: 21.0539,
-    longitude: 106.0836,
-    visitingEnabled: true,
-    visitingHours: '09:00 – 16:30, thứ 6 – chủ nhật',
-  },
-] as const;
-
-const SEED_ARTWORKS: SeedArtwork[] = [
+const SEED_ARTWORKS: (SeedArtwork & { workshopIndex: number })[] = [
   {
     workshopIndex: 0,
     slug: 'dam-cuoi-chuot',
@@ -288,14 +227,24 @@ async function main() {
     },
   });
 
+  // Xưởng chỉ để trưng bày: trên tên miền thật không ai đăng nhập được
+  const displayOnlyHash = isPublicDeployment(process.env)
+    ? await bcrypt.hash(randomUUID(), 10)
+    : passwordHash;
+  const workshops = SEED_WORKSHOPS.map((w) => ({
+    ...w,
+    oldStories: OLD_STORIES[w.slug] ?? [],
+    passwordHash: w.displayOnly ? displayOnlyHash : passwordHash,
+  }));
+
   const workshopIds: string[] = [];
-  for (const w of SEED_WORKSHOPS) {
+  for (const w of workshops) {
     const owner = await prisma.user.upsert({
       where: { email: w.email },
       update: {},
       create: {
         email: w.email,
-        passwordHash,
+        passwordHash: w.passwordHash,
         fullName: w.fullName,
         role: UserRole.ARTISAN,
         status: UserStatus.ACTIVE,
@@ -321,6 +270,23 @@ async function main() {
       },
     });
     workshopIds.push(workshop.id);
+
+    // DB seed trước đây chỉ có một câu giới thiệu; xưởng đã tự sửa thì giữ nguyên
+    await prisma.workshop.updateMany({
+      where: { id: workshop.id, story: { in: w.oldStories } },
+      data: { story: w.story },
+    });
+    if (!(await prisma.workshopImage.count({ where: { workshopId: workshop.id } })))
+      await prisma.workshopImage.createMany({
+        data: w.images.map(({ url, alt }, sortOrder) => ({
+          url,
+          alt,
+          workshopId: workshop.id,
+          // Khóa riêng của seed: xưởng xóa ảnh mẫu thì không xóa nhầm ảnh dùng chung
+          cloudinaryPublicId: `seed/workshops/${w.slug}/${sortOrder + 1}`,
+          sortOrder,
+        })),
+      });
   }
 
   if (!(await prisma.workshopCertificate.count()))
@@ -373,7 +339,17 @@ async function main() {
     });
   }
 
-  for (const item of SEED_ARTWORKS) {
+  const artworks = [
+    ...SEED_ARTWORKS.map((item) => ({ ...item, saleEnabled: true })),
+    ...workshops.flatMap((w, workshopIndex) =>
+      (w.artworks ?? []).map((item) => ({
+        ...item,
+        workshopIndex,
+        saleEnabled: false,
+      })),
+    ),
+  ];
+  for (const item of artworks) {
     const workshopId = workshopIds[item.workshopIndex];
     const artwork = await prisma.artwork.upsert({
       where: { slug: item.slug },
@@ -387,8 +363,8 @@ async function main() {
         paperType: item.paperType,
         technique: item.technique,
         displayPrice: item.displayPrice,
-        saleEnabled: true,
-        stockQuantity: 25,
+        saleEnabled: item.saleEnabled,
+        stockQuantity: item.saleEnabled ? 25 : 0,
         coverUrl: item.coverUrl,
         status: ArtworkStatus.PUBLISHED,
         firstPublishedAt: new Date(),
@@ -488,7 +464,7 @@ async function main() {
   }
 
   console.log(
-    `Seed xong ${SEED_WORKSHOPS.length} xưởng và ${SEED_ARTWORKS.length} tranh Đông Hồ. Đăng nhập: admin@vcraft.vn / Vcraft@123`,
+    `Seed xong ${workshops.length} xưởng và ${artworks.length} tranh Đông Hồ. Đăng nhập: admin@vcraft.vn / Vcraft@123`,
   );
 }
 

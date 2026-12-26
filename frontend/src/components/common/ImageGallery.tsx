@@ -3,8 +3,19 @@ import { imageVariant } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import type { ImageAsset } from '@/types/api'
 
-/** Ảnh lớn + dải ảnh nhỏ. Dùng ảnh "medium" cho khung chính, "thumb" cho dải. */
-export function ImageGallery({ images, title }: { images: ImageAsset[]; title: string }) {
+/**
+ * Ảnh lớn + dải ảnh nhỏ. Dùng ảnh "medium" cho khung chính, "thumb" cho dải.
+ * `showCaption`: hiện mô tả ảnh, gồm cả nguồn ảnh nếu có.
+ */
+export function ImageGallery({
+  images,
+  title,
+  showCaption = false,
+}: {
+  images: ImageAsset[]
+  title: string
+  showCaption?: boolean
+}) {
   const [active, setActive] = useState(0)
   if (images.length === 0) {
     return (
@@ -25,6 +36,7 @@ export function ImageGallery({ images, title }: { images: ImageAsset[]; title: s
         alt={current.alt ?? title}
         className="aspect-[4/3] w-full rounded-lg bg-muted object-cover"
       />
+      {showCaption && current.alt && <p className="text-xs text-muted-foreground">{current.alt}</p>}
       {images.length > 1 && (
         <div role="group" aria-label={`Thư viện ảnh ${title}`} className="flex gap-2 overflow-x-auto pb-1">
           {images.map((img, i) => (
