@@ -54,7 +54,7 @@ export function SendRfqDialog({ rfq }: { rfq: Rfq }) {
       toast.success(
         mode === 'selected'
           ? `Đã gửi yêu cầu tới ${selectedIds.length} xưởng đã chọn`
-          : 'Đã gửi yêu cầu tới tất cả xưởng đã duyệt',
+          : 'Đã gửi yêu cầu tới các xưởng phù hợp',
       )
       setOpen(false)
     } catch (err) {
@@ -91,9 +91,11 @@ export function SendRfqDialog({ rfq }: { rfq: Rfq }) {
                 className="mt-0.5 accent-primary"
               />
               <span>
-                <strong className="block font-medium">Gửi tới tất cả xưởng đã duyệt</strong>
+                <strong className="block font-medium">Gửi tới các xưởng phù hợp</strong>
                 <span className="text-xs text-muted-foreground">
-                  Hệ thống tự mời toàn bộ hộ nghệ nhân đủ điều kiện để nhận nhiều báo giá cạnh tranh.
+                  {rfq.artworkId
+                    ? 'Mời các xưởng đang trưng bày mẫu này hoặc tranh cùng chủ đề.'
+                    : 'Mời mọi xưởng đã duyệt và đang có tranh trưng bày.'}
                 </span>
               </span>
             </label>

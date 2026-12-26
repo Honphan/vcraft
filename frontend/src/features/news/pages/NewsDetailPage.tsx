@@ -5,6 +5,7 @@ import { toast } from 'sonner'
 import { PageError } from '@/components/common/PageMessage'
 import { Button } from '@/components/ui/button'
 import { NEWS_EXTRA_BY_SLUG } from '@/data/editorial'
+import { newsCoverUrl } from '@/features/news/cover'
 import { useNewsList, useNewsPost } from '@/features/news/hooks'
 import { usePageTitle } from '@/hooks/usePageTitle'
 import { formatDate } from '@/lib/format'
@@ -58,6 +59,7 @@ export default function NewsDetailPage() {
   }
 
   const extra = NEWS_EXTRA_BY_SLUG[post.slug]
+  const coverUrl = newsCoverUrl(post, 'large')
   const paragraphs = post.body.split(/\n{2,}/).filter(Boolean)
 
   return (
@@ -132,10 +134,10 @@ export default function NewsDetailPage() {
             </div>
           </header>
 
-          {extra?.coverUrl && (
+          {coverUrl && (
             <figure className="mt-8 overflow-hidden rounded-2xl border border-frame-border bg-paper-mat p-2.5 shadow-sm">
               <img
-                src={extra.coverUrl}
+                src={coverUrl}
                 alt={post.title}
                 width={960}
                 height={540}
@@ -202,7 +204,7 @@ export default function NewsDetailPage() {
                   >
                     <Link to={`/news/${item.slug}`} className="flex h-full flex-col">
                       <img
-                        src={itemExtra?.coverUrl ?? siteImage('craft/step-diep-paper.webp')}
+                        src={newsCoverUrl(item, 'medium') ?? siteImage('craft/step-diep-paper.webp')}
                         alt={item.title}
                         width={400}
                         height={240}

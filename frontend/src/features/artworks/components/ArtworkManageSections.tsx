@@ -73,7 +73,7 @@ export function InventorySection({ artwork }: { artwork: Artwork }) {
 }
 
 export function ArtworkImagesSection({ artwork }: { artwork: Artwork }) {
-  const upload = useUploadArtworkImages(artwork.id)
+  const upload = useUploadArtworkImages()
   const remove = useRemoveArtworkImage(artwork.id)
   return (
     <section aria-labelledby="images-heading" className="space-y-3">
@@ -85,7 +85,7 @@ export function ArtworkImagesSection({ artwork }: { artwork: Artwork }) {
         isUploading={upload.isPending}
         onUpload={async (files) => {
           try {
-            await upload.mutateAsync(files)
+            await upload.mutateAsync({ id: artwork.id, files })
             toast.success(`Đã tải lên ${files.length} ảnh`)
           } catch (err) {
             toast.error(getErrorMessage(err))

@@ -42,7 +42,7 @@ Khoảng 15 phút. Dùng ba cửa sổ trình duyệt riêng cho ba tài khoản
 
 - Chạy bằng Docker và mở thử mọi trang trước giờ thi.
 - Để quét QR bằng điện thoại, điện thoại phải mở được địa chỉ trong mã. `localhost` không dùng được, nên cần bản đã đưa lên server. Nếu không có, nhập mã lô ở trang `/trace`.
-- Muốn demo chuyển khoản thì đặt ba biến `BANK_*`.
+- Tài khoản nhận tiền của các xưởng mẫu là số giả, quét mã QR sẽ báo không tìm thấy. Muốn demo quét thật thì đổi trong **Hồ sơ xưởng**.
 
 **1. Khách tham quan** (không đăng nhập, 3 phút)
 
@@ -54,13 +54,14 @@ Khoảng 15 phút. Dùng ba cửa sổ trình duyệt riêng cho ba tài khoản
 **2. Nghệ nhân** (`nghenhan1@vcraft.vn`, 3 phút)
 
 1. Đăng tranh mới, tải nhiều ảnh, đặt giá và tồn kho.
-2. Tạo lô sản xuất, thêm công đoạn kèm ảnh, tải mã QR.
+2. Tạo lô sản xuất, thêm công đoạn kèm ảnh, tải mã QR. Hoàn thành lô thì nhật ký khóa lại.
 3. Thêm chứng nhận. Chuyển sang `admin@vcraft.vn` để xác minh.
 
 **3. Mua lẻ** (3 phút)
 
 1. `buyer@vcraft.vn` thêm tranh vào giỏ và đặt hàng.
-2. Nghệ nhân xác nhận, chuẩn bị và giao hàng.
+2. Nghệ nhân thấy số đơn mới ở menu, rồi xác nhận, chuẩn bị và giao hàng.
+3. Nếu chọn chuyển khoản: mã VietQR hiện ngay sau khi đặt, nghệ nhân nhập mã giao dịch để xác nhận đã nhận tiền.
 
 **4. Đơn sỉ** (5 phút, phần quan trọng nhất)
 

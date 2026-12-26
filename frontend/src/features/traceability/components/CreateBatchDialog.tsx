@@ -45,7 +45,6 @@ export function CreateBatchDialog() {
     defaultValues: {
       artworkId: '',
       quantity: 10,
-      batchCode: '',
       publicVisible: true,
     },
   })
@@ -78,7 +77,7 @@ export function CreateBatchDialog() {
         <DialogHeader>
           <DialogTitle>Tạo lô sản xuất mới</DialogTitle>
           <DialogDescription>
-            Chọn tác phẩm và số lượng in. Hệ thống sẽ cấp mã QR dùng chung để truy xuất nguồn gốc lô tranh.
+            Chọn tác phẩm và số lượng in. Hệ thống tự cấp mã lô và mã QR để truy xuất nguồn gốc.
           </DialogDescription>
         </DialogHeader>
 
@@ -120,31 +119,15 @@ export function CreateBatchDialog() {
               </select>
             </FormField>
 
-            <div className="grid gap-4 sm:grid-cols-2">
-              <FormField id="batch-quantity" label="Số lượng bản in" error={errors.quantity?.message}>
-                <Input
-                  id="batch-quantity"
-                  type="number"
-                  min={1}
-                  inputMode="numeric"
-                  {...register('quantity')}
-                />
-              </FormField>
-
-              <FormField
-                id="batch-code"
-                label="Mã lô (tùy chọn)"
-                hint="Để trống để hệ thống tự sinh"
-                error={errors.batchCode?.message}
-              >
-                <Input
-                  id="batch-code"
-                  placeholder="VD: DH-20261221-01"
-                  autoCapitalize="characters"
-                  {...register('batchCode')}
-                />
-              </FormField>
-            </div>
+            <FormField id="batch-quantity" label="Số lượng bản in" error={errors.quantity?.message}>
+              <Input
+                id="batch-quantity"
+                type="number"
+                min={1}
+                inputMode="numeric"
+                {...register('quantity')}
+              />
+            </FormField>
 
             <label className="flex items-center gap-2 text-sm">
               <input type="checkbox" {...register('publicVisible')} className="accent-primary" />

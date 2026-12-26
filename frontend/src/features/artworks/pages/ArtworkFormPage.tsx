@@ -37,7 +37,7 @@ export default function ArtworkFormPage() {
   if (id) return <EditArtwork key={id} id={id} />
   return (
     <>
-      <PageHeader title="Thêm tác phẩm" description="Lưu xong bạn có thể tải ảnh và nhập tồn kho" />
+      <PageHeader title="Thêm tác phẩm" description="Nhập thông tin và chọn ảnh. Lưu xong bạn có thể nhập tồn kho" />
       <ArtworkForm />
     </>
   )

@@ -5,11 +5,9 @@
  * nên không gán chuyện bịa cho nghệ nhân có thật. Chi tiết nghề (giấy điệp, màu, thứ tự in...)
  * lấy từ báo Nhân Dân, Văn Hóa, VietnamNews.
  *
- * Ảnh chỉ để minh họa. Phần lớn là link tới báo và trang du lịch (tên miền phải có trong
- * frontend/security-headers.conf), bản quyền thuộc nơi ghi ở
- * `credit` và `source`: xin phép trước khi dùng ngoài phạm vi học tập. Không dùng ảnh mà nguồn
- * ghi tên nghệ nhân thật. Ảnh `/images/...` nằm trong frontend/public, giấy phép ở
- * frontend/public/images/nguon-anh.txt.
+ * Ảnh nằm trên Cloudinary, thư mục vcraft/seed, chỉ để minh họa. `credit` và `source` là nơi lấy
+ * ảnh. Phần lớn là ảnh báo và trang du lịch, bản quyền thuộc nơi đăng: xin phép trước khi dùng ngoài
+ * phạm vi học tập. Không dùng ảnh mà nguồn ghi tên nghệ nhân thật.
  */
 import workshops from './data/workshops-v2.json' with { type: 'json' };
 

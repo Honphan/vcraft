@@ -24,7 +24,7 @@ import { formatVnd } from '@/lib/format'
 import { useCartStore } from '@/stores/cart.store'
 import type { Artwork } from '@/types/api'
 import { useCreateRfq, useCreateRfqs } from '../hooks'
-import { rfqSchema, type RfqFormValues, type RfqInput } from '../schemas'
+import { quantitySchema, rfqSchema, type RfqFormValues, type RfqInput } from '../schemas'
 
 type RfqSubmitMode = 'combined' | 'split'
 
@@ -59,6 +59,8 @@ export default function RfqCreatePage() {
   }, [requestedItems, artworksQuery.data])
 
   const initialDraft = React.useMemo(() => buildCombinedRfqDraft(resolvedItems), [resolvedItems])
+  /** Số lượng sửa tay khi tách yêu cầu. Giỏ chỉ chứa tối đa 99 bản mỗi mẫu, đơn sỉ thường nhiều hơn. */
+  const [splitQuantities, setSplitQuantities] = React.useState<Record<string, string>>({})
   const [submitMode, setSubmitMode] = React.useState<RfqSubmitMode>('combined')
 
   const {
@@ -98,6 +100,8 @@ export default function RfqCreatePage() {
     }
   }, [initialDraft, isDirty, reset, resolvedItems.length])
 
+  const splitQuantity = (id: string, fallback: number) => splitQuantities[id] ?? String(fallback)
+
   const clearSubmittedFromCart = () => {
     if (requestedItems.length > 0) {
       removeItems(requestedItems.map((entry) => entry.artworkId))
@@ -112,7 +116,17 @@ export default function RfqCreatePage() {
       'requiredDate',
       'deliveryAddress',
     ])
-    const drafts = buildPerItemRfqDrafts(resolvedItems, {
+    const invalid = resolvedItems.find(({ artwork, quantity }) => !quantitySchema.safeParse(splitQuantity(artwork.id, quantity)).success)
+    if (invalid) {
+      toast.error(`Số lượng của “${invalid.artwork.title}” phải là số nguyên từ 1 đến 1.000.000`)
+      document.getElementById(`split-quantity-${invalid.artwork.id}`)?.focus()
+      return
+    }
+    const items = resolvedItems.map(({ artwork, quantity }) => ({
+      artwork,
+      quantity: Number(splitQuantity(artwork.id, quantity)),
+    }))
+    const drafts = buildPerItemRfqDrafts(items, {
       requiredDate,
       deliveryAddress,
       notes,
@@ -159,7 +173,11 @@ export default function RfqCreatePage() {
 
   const missingCount = artworksQuery.isSuccess ? requestedItems.length - resolvedItems.length : 0
   const isSplitMode = resolvedItems.length > 1 && submitMode === 'split'
-  const totalSamples = resolvedItems.reduce((sum, entry) => sum + entry.quantity, 0)
+  const totalSamples = resolvedItems.reduce(
+    (sum, { artwork, quantity }) =>
+      sum + (isSplitMode ? Number(splitQuantity(artwork.id, quantity)) || 0 : quantity),
+    0,
+  )
 
   return (
     <>
@@ -186,7 +204,7 @@ export default function RfqCreatePage() {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="flex items-center gap-2 font-serif text-base font-semibold text-foreground">
               <PackageCheck className="size-4 text-primary" aria-hidden="true" />
-              Đã chọn {resolvedItems.length} mẫu tranh ({totalSamples} bản)
+              Đã chọn {resolvedItems.length} mẫu tranh ({totalSamples.toLocaleString('vi-VN')} bản)
             </h2>
             <Link to="/artworks" className="text-xs font-medium text-primary hover:underline">
               + Chọn thêm tranh
@@ -203,9 +221,23 @@ export default function RfqCreatePage() {
                     {artwork.workshop?.name ?? 'Làng tranh Đông Hồ'} · {formatVnd(artwork.displayPrice)}/bản
                   </p>
                 </div>
+                {isSplitMode ? (
+                  <Input
+                    id={`split-quantity-${artwork.id}`}
+                    type="number"
+                    min={1}
+                    max={1_000_000}
+                    inputMode="numeric"
+                    aria-label={`Số lượng ${artwork.title}`}
+                    className="h-8 w-28 shrink-0 tabular-nums"
+                    value={splitQuantity(artwork.id, quantity)}
+                    onChange={(e) => setSplitQuantities((prev) => ({ ...prev, [artwork.id]: e.target.value }))}
+                  />
+                ) : (
                   <span className="shrink-0 font-mono text-xs font-semibold text-primary tabular-nums">
                     × {quantity}
                   </span>
+                )}
               </li>
             ))}
           </ul>
@@ -247,7 +279,7 @@ export default function RfqCreatePage() {
                       Tách thành {resolvedItems.length} yêu cầu riêng
                     </strong>
                     <span className="text-muted-foreground">
-                      Mỗi mẫu tranh một yêu cầu, xưởng báo giá riêng từng mẫu
+                      Mỗi mẫu tranh một yêu cầu, sửa được số lượng từng mẫu ở trên
                     </span>
                   </span>
                 </label>

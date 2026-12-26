@@ -29,12 +29,14 @@ async function bankOrder() {
   const { body } = await c
     .checkout({ ...c.body(), paymentMethod: 'BANK_TRANSFER' })
     .expect(201);
-  expect(body.bankTransfer).toMatchObject({ ready: false, bank: null });
-  const confirmed = (await artisan(body.id, 'confirm').expect(200)).body;
-  expect(confirmed.bankTransfer).toMatchObject({
+  // Khách thấy tài khoản và mã QR ngay trong kết quả đặt hàng.
+  expect(body.status).toBe('PENDING');
+  expect(body.bankTransfer).toMatchObject({
     ready: true,
+    overdue: false,
     bank: {
-      name: 'Test Bank',
+      bin: '970436',
+      name: 'Vietcombank',
       accountNumber: '001234',
       accountHolder: 'TEST ONLY',
     },
@@ -42,7 +44,23 @@ async function bankOrder() {
     currency: 'VND',
     content: body.orderCode,
     confirmation: 'MANUAL',
+    qr: expect.stringMatching(/^data:image\/png;base64,/),
+    payBy: body.expiresAt,
   });
+  expect(body.orderCode).toMatch(/^VC\d{6}[2-9A-HJ-KM-NP-Z]{6}$/);
+  const detail = await c
+    .api()
+    .get('/api/orders/' + body.id)
+    .set('Authorization', c.auth.buyer)
+    .expect(200);
+  expect(detail.body.bankTransfer.qr).toMatch(/^data:image\/png;base64,/);
+  expect(detail.body.workshop).toEqual({
+    name: 'owner',
+    slug: expect.any(String),
+    contactPhone: '0912345678',
+  });
+  await artisan(body.id, 'confirm').expect(409);
+  await artisan(body.id, 'process').expect(409);
   await artisan(body.id, 'payment', { receivedAmount: '130000.00' }).expect(
     400,
   );
@@ -50,7 +68,12 @@ async function bankOrder() {
     receivedAmount: '130000.00',
     reference: randomUUID(),
   }).expect(200);
-  expect(paid.body.bankTransfer).toBeNull();
+  expect(paid.body).toMatchObject({
+    status: 'CONFIRMED',
+    paymentStatus: 'PAID',
+    confirmedAt: expect.any(String),
+    bankTransfer: null,
+  });
   return body.id as string;
 }
 
@@ -91,6 +114,7 @@ it('tách giỏ main theo xưởng và RFQ, không giữ kho trước khi Buyer 
       {
         workshopId: c.workshopId,
         workshopName: 'owner',
+        acceptsBankTransfer: true,
         items: [direct],
         subtotal: '200000.00',
         shippingFee: '30000.00',
@@ -99,6 +123,7 @@ it('tách giỏ main theo xưởng và RFQ, không giữ kho trước khi Buyer 
       {
         workshopId: workshop.id,
         workshopName: 'outsider',
+        acceptsBankTransfer: false,
         items: [second],
         subtotal: '100000.00',
         shippingFee: '30000.00',
@@ -222,4 +247,92 @@ it('COD đã giao chỉ hoàn kho khi Admin xác nhận hàng đã về', async 
     goodsReturned: true,
   }).expect(200);
   expect(await c.stock()).toBe(10);
+});
+
+it('quá hạn chuyển khoản thì ẩn tài khoản nhưng vẫn báo hạn đối soát', async () => {
+  const { body } = await c
+    .checkout({ ...c.body(), paymentMethod: 'BANK_TRANSFER' })
+    .expect(201);
+  await c.db.order.update({
+    where: { id: body.id },
+    data: { expiresAt: new Date(Date.now() - 1000) },
+  });
+  const { body: late } = await c
+    .api()
+    .get('/api/orders/' + body.id)
+    .set('Authorization', c.auth.buyer)
+    .expect(200);
+  expect(late.bankTransfer).toMatchObject({
+    ready: false,
+    overdue: true,
+    bank: null,
+    qr: null,
+    confirmBy: expect.any(String),
+  });
+  await artisan(body.id, 'payment', {
+    receivedAmount: '130000.00',
+    reference: randomUUID(),
+  }).expect(200);
+});
+
+it('xưởng chưa khai tài khoản thì khách chỉ đặt được COD', async () => {
+  const bank = (method: 'put' | 'delete') =>
+    c
+      .api()
+      [method]('/api/workshops/me/bank-account')
+      .set('Authorization', c.auth.owner);
+  const preview = async () =>
+    (await post('orders/preview', c.auth.buyer, { items: c.body().items })).body
+      .checkoutGroups[0];
+  expect(await preview()).toMatchObject({ acceptsBankTransfer: true });
+  const transfer = { ...c.body(), paymentMethod: 'BANK_TRANSFER' };
+  const { body: waiting } = await c.checkout(transfer).expect(201);
+  // Còn đơn chờ chuyển khoản thì không gỡ được tài khoản.
+  await bank('delete').expect(409);
+  await post('orders/' + waiting.id + '/cancel', c.auth.buyer, {
+    expectedStatus: 'PENDING',
+  }).expect(200);
+  const removed = await bank('delete').expect(200);
+  expect(removed.body.bankAccountNumber).toBeNull();
+  expect(await preview()).toMatchObject({ acceptsBankTransfer: false });
+  await c.checkout(transfer).expect(409);
+  await c.checkout(c.body()).expect(201);
+
+  const account = {
+    bankBin: '970436',
+    accountNumber: '0011 2233-44',
+    accountHolder: ' Nguyễn Văn  Đức ',
+  };
+  await bank('put')
+    .send({ ...account, bankBin: '000000' })
+    .expect(400);
+  await bank('put')
+    .send({ ...account, accountNumber: '12' })
+    .expect(400);
+  const saved = await bank('put').send(account).expect(200);
+  expect(saved.body).toMatchObject({
+    bankBin: '970436',
+    bankAccountNumber: '0011223344',
+    bankAccountHolder: 'NGUYEN VAN DUC',
+  });
+  await c.checkout(transfer).expect(201);
+});
+
+it('trang công khai không lộ số điện thoại và tài khoản của xưởng', async () => {
+  const { slug } = await c.db.workshop.findUniqueOrThrow({
+    where: { id: c.workshopId },
+  });
+  for (const path of [
+    'workshops?limit=100',
+    'workshops/map',
+    'workshops/' + slug,
+    'artworks?limit=100',
+    'artworks/' + c.artworkId,
+  ]) {
+    const { text } = await c
+      .api()
+      .get('/api/' + path)
+      .expect(200);
+    expect(text).not.toMatch(/contactPhone|bankBin|bankAccount|0912345678/);
+  }
 });

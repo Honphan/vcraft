@@ -65,7 +65,7 @@ Backend xử lý mọi ảnh bằng sharp trước khi lưu: kiểm tra nội du
 
 | Loại | Lưu gì | Ai xem được |
 |---|---|---|
-| Tác phẩm, xưởng | 3 cỡ: 320, 800 và 2000 px | Mọi người |
+| Tác phẩm, xưởng, bìa tin tức | 3 cỡ: 320, 800 và 2000 px | Mọi người |
 | Công đoạn sản xuất, tham khảo cho RFQ | 1 bản, kho riêng tư | Chỉ qua API có kiểm tra quyền |
 
 Có hai kho ảnh, chọn bằng `STORAGE_DRIVER`: `local` lưu trên ổ đĩa, `cloudinary` dùng CDN. Code nghiệp vụ chỉ gọi `StorageProvider` nên không cần biết đang dùng kho nào.

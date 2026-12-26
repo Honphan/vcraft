@@ -20,6 +20,14 @@ function setup(overrides: Record<string, unknown> = {}) {
     orderCode: 'VC-TEST-001',
     buyerId: 'buyer',
     workshopId: 'workshop',
+    workshop: {
+      name: 'Xưởng Mẫu',
+      slug: 'xuong-mau',
+      contactPhone: '0912345678',
+      bankBin: '970436',
+      bankAccountNumber: '001234',
+      bankAccountHolder: 'TEST ONLY',
+    },
     receiverName: 'Nguyễn Văn A',
     receiverPhone: '0900000000',
     deliveryAddress: 'Hà Nội',
@@ -73,14 +81,24 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-it('starts the 24-hour bank-transfer payment window when the workshop confirms the order', async () => {
-  const confirmedAt = new Date('2026-12-18T20:00:00.000Z');
+it('confirms the order and the payment in one step when the workshop received the transfer', async () => {
+  const paidAt = new Date('2026-12-18T20:00:00.000Z');
   vi.useFakeTimers();
-  vi.setSystemTime(confirmedAt);
+  vi.setSystemTime(paidAt);
   const { service, tx } = setup();
 
-  await service.advance(ownerId, orderId, 'confirm');
-
+  await expect(
+    service.confirmPayment(ownerId, orderId, {
+      receivedAmount: '530000.00',
+      reference: 'bank-ref-1',
+    }),
+  ).resolves.toMatchObject({
+    status: OrderStatus.CONFIRMED,
+    paymentStatus: PaymentStatus.PAID,
+    confirmedAt: paidAt,
+    paidAt,
+    bankTransfer: null,
+  });
   expect(tx.order.updateMany).toHaveBeenCalledWith({
     where: {
       id: orderId,
@@ -89,13 +107,25 @@ it('starts the 24-hour bank-transfer payment window when the workshop confirms t
     },
     data: {
       status: OrderStatus.CONFIRMED,
-      confirmedAt,
-      expiresAt: new Date(confirmedAt.getTime() + 24 * 60 * 60 * 1000),
+      confirmedAt: paidAt,
+      paymentStatus: PaymentStatus.PAID,
+      paidAt,
+      paymentReference: 'bank-ref-1',
     },
   });
 });
 
-it('lets the workshop record an on-time transfer during the 48-hour grace period', async () => {
+it('does not let the workshop confirm a transfer order without recording the money', async () => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date('2026-12-18T20:00:00.000Z'));
+  const { service, tx } = setup();
+  await expect(
+    service.advance(ownerId, orderId, 'confirm'),
+  ).rejects.toBeInstanceOf(ConflictException);
+  expect(tx.order.updateMany).not.toHaveBeenCalled();
+});
+
+it('still records money for orders the workshop confirmed before paying became immediate', async () => {
   vi.useFakeTimers();
   vi.setSystemTime(new Date(paymentDeadline.getTime() + 47 * 60 * 60 * 1000));
   const { service, receipts, tx } = setup({

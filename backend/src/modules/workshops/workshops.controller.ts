@@ -27,8 +27,10 @@ import {
   imageUploadOptions,
   MAX_IMAGES_PER_REQUEST,
 } from '../../storage/upload.config.js';
+import { BANKS } from './banks.js';
 import {
   AdminListWorkshopsQueryDto,
+  BankAccountDto,
   CreateCertificateDto,
   CreateWorkshopDto,
   ListWorkshopsQueryDto,
@@ -43,7 +45,7 @@ import { WorkshopsService } from './workshops.service.js';
 export class WorkshopsController {
   constructor(private readonly workshops: WorkshopsService) {}
 
-  // Lưu ý thứ tự: route tĩnh (map, me) phải khai báo trước ':slug'
+  // Lưu ý thứ tự: route tĩnh (map, banks, me) phải khai báo trước ':slug'
 
   @Public()
   @Get()
@@ -55,6 +57,13 @@ export class WorkshopsController {
   @Get('map')
   mapPins() {
     return this.workshops.mapPins();
+  }
+
+  /** Ngân hàng nhận được chuyển khoản qua VietQR. */
+  @Public()
+  @Get('banks')
+  banks() {
+    return BANKS;
   }
 
   @ApiBearerAuth()
@@ -107,6 +116,24 @@ export class WorkshopsController {
     @Param('imageId', ParseUUIDPipe) imageId: string,
   ) {
     return this.workshops.removeImage(userId, imageId);
+  }
+
+  /** Tài khoản nhận chuyển khoản của xưởng, chỉ khách có đơn mới thấy. */
+  @ApiBearerAuth()
+  @Roles(UserRole.ARTISAN)
+  @Put('me/bank-account')
+  setBankAccount(
+    @CurrentUser('id') userId: string,
+    @Body() dto: BankAccountDto,
+  ) {
+    return this.workshops.setBankAccount(userId, dto);
+  }
+
+  @ApiBearerAuth()
+  @Roles(UserRole.ARTISAN)
+  @Delete('me/bank-account')
+  removeBankAccount(@CurrentUser('id') userId: string) {
+    return this.workshops.removeBankAccount(userId);
   }
 
   /** Xưởng bị từ chối sửa hồ sơ xong thì gửi duyệt lại. */

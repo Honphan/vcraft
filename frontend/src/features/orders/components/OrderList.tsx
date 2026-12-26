@@ -4,7 +4,7 @@ import { QueryState } from '@/components/common/QueryState'
 import { StatusBadge } from '@/components/common/StatusBadge'
 import { Button } from '@/components/ui/button'
 import { formatDateTime, formatVnd } from '@/lib/format'
-import { ORDER_STATUS_LABELS, OrderStatus, PAYMENT_STATUS_LABELS } from '@/types/enums'
+import { ORDER_STATUS_LABELS, OrderStatus, PAYMENT_METHOD_LABELS, PAYMENT_STATUS_LABELS } from '@/types/enums'
 import type { OrderListScope } from '../api'
 import { useOrders } from '../hooks'
 
@@ -78,7 +78,9 @@ export function OrderList({ scope, basePath, empty }: OrderListProps) {
                     </div>
                     <div className="text-right">
                       <p className="font-semibold tabular-nums">{formatVnd(o.totalAmount)}</p>
-                      <p className="text-xs text-muted-foreground">{PAYMENT_STATUS_LABELS[o.paymentStatus]}</p>
+                      <p className="text-xs text-muted-foreground">
+                        {PAYMENT_METHOD_LABELS[o.paymentMethod]} · {PAYMENT_STATUS_LABELS[o.paymentStatus]}
+                      </p>
                     </div>
                     <StatusBadge status={o.status} label={ORDER_STATUS_LABELS[o.status]} />
                   </Link>

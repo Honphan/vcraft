@@ -17,6 +17,7 @@ import { LoadError } from '@/components/common/QueryState'
 import { ArtworkThumb } from '@/features/artworks/components/ArtworkThumb'
 import { useArtworksByIds } from '@/features/artworks/hooks'
 import { getStock } from '@/features/artworks/stock'
+import { BankTransferCard } from '@/features/orders/components/BankTransferCard'
 import { CheckoutPanel } from '@/features/orders/components/CheckoutPanel'
 import {
   isUuid,
@@ -25,6 +26,7 @@ import {
 } from '@/features/rfqs/cartToRfq'
 import { useModalDialog } from '@/hooks/useModalDialog'
 import { formatVnd } from '@/lib/format'
+import { cn } from '@/lib/utils'
 import { useAuthStore } from '@/stores/auth.store'
 import { useCartStore, type CartItem } from '@/stores/cart.store'
 import type { Artwork, Order } from '@/types/api'
@@ -118,6 +120,7 @@ function CartDrawerDialog() {
     navigate(`/login?redirect=${encodeURIComponent(from)}`)
   }
 
+  const awaitingTransfer = orders.some((order) => order.bankTransfer)
   const canBuy = !user || user.role === UserRole.BUYER
 
   return (
@@ -160,18 +163,22 @@ function CartDrawerDialog() {
 
         {/* Body */}
         {view === 'success' ? (
-          <div className="flex-1 overflow-y-auto px-6 py-10 text-center">
-            <span className="mx-auto flex size-16 items-center justify-center rounded-full bg-cham-soft text-cham">
-              <CheckCircle2 className="size-8" aria-hidden="true" />
-            </span>
-            <h2 className="mt-4 font-serif text-2xl font-semibold text-foreground">
+          <div className={cn('flex-1 overflow-y-auto text-center', awaitingTransfer ? 'px-5 py-5' : 'px-6 py-10')}>
+            {!awaitingTransfer && (
+              <span className="mx-auto mb-4 flex size-16 items-center justify-center rounded-full bg-cham-soft text-cham">
+                <CheckCircle2 className="size-8" aria-hidden="true" />
+              </span>
+            )}
+            <h2 className="font-serif text-2xl font-semibold text-foreground">
               Cảm ơn {orders[0]?.receiverName ?? 'bạn'}!
             </h2>
             <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
               {orders.length > 1
                 ? `Đã ghi nhận ${orders.length} đơn, mỗi xưởng một đơn.`
                 : 'Đơn đã được ghi nhận.'}{' '}
-              Xưởng sẽ xác nhận trong 24 giờ.
+              {awaitingTransfer
+                ? 'Quét mã dưới đây để chuyển khoản, xưởng sẽ xác nhận sau khi nhận được tiền. Bạn mở lại được mã này trong Đơn hàng của tôi.'
+                : 'Xưởng sẽ xác nhận trong 24 giờ.'}
             </p>
             <ul className="mt-5 space-y-2.5 text-left">
               {orders.map((order) => (
@@ -189,6 +196,11 @@ function CartDrawerDialog() {
                       Mã đơn: {order.orderCode}
                     </span>
                   </Link>
+                  {order.bankTransfer && (
+                    <div className="mt-2.5">
+                      <BankTransferCard order={order} />
+                    </div>
+                  )}
                 </li>
               ))}
             </ul>

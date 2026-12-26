@@ -10,6 +10,7 @@ export const workshopKeys = {
   map: ['workshops', 'map'] as const,
   detail: (slug: string) => ['workshops', 'detail', slug] as const,
   mine: ['workshops', 'mine'] as const,
+  banks: ['banks'] as const,
   admin: (params: object) => ['workshops', 'admin', params] as const,
 }
 
@@ -43,6 +44,11 @@ export const useSaveMyWorkshop = (exists: boolean) =>
 export const useUploadWorkshopImages = () => useWorkshopMutation(workshopsApi.uploadImages)
 export const useRemoveWorkshopImage = () => useWorkshopMutation(workshopsApi.removeImage)
 export const useResubmitWorkshop = () => useWorkshopMutation(() => workshopsApi.resubmit())
+
+export const useBanks = () =>
+  useQuery({ queryKey: workshopKeys.banks, queryFn: workshopsApi.banks, staleTime: Infinity })
+export const useSetBankAccount = () => useWorkshopMutation(workshopsApi.setBankAccount)
+export const useRemoveBankAccount = () => useWorkshopMutation(() => workshopsApi.removeBankAccount())
 
 export const useAddCertificate = () => useWorkshopMutation(workshopsApi.addCertificate)
 export const useRemoveCertificate = () => useWorkshopMutation(workshopsApi.removeCertificate)

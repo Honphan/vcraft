@@ -30,6 +30,7 @@ Mọi đường dẫn bắt đầu bằng `/api`. Dữ liệu gửi và nhận l
 |---|---|---|---|
 | Tác phẩm, xưởng | `images` | 10 | Mọi người |
 | Công đoạn sản xuất | `images` | 6 | Mọi người, khi lô được công khai |
+| Bìa tin tức | `image` | 1 | Mọi người |
 | Chứng nhận | `image` | 1 | Công khai sau khi BQL xác minh |
 | Tham khảo cho RFQ | `image` | 1 | Khách, BQL và xưởng được mời |
 
@@ -91,11 +92,14 @@ Bảng này được sinh tự động từ code. Khi đổi API, chạy `npm ru
 | PATCH | `/api/admin/users/{id}/status` | ADMIN | UpdateUserStatusDto | 200 |
 | GET | `/api/workshops` | Công khai | — | 200 |
 | GET | `/api/workshops/map` | Công khai | — | 200 |
+| GET | `/api/workshops/banks` | Công khai | — | 200 |
 | GET | `/api/workshops/me` | ARTISAN | — | 200 |
 | POST | `/api/workshops/me` | ARTISAN | CreateWorkshopDto | 201 |
 | PATCH | `/api/workshops/me` | ARTISAN | UpdateWorkshopDto | 200 |
 | POST | `/api/workshops/me/images` | ARTISAN | images | 201 |
 | DELETE | `/api/workshops/me/images/{imageId}` | ARTISAN | — | 204 |
+| PUT | `/api/workshops/me/bank-account` | ARTISAN | BankAccountDto | 200 |
+| DELETE | `/api/workshops/me/bank-account` | ARTISAN | — | 200 |
 | POST | `/api/workshops/me/resubmit` | ARTISAN | — | 200 |
 | POST | `/api/workshops/me/certificates` | ARTISAN | CreateCertificateDto | 201 |
 | PUT | `/api/workshops/me/certificates/{certificateId}/image` | ARTISAN | image | 200 |
@@ -159,6 +163,8 @@ Bảng này được sinh tự động từ code. Khi đổi API, chạy `npm ru
 | POST | `/api/admin/news` | ADMIN | CreateNewsDto | 201 |
 | PATCH | `/api/admin/news/{id}` | ADMIN | UpdateNewsDto | 200 |
 | DELETE | `/api/admin/news/{id}` | ADMIN | — | 204 |
+| PUT | `/api/admin/news/{id}/cover` | ADMIN | image | 200 |
+| DELETE | `/api/admin/news/{id}/cover` | ADMIN | — | 200 |
 | GET | `/api/orders/mine` | BUYER | — | 200 |
 | GET | `/api/artisan/orders` | ARTISAN | — | 200 |
 | GET | `/api/orders/{id}` | BUYER, ARTISAN, ADMIN | — | 200 |

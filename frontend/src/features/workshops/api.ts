@@ -1,7 +1,7 @@
 import { api } from '@/lib/api-client'
-import type { Paginated, PaginationParams, Workshop, WorkshopCertificate, WorkshopPin } from '@/types/api'
+import type { Bank, Paginated, PaginationParams, Workshop, WorkshopCertificate, WorkshopPin } from '@/types/api'
 import type { WorkshopApproval } from '@/types/enums'
-import type { CertificateInput, WorkshopProfileInput } from './schemas'
+import type { BankAccountInput, CertificateInput, WorkshopProfileInput } from './schemas'
 
 export const workshopsApi = {
   list: (params: PaginationParams & { visiting?: 'true' | 'false' }) =>
@@ -22,6 +22,10 @@ export const workshopsApi = {
   removeImage: (imageId: string) => api.delete(`/workshops/me/images/${imageId}`),
   /** Gửi duyệt lại sau khi bị từ chối */
   resubmit: () => api.post<Workshop>('/workshops/me/resubmit').then((r) => r.data),
+  banks: () => api.get<Bank[]>('/workshops/banks').then((r) => r.data),
+  setBankAccount: (body: BankAccountInput) =>
+    api.put<Workshop>('/workshops/me/bank-account', body).then((r) => r.data),
+  removeBankAccount: () => api.delete<Workshop>('/workshops/me/bank-account').then((r) => r.data),
   addCertificate: (body: CertificateInput) =>
     api.post<WorkshopCertificate>('/workshops/me/certificates', body).then((r) => r.data),
   setCertificateImage: (id: string, file: File) => {

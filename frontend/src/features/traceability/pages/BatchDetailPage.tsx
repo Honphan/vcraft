@@ -38,11 +38,13 @@ export default function BatchDetailPage() {
   const uploadStepImages = useUploadStepImages(id)
 
   const [expandedStepId, setExpandedStepId] = useState<string | null>(null)
+  const [confirmComplete, setConfirmComplete] = useState(false)
   const [confirmDeleteStepId, setConfirmDeleteStepId] = useState<string | null>(null)
 
   async function handleStatusChange(status: BatchStatus) {
     try {
       await updateBatch.mutateAsync({ status })
+      setConfirmComplete(false)
       toast.success(`Đã chuyển trạng thái lô sang "${LABELS[status]}"`)
     } catch (err) {
       toast.error(getErrorMessage(err))
@@ -94,8 +96,13 @@ export default function BatchDetailPage() {
               <select
                 aria-label="Trạng thái lô sản xuất"
                 value={b.status}
-                disabled={updateBatch.isPending}
-                onChange={(e) => void handleStatusChange(e.target.value as BatchStatus)}
+                disabled={updateBatch.isPending || b.status === BatchStatus.COMPLETED}
+                onChange={(e) => {
+                  const next = e.target.value as BatchStatus
+                  // Hoàn thành sẽ khoá nhật ký nên phải hỏi lại
+                  if (next === BatchStatus.COMPLETED) setConfirmComplete(true)
+                  else void handleStatusChange(next)
+                }}
                 className="h-8 rounded-md border border-input bg-background px-2 text-sm focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none"
               >
                 {BATCH_STATUSES.map((st, i) => (
@@ -125,16 +132,47 @@ export default function BatchDetailPage() {
             )}
           </div>
 
+          {confirmComplete && b.status !== BatchStatus.COMPLETED && (
+            <div role="alert" className="mb-8 space-y-3 rounded-lg border border-hoe bg-hoe/15 p-4 text-sm">
+              {b.steps?.length ? (
+                <p>
+                  <strong>Hoàn thành lô này?</strong> Nhật ký sẽ khoá lại, không thêm, sửa hay xoá công đoạn được nữa.
+                </p>
+              ) : (
+                <p>Cần ghi ít nhất một công đoạn trước khi hoàn thành lô.</p>
+              )}
+              <div className="flex gap-2">
+                {Boolean(b.steps?.length) && (
+                  <Button
+                    size="sm"
+                    disabled={updateBatch.isPending}
+                    onClick={() => void handleStatusChange(BatchStatus.COMPLETED)}
+                  >
+                    Hoàn thành và khoá nhật ký
+                  </Button>
+                )}
+                <Button size="sm" variant="outline" onClick={() => setConfirmComplete(false)}>
+                  Quay lại
+                </Button>
+              </div>
+            </div>
+          )}
+
           <div className="grid gap-10 lg:grid-cols-[1fr_280px]">
             <section>
               <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
                 <h2 className="text-lg font-semibold">Nhật ký công đoạn</h2>
-                <AddStepDialog batchId={b.id} />
+                {b.status === BatchStatus.COMPLETED ? (
+                  <p className="text-sm text-muted-foreground">Lô đã hoàn thành, nhật ký đã khoá</p>
+                ) : (
+                  <AddStepDialog batchId={b.id} />
+                )}
               </div>
 
               <StepTimeline
                 steps={b.steps ?? []}
                 renderStepFooter={(step) => {
+                  if (b.status === BatchStatus.COMPLETED) return null
                   const isUploadOpen = expandedStepId === step.id
                   const isConfirmingDelete = confirmDeleteStepId === step.id
                   const existingImagesCount = step.images?.length ?? 0

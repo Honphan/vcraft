@@ -13,9 +13,35 @@ import { usePageParam } from '@/hooks/usePageParam'
 import { getErrorMessage } from '@/lib/api-client'
 import { formatDate, formatVnd } from '@/lib/format'
 import { cn } from '@/lib/utils'
+import type { Rfq } from '@/types/api'
 import { AllocationStatus, BidStatus, RfqStatus } from '@/types/enums'
 import { BidFormDialog } from '../components/BidFormDialog'
 import { useMyBids, useUpdateAllocationStatus, useWithdrawBid } from '../hooks'
+
+/** Nơi giao và người nhận. Liên hệ của khách chỉ có sau khi khách chọn báo giá của xưởng. */
+function DeliveryInfo({ rfq }: { rfq: Partial<Pick<Rfq, 'deliveryAddress' | 'buyer'>> }) {
+  return (
+    <>
+      <p className="text-sm">
+        <span className="text-muted-foreground">Giao tới:</span>{' '}
+        {rfq.deliveryAddress || 'khách chưa ghi địa chỉ, hãy hỏi lại khi chốt đơn'}
+      </p>
+      {rfq.buyer && (
+        <p className="text-sm">
+          <span className="text-muted-foreground">Khách hàng:</span> {rfq.buyer.fullName}
+          {rfq.buyer.email && (
+            <>
+              {' · '}
+              <a href={`mailto:${rfq.buyer.email}`} className="text-primary hover:underline">
+                {rfq.buyer.email}
+              </a>
+            </>
+          )}
+        </p>
+      )}
+    </>
+  )
+}
 
 const OPEN_FOR_BID_CHANGE: RfqStatus[] = [RfqStatus.SENT, RfqStatus.BIDDING]
 const INVITATIONS_PAGE_SIZE = 20
@@ -136,6 +162,7 @@ export default function InvitationsPage() {
                             {r.requiredDate && ` · cần trước ${formatDate(r.requiredDate)}`}
                             {r.artwork && ` · mẫu "${r.artwork.title}"`}
                           </p>
+                          <DeliveryInfo rfq={r} />
                           {myBid && (
                             <p className="mt-1 flex flex-wrap items-center gap-2 text-sm">
                               <span>
@@ -264,6 +291,13 @@ export default function InvitationsPage() {
                             <StatusBadge status={allocation.status} />
                           </p>
                         )}
+                        {b.rfq?.requiredDate && (
+                          <p className="text-sm">
+                            <span className="text-muted-foreground">Cần hàng trước:</span>{' '}
+                            {formatDate(b.rfq.requiredDate)}
+                          </p>
+                        )}
+                        {b.rfq && b.status === BidStatus.ACCEPTED && <DeliveryInfo rfq={b.rfq} />}
                         {allocation && rfqStatus === RfqStatus.ACCEPTED && (
                           <p className="text-xs text-muted-foreground">
                             Chờ khách hoặc ban quản lý bấm “Bắt đầu sản xuất” để cập nhật tiến độ.

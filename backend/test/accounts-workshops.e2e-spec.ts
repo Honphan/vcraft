@@ -95,7 +95,7 @@ it('khóa chủ xưởng thì ẩn xưởng, tranh và chặn mua, nhưng QR v�
   const batch = await c.db.productionBatch.create({
     data: {
       artworkId: c.artworkId,
-      batchCode: 'QR-' + randomUUID().slice(0, 8),
+      batchCode: 'QR-' + randomUUID().slice(0, 8).toUpperCase(),
       quantity: 1,
       publicVisible: true,
     },
@@ -210,7 +210,33 @@ it('lô chỉ đi tới, tự ghi thời gian, và giữ tranh không bị xóa'
   const started = await update({ status: 'IN_PROGRESS' }).expect(200);
   expect(started.body.startedAt).not.toBeNull();
   expect(started.body.completedAt).toBeNull();
+  // Lô chưa ghi công đoạn nào thì chưa thể gọi là hoàn thành.
+  await update({ status: 'COMPLETED' }).expect(409);
+  const steps = '/batches/' + batch.id + '/steps';
+  const step = {
+    title: 'In tranh',
+    occurredAt: new Date().toISOString(),
+    kind: 'PRINTING',
+  };
+  const { body: first } = await as(c.auth.owner, 'post', steps)
+    .send(step)
+    .expect(201);
   const done = await update({ status: 'COMPLETED' }).expect(200);
+  // Nhật ký khóa lại sau khi hoàn thành, nhưng vẫn ẩn hoặc hiện được trang QR.
+  await as(c.auth.owner, 'post', steps).send(step).expect(409);
+  await as(c.auth.owner, 'patch', steps + '/' + first.id)
+    .send({ title: 'Sửa lại' })
+    .expect(409);
+  await as(c.auth.owner, 'delete', steps + '/' + first.id).expect(409);
+  await as(c.auth.owner, 'post', steps + '/' + first.id + '/images')
+    .attach('images', await png(), 'a.png')
+    .expect(409);
+  await update({ quantity: 6 }).expect(409);
+  await update({ publicVisible: true }).expect(200);
+  await c
+    .api()
+    .get('/api/public/trace/' + batch.batchCode.toLowerCase())
+    .expect(200);
   expect(done.body.startedAt).toBe(started.body.startedAt);
   expect(done.body.completedAt).not.toBeNull();
   await update({ status: 'PLANNED' }).expect(409);

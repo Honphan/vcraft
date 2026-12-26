@@ -38,6 +38,16 @@ import { assertTransition, timestampFieldFor } from './rfq-state-machine.js';
 
 type Tx = Prisma.TransactionClient;
 
+/** Liên hệ của khách, chỉ trả cho BQL và xưởng đã được chọn báo giá. */
+export const buyerContact = {
+  id: true,
+  fullName: true,
+  email: true,
+} satisfies Prisma.UserSelect;
+
+export const isWon = (bid: { status: BidStatus }) =>
+  bid.status === BidStatus.ACCEPTED;
+
 const ineligibleWorkshop =
   'Có xưởng không tồn tại hoặc không đủ điều kiện nhận lời mời';
 
@@ -299,9 +309,12 @@ export class RfqsService {
         { sentAt: { not: null } },
       ],
       status: query.status,
-      id: await searchIds(this.prisma, query.q, Prisma.sql`rfqs t`, [
-        Prisma.sql`t.title`,
-      ]),
+      id: await searchIds(
+        this.prisma,
+        query.q,
+        Prisma.sql`rfqs t JOIN users u ON u.id = t.buyer_id`,
+        [Prisma.sql`t.title`, Prisma.sql`u.full_name`],
+      ),
     };
     const [items, total] = await this.prisma.$transaction([
       this.prisma.rfq.findMany({
@@ -483,6 +496,7 @@ export class RfqsService {
         where,
         include: {
           artwork: { select: { id: true, title: true, slug: true } },
+          buyer: { select: buyerContact },
           bids: {
             where: { workshopId: workshop.id },
             include: { allocation: true },
@@ -494,7 +508,15 @@ export class RfqsService {
       }),
       this.prisma.rfq.count({ where }),
     ]);
-    return paginate(items, total, query.page, query.limit);
+    return paginate(
+      items.map(({ buyer, ...rfq }) => ({
+        ...rfq,
+        buyer: rfq.bids.some(isWon) ? buyer : undefined,
+      })),
+      total,
+      query.page,
+      query.limit,
+    );
   }
 
   // ───────────── Chung ─────────────
@@ -512,7 +534,7 @@ export class RfqsService {
             workshop: { select: { id: true, name: true, slug: true } },
           },
         },
-        buyer: { select: { id: true, fullName: true, email: true } },
+        buyer: { select: buyerContact },
       },
     });
     if (!rfq) throw new NotFoundException('Không tìm thấy yêu cầu báo giá');
@@ -521,8 +543,16 @@ export class RfqsService {
     if (user.role === UserRole.ARTISAN) {
       const workshop = await this.workshops.requireOwnWorkshop(user.id);
       if (rfq.invitations.some((i) => i.workshopId === workshop.id)) {
-        // Nghệ nhân không thấy các xưởng khác được mời và thông tin liên hệ của khách
-        return { ...rfq, invitations: undefined, buyer: undefined };
+        // Không cho thấy các xưởng khác; chỉ xưởng đã được chọn mới thấy liên hệ của khách
+        const bid = await this.prisma.bid.findUnique({
+          where: { rfqId_workshopId: { rfqId: id, workshopId: workshop.id } },
+          select: { status: true },
+        });
+        return {
+          ...rfq,
+          invitations: undefined,
+          buyer: bid && isWon(bid) ? rfq.buyer : undefined,
+        };
       }
     }
     throw new ForbiddenException();

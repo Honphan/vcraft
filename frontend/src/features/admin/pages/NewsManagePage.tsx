@@ -6,6 +6,7 @@ import { Pagination } from '@/components/common/Pagination'
 import { QueryState } from '@/components/common/QueryState'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { newsCoverUrl } from '@/features/news/cover'
 import { useAdminNews, useDeleteNews, useTogglePublishNews } from '@/features/news/hooks'
 import { usePageParam } from '@/hooks/usePageParam'
 import { getErrorMessage } from '@/lib/api-client'
@@ -31,7 +32,15 @@ export default function NewsManagePage() {
             <ul className="divide-y rounded-lg border bg-card">
               {data.items.map((n) => (
                 <li key={n.id} className="flex flex-wrap items-center gap-4 p-4">
-                  <div className="min-w-0 flex-1">
+                  {newsCoverUrl(n, 'thumb') && (
+                    <img
+                      src={newsCoverUrl(n, 'thumb')}
+                      alt=""
+                      loading="lazy"
+                      className="aspect-[16/10] w-24 shrink-0 rounded-md border object-cover"
+                    />
+                  )}
+                  <div className="min-w-0 flex-1 basis-40">
                     <div className="flex flex-wrap items-center gap-2">
                       <p className="font-medium">{n.title}</p>
                       <Badge variant={n.isPublished ? 'secondary' : 'outline'}>

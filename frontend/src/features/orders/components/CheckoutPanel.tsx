@@ -90,6 +90,7 @@ export function CheckoutPanel({ user, items, onBack, onCreateRfq, onDone }: Chec
   }
 
   const groups = preview.data?.checkoutGroups ?? []
+  const codOnly = [...new Set(groups.filter((g) => !g.acceptsBankTransfer).map((g) => g.workshopName))]
   const grandTotal = groups.reduce((sum, g) => sum + Number(g.totalAmount), 0)
   const fieldErrors = formState.errors
 
@@ -261,6 +262,7 @@ export function CheckoutPanel({ user, items, onBack, onCreateRfq, onDone }: Chec
                       <input
                         type="radio"
                         value={method}
+                        disabled={method === PaymentMethod.BANK_TRANSFER && codOnly.length > 0}
                         className="accent-primary"
                         {...register('paymentMethod')}
                       />
@@ -268,7 +270,9 @@ export function CheckoutPanel({ user, items, onBack, onCreateRfq, onDone }: Chec
                     </label>
                   ))}
                   <p className="text-xs text-muted-foreground">
-                    Nếu chuyển khoản: chờ xưởng xác nhận đơn, thông tin nhận tiền sẽ hiện trong trang đơn hàng.
+                    {codOnly.length > 0
+                      ? `${codOnly.join(', ')} chưa nhận chuyển khoản, vui lòng thanh toán khi nhận hàng.`
+                      : 'Nếu chuyển khoản: mã QR và tài khoản của xưởng hiện ngay sau khi đặt mua.'}
                   </p>
                 </fieldset>
               </>

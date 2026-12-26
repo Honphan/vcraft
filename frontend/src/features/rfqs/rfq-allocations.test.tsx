@@ -193,6 +193,43 @@ describe('Luồng RFQ, Báo giá & Phân bổ đơn sỉ', () => {
     })
   })
 
+  it('hiện tổng tiền khi chia sản lượng và cảnh báo xưởng làm không kịp', async () => {
+    const soon = new Date(Date.now() + 11 * 24 * 60 * 60 * 1000)
+    const requiredDate = new Date(Date.UTC(soon.getFullYear(), soon.getMonth(), soon.getDate())).toISOString()
+    vi.spyOn(rfqsApi, 'byId').mockResolvedValue({ ...baseRfq, requiredDate })
+    vi.spyOn(rfqsApi, 'bids').mockResolvedValue(mockBids)
+    renderRfqRoutes(`/buyer/rfqs/${RFQ_ID}`)
+
+    // Cần sau 11 ngày: xưởng 10 ngày kịp, xưởng 12 ngày trễ 1 ngày
+    expect(await screen.findAllByText(/^Trễ/)).toHaveLength(1)
+    expect(screen.getByText('Trễ 1 ngày so với ngày cần hàng')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByLabelText('Chọn báo giá của Xưởng Nguyễn Đăng'))
+    fireEvent.click(screen.getByLabelText('Chọn báo giá của Xưởng Nguyễn Hữu'))
+    // 60 × 200.000 + 40 × 210.000
+    expect(screen.getByText(/20\.400\.000/)).toBeInTheDocument()
+  })
+
+  it('xưởng thấy nơi giao khi chào giá, và liên hệ của khách khi đã được chọn', async () => {
+    const rfq = { ...baseRfq, bids: [] }
+    const won = {
+      ...baseRfq,
+      id: 'rfq-won',
+      title: 'Đơn đã chốt',
+      status: RfqStatus.ACCEPTED,
+      buyer: { id: 'buyer-01', fullName: 'Trần Bưởi', email: 'buoi@test.invalid' },
+      bids: [{ ...mockBids[0], status: BidStatus.ACCEPTED }],
+    }
+    vi.spyOn(rfqsApi, 'invited').mockResolvedValue({
+      items: [rfq, won],
+      meta: { page: 1, limit: 20, total: 2, totalPages: 1 },
+    })
+    renderRfqRoutes('/artisan/invitations')
+    expect(await screen.findAllByText(/Quận Hoàn Kiếm, Hà Nội/)).toHaveLength(2)
+    expect(screen.getAllByText(/Khách hàng:/)).toHaveLength(1)
+    expect(screen.getByRole('link', { name: 'buoi@test.invalid' })).toBeInTheDocument()
+  })
+
   it('Buyer chỉnh sửa lại phân bổ khi RFQ ở trạng thái ACCEPTED trước khi bắt đầu sản xuất', async () => {
     vi.spyOn(rfqsApi, 'byId').mockResolvedValue({
       ...baseRfq,

@@ -14,6 +14,8 @@ export type OrderAction = 'confirm' | 'process' | 'ship' | 'deliver'
 export interface CheckoutGroup {
   workshopId: string
   workshopName: string
+  /** Xưởng đã khai tài khoản nhận tiền */
+  acceptsBankTransfer: boolean
   items: CartItem[]
   subtotal: string
   shippingFee: string

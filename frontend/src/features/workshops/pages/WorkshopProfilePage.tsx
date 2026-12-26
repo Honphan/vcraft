@@ -14,6 +14,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { LocationPickerMap } from '@/features/map/components/LocationPickerMap'
 import { getErrorMessage } from '@/lib/api-client'
 import { WorkshopApproval } from '@/types/enums'
+import { BankAccountCard } from '../components/BankAccountCard'
 import { CertificateManager } from '../components/CertificateManager'
 import {
   useMyWorkshop,
@@ -67,6 +68,7 @@ export default function WorkshopProfilePage() {
           longitude: workshop.longitude ?? '',
           visitingEnabled: workshop.visitingEnabled,
           visitingHours: workshop.visitingHours ?? '',
+          contactPhone: workshop.contactPhone ?? '',
         },
         { keepDirtyValues: true },
       )
@@ -127,6 +129,14 @@ export default function WorkshopProfilePage() {
           <FormField id="address" label="Địa chỉ" error={errors.address?.message}>
             <Input id="address" {...register('address')} />
           </FormField>
+          <FormField
+            id="contactPhone"
+            label="Số điện thoại liên hệ"
+            error={errors.contactPhone?.message}
+            hint="Không hiện công khai. Chỉ khách có đơn hoặc đã chốt báo giá với xưởng mới thấy."
+          >
+            <Input id="contactPhone" type="tel" autoComplete="tel" placeholder="0912 345 678" {...register('contactPhone')} />
+          </FormField>
           <div className="grid gap-4 sm:grid-cols-2">
             <FormField id="latitude" label="Vĩ độ" error={errors.latitude?.message} hint="Ví dụ 21.0546">
               <Input id="latitude" inputMode="decimal" {...register('latitude')} />
@@ -181,6 +191,7 @@ export default function WorkshopProfilePage() {
               <p className="text-sm text-muted-foreground">Tạo hồ sơ xưởng trước rồi tải ảnh lên.</p>
             )}
           </section>
+          {workshop && <BankAccountCard workshop={workshop} />}
           {workshop && <CertificateManager certificates={workshop.certificates ?? []} />}
         </div>
       </div>

@@ -31,6 +31,16 @@ it('BQL thấy yêu cầu đã gửi, không thấy bản nháp', async () => {
     buyer: { fullName: 'buyer' },
     _count: { invitations: 1, bids: 0 },
   });
+  const search = async (q: string) =>
+    (
+      await admin('get', '/api/admin/rfqs?limit=100&q=' + encodeURIComponent(q))
+    ).body.items.map((r: { id: string }) => r.id);
+  await c.db.user.update({
+    where: { id: c.buyerId },
+    data: { fullName: 'Trần Thị Bưởi' },
+  });
+  expect(await search('tran thi buoi')).toEqual([sent]);
+  expect(await search('khong co ai')).toEqual([]);
   for (const token of [c.auth.buyer, c.auth.owner])
     await c
       .api()
@@ -79,6 +89,40 @@ it('BQL phân bổ và bắt đầu sản xuất, chỉ khách xác nhận đã 
     status: 'IN_PRODUCTION',
     bids: [{ allocation: { status: 'IN_PRODUCTION' } }],
   });
+});
+
+it('chỉ mở liên hệ hai bên sau khi khách chọn báo giá', async () => {
+  const { id, bidId } = await c.bidding();
+  const get = async (path: string, token: string) =>
+    (
+      await c
+        .api()
+        .get('/api/' + path)
+        .set('Authorization', token)
+        .expect(200)
+    ).body;
+  const mine = async () => {
+    const invited = await get('rfqs/invited', c.auth.owner);
+    const bids = await get('bids/mine', c.auth.owner);
+    return [
+      (await get('rfqs/' + id, c.auth.owner)).buyer,
+      invited.items.find((r: { id: string }) => r.id === id).buyer,
+      bids.items.find((b: { id: string }) => b.id === bidId).rfq.buyer,
+    ];
+  };
+  const phone = async () =>
+    (await get('rfqs/' + id + '/bids', c.auth.buyer))[0].workshop.contactPhone;
+  expect(await mine()).toEqual([undefined, undefined, undefined]);
+  expect(await phone()).toBeUndefined();
+  await admin('put', '/api/rfqs/' + id + '/selection')
+    .send({ version: 2, items: [{ bidId, allocatedQuantity: 10 }] })
+    .expect(200);
+  for (const buyer of await mine())
+    expect(buyer).toMatchObject({
+      fullName: 'buyer',
+      email: expect.stringContaining('@test.invalid'),
+    });
+  expect(await phone()).toBe('0912345678');
 });
 
 it('chỉ BQL hủy được khi đang sản xuất, bắt buộc ghi lý do', async () => {

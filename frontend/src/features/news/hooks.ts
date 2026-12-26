@@ -34,6 +34,16 @@ export function useUpdateNews() {
   })
 }
 
+/** `file` là ảnh bìa mới, null để bỏ ảnh bìa. */
+export function useSaveNewsCover() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, file }: { id: string; file: File | null }) =>
+      file ? newsApi.setCover(id, file) : newsApi.removeCover(id),
+    onSuccess: () => qc.invalidateQueries({ queryKey: newsKeys.all }),
+  })
+}
+
 export function useDeleteNews() {
   const qc = useQueryClient()
   return useMutation({

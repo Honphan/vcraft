@@ -75,11 +75,17 @@ describe('Tạo yêu cầu báo giá', () => {
     }
     render(page(`/buyer/rfqs/new?items=${ARTWORK_ID}:5,${second}:7`))
     await user.click(await screen.findByRole('radio', { name: /Tách thành 2 yêu cầu/ }))
+    // Giỏ chỉ chứa tối đa 99 bản, đơn sỉ phải nhập được nhiều hơn
+    const quantity = screen.getByRole('spinbutton', { name: 'Số lượng Lợn đàn' })
+    await user.clear(quantity)
+    await user.click(screen.getByRole('button', { name: 'Lưu 2 bản nháp' }))
+    expect(createRfqs).not.toHaveBeenCalled()
+    await user.type(quantity, '500')
     await user.click(screen.getByRole('button', { name: 'Lưu 2 bản nháp' }))
     await waitFor(() => expect(createRfqs).toHaveBeenCalledTimes(1))
     expect(createRfqs.mock.calls[0][0]).toMatchObject([
       { artworkId: ARTWORK_ID, quantity: 5 },
-      { artworkId: second, quantity: 7 },
+      { artworkId: second, quantity: 500, description: expect.stringContaining('× 500 bản') },
     ])
     expect(createRfq).not.toHaveBeenCalled()
   })

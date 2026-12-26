@@ -5,7 +5,7 @@ import { StatusBadge } from '@/components/common/StatusBadge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { getErrorMessage } from '@/lib/api-client'
-import { formatVnd } from '@/lib/format'
+import { formatDate, formatVnd } from '@/lib/format'
 import type { Bid, Rfq } from '@/types/api'
 import { AllocationStatus, BidStatus, RfqStatus } from '@/types/enums'
 import type { RfqAllocationItem } from '../api'
@@ -33,6 +33,16 @@ function parseStrictPositiveInt(raw: string): number | null {
   if (!POSITIVE_INTEGER_RE.test(trimmed)) return null
   const value = Number(trimmed)
   return Number.isSafeInteger(value) && value <= MAX_ALLOCATED_QUANTITY ? value : null
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000
+
+/** Nếu bắt đầu hôm nay thì xưởng làm xong trễ bao nhiêu ngày so với ngày cần hàng. */
+function daysLate(leadDays: number, requiredDate: string | null): number {
+  if (!requiredDate) return 0
+  const now = new Date()
+  const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())
+  return Math.max(0, leadDays - Math.floor((Date.parse(requiredDate.slice(0, 10)) - today) / DAY_MS))
 }
 
 function buildInitialQuantities(
@@ -127,6 +137,8 @@ export function BidAllocationPanel({
 
   const totalAllocated = selectedEntries.reduce((sum, entry) => sum + (entry.parsed ?? 0), 0)
   const remaining = rfq.quantity - totalAllocated
+  const totalCost = selectedEntries.reduce((sum, entry) => sum + Number(entry.bid.unitPrice) * (entry.parsed ?? 0), 0)
+  const showLate = rfq.status === RfqStatus.BIDDING || rfq.status === RfqStatus.ACCEPTED
   const hasInvalid = selectedEntries.some((entry) => !entry.valid)
   const canSubmit =
     canSelect && selectedEntries.length > 0 && !hasInvalid && totalAllocated === rfq.quantity
@@ -204,6 +216,7 @@ export function BidAllocationPanel({
               const isSelected = selectable && b.id in quantities
               const rawQty = quantities[b.id] ?? ''
               const parsedQty = isSelected ? parseStrictPositiveInt(rawQty) : null
+              const late = showLate ? daysLate(b.leadDays, rfq.requiredDate) : 0
               const isRowInvalid = isSelected && (parsedQty === null || parsedQty > b.offeredQuantity)
 
               return (
@@ -222,11 +235,23 @@ export function BidAllocationPanel({
                   )}
                   <td className="p-3">
                     <p className="font-medium">{b.workshop?.name ?? 'Xưởng nghệ nhân'}</p>
+                    {b.workshop?.contactPhone && (
+                      <a href={`tel:${b.workshop.contactPhone}`} className="text-xs text-primary hover:underline">
+                        {b.workshop.contactPhone}
+                      </a>
+                    )}
                     {b.message && <p className="mt-0.5 text-xs text-muted-foreground">{b.message}</p>}
                   </td>
                   <td className="p-3 tabular-nums">{formatVnd(b.unitPrice)}</td>
                   <td className="p-3 tabular-nums">{b.offeredQuantity.toLocaleString('vi-VN')} bản</td>
-                  <td className="p-3">{b.leadDays} ngày</td>
+                  <td className="min-w-36 p-3">
+                    {b.leadDays} ngày
+                    {late > 0 && (
+                      <p className="text-xs font-medium text-destructive">
+                        Trễ {late.toLocaleString('vi-VN')} ngày so với ngày cần hàng
+                      </p>
+                    )}
+                  </td>
                   {canSelect && (
                     <td className="p-3">
                       {isSelected ? (
@@ -244,9 +269,13 @@ export function BidAllocationPanel({
                             onChange={(e) => updateQuantity(b.id, e.target.value)}
                             className="h-8 w-28 tabular-nums"
                           />
-                          {isRowInvalid && (
+                          {isRowInvalid ? (
                             <p className="mt-1 text-xs text-destructive">
                               Nhập số nguyên từ 1 đến {b.offeredQuantity.toLocaleString('vi-VN')}
+                            </p>
+                          ) : (
+                            <p className="mt-1 text-xs text-muted-foreground tabular-nums">
+                              = {formatVnd(Number(b.unitPrice) * (parsedQty ?? 0))}
                             </p>
                           )}
                         </div>
@@ -290,6 +319,14 @@ export function BidAllocationPanel({
                 </span>
               )}
             </p>
+            {selectedEntries.length > 0 && !hasInvalid && (
+              <p>
+                Tổng tiền: <strong className="text-primary tabular-nums">{formatVnd(totalCost)}</strong>
+                {rfq.requiredDate && (
+                  <span className="text-muted-foreground"> · cần hàng trước {formatDate(rfq.requiredDate)}</span>
+                )}
+              </p>
+            )}
             <p className="text-xs text-muted-foreground">
               {isFirstSelection
                 ? 'Chọn một hoặc nhiều xưởng và nhập số lượng nguyên dương sao cho tổng bằng đúng số lượng yêu cầu.'

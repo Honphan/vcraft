@@ -1,0 +1,45 @@
+NGUỒN VÀ GIẤY PHÉP ẢNH XƯỞNG MẪU
+
+Các xưởng mẫu trên vCraft là hư cấu. Ảnh chỉ để minh họa, không chụp tại các xưởng đó
+và tác giả ảnh không liên quan đến dự án. Mọi ảnh đã được thu nhỏ và đổi sang WebP;
+ảnh ghi "đã cắt" còn được cắt bớt khung hình.
+
+Ảnh CC BY-SA sau khi chỉnh vẫn dùng đúng giấy phép CC BY-SA ghi bên cạnh.
+
+phoi-tranh        RG72, CC BY-SA 4.0
+                  https://commons.wikimedia.org/wiki/File:Duonpretaj_seki%C4%9Dantaj_pentra%C4%B5oj_en_vila%C4%9Do_%C4%90%C3%B4ng_H%E1%BB%93_01.jpg
+tranh-tu-binh     RG72, CC BY-SA 4.0
+                  https://commons.wikimedia.org/wiki/File:Pentra%C4%B5oj_en_vila%C4%9Do_%C4%90%C3%B4ng_H%E1%BB%93_01.jpg
+tranh-dong-khung  RG72, CC BY-SA 4.0
+                  https://commons.wikimedia.org/wiki/File:Pentra%C4%B5o_en_la_stilo_Dong_Ho_%22Geedzi%C4%9Do_de_ratoj%22.jpg
+ve-net            RG72, CC BY-SA 4.0, đã cắt
+                  https://commons.wikimedia.org/wiki/File:Kreado_de_pentra%C4%B5o_en_vila%C4%9Do_%C4%90%C3%B4ng_H%E1%BB%93_04.jpg
+ban-in            RG72, CC BY-SA 4.0, đã cắt
+                  https://commons.wikimedia.org/wiki/File:Kreado_de_pentra%C4%B5o_en_vila%C4%9Do_%C4%90%C3%B4ng_H%E1%BB%93_01.jpg
+gian-in-tranh     RG72, CC BY-SA 4.0
+                  https://commons.wikimedia.org/wiki/File:Kreado_de_pentra%C4%B5o_en_vila%C4%9Do_%C4%90%C3%B4ng_H%E1%BB%93_01.jpg
+van-danh-ghen     Hoàng Cầm, CC BY-SA 3.0
+                  https://commons.wikimedia.org/wiki/File:DanhGhen.JPG
+hoa-hoe           Penarc, CC BY-SA 3.0
+                  https://commons.wikimedia.org/wiki/File:Hoahoeno_Styphnolobium.jpg
+chua-but-thap     Jean-Pierre Dalbéra, CC BY 2.0
+                  https://commons.wikimedia.org/wiki/File:Ch%C3%B9a_B%C3%BAt_Th%C3%A1p.jpg
+dam-cuoi-chuot-co Daderot, CC0 (hiện vật Bảo tàng Mỹ thuật Việt Nam)
+                  https://commons.wikimedia.org/wiki/File:Mice%27s_wedding,_Dong_Ho_picture,_paper_-_Vietnam_National_Museum_of_Fine_Arts_-_Hanoi,_Vietnam_-_DSC05290.JPG
+ga-dan-co         Daderot, CC0 (hiện vật Bảo tàng Mỹ thuật Việt Nam)
+                  https://commons.wikimedia.org/wiki/File:Rooster_and_hen,_Dong_Ho_picture,_paper_-_Vietnam_National_Museum_of_Fine_Arts_-_Hanoi,_Vietnam_-_DSC05287.JPG
+ngo-quyen         Tranh dân gian Đông Hồ, phạm vi công cộng
+                  https://commons.wikimedia.org/wiki/File:Ng%C3%B4_Quy%E1%BB%81n_%C4%91%E1%BA%A1i_ph%C3%A1_qu%C3%A2n_Nam_H%C3%A1n_tr%C3%AAn_s%C3%B4ng_B%E1%BA%A1ch_%C4%90%E1%BA%B1ng.jpg
+phu-dong          Tranh dân gian Đông Hồ, phạm vi công cộng
+                  https://commons.wikimedia.org/wiki/File:Tranh_%C4%90%C3%B4ng_H%E1%BB%93_v%E1%BA%BD_Ph%C3%B9_%C4%90%E1%BB%95ng_Thi%C3%AAn_V%C6%B0%C6%A1ng.jpg
+dau-vat           Tranh dân gian Đông Hồ, phạm vi công cộng
+                  https://commons.wikimedia.org/wiki/File:%C4%90%E1%BA%A5u_v%E1%BA%ADt.JPG
+chuot-ruoc-den    Tranh dân gian Đông Hồ, phạm vi công cộng
+                  https://commons.wikimedia.org/wiki/File:Chu%E1%BB%99t_r%C6%B0%E1%BB%9Bc_%C4%91%C3%A8n.JPG
+thay-do-coc       Tranh dân gian Đông Hồ, phạm vi công cộng
+                  https://commons.wikimedia.org/wiki/File:Grenouilles2.jpg
+
+Giấy phép: https://creativecommons.org/licenses/by-sa/4.0/
+           https://creativecommons.org/licenses/by-sa/3.0/
+           https://creativecommons.org/licenses/by/2.0/
+           https://creativecommons.org/publicdomain/zero/1.0/

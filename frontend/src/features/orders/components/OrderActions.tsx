@@ -1,3 +1,4 @@
+import { TriangleAlert } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { FormField } from '@/components/common/FormField'
@@ -41,7 +42,9 @@ export function OrderActions({ order, scope }: { order: Order; scope: OrderScope
   const mustExplain = scope === 'admin'
   const isBank = order.paymentMethod === PaymentMethod.BANK_TRANSFER
   const unpaid = order.paymentStatus === PaymentStatus.UNPAID
-  const waitingMoney = isBank && unpaid && order.status === OrderStatus.CONFIRMED
+  // Đơn chuyển khoản không có bước xác nhận riêng: nhận được tiền là xác nhận đơn
+  const waitingMoney =
+    isBank && unpaid && (order.status === OrderStatus.PENDING || order.status === OrderStatus.CONFIRMED)
   const next = isShop && !waitingMoney ? NEXT_STEP[order.status] : undefined
   const canPay = isShop && unpaid && (isBank ? waitingMoney : order.status === OrderStatus.DELIVERED)
   const canCancel = unpaid && CANCELLABLE[scope].includes(order.status)
@@ -75,7 +78,7 @@ export function OrderActions({ order, scope }: { order: Order; scope: OrderScope
           )}
           {canPay && (
             <Button disabled={busy} onClick={() => setAsking('payment')}>
-              Ghi nhận thanh toán
+              Xác nhận đã nhận tiền
             </Button>
           )}
           {canCancel && (
@@ -104,6 +107,12 @@ export function OrderActions({ order, scope }: { order: Order; scope: OrderScope
           <p className="text-sm">
             Xác nhận xưởng đã nhận đủ <strong>{formatVnd(order.totalAmount)}</strong>? Không sửa lại được sau khi
             ghi nhận.
+            {isBank && (
+              <>
+                {' '}
+                Nội dung chuyển khoản: <strong className="font-mono">{order.orderCode}</strong>.
+              </>
+            )}
           </p>
           {isBank && (
             <FormField id="payment-reference" label="Mã giao dịch ngân hàng">
@@ -138,6 +147,14 @@ export function OrderActions({ order, scope }: { order: Order; scope: OrderScope
             )
           }}
         >
+          {isBank && (
+            <p className="flex gap-2 rounded-md border border-hoe bg-hoe/15 p-3 text-sm">
+              <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+              {scope === 'mine'
+                ? 'Nếu bạn đã chuyển khoản thì đừng huỷ, hãy chờ xưởng xác nhận. Đơn đã huỷ sẽ không yêu cầu hoàn tiền qua hệ thống được.'
+                : 'Khách có thể đã chuyển tiền. Kiểm tra tài khoản trước: nếu đã nhận, hãy xác nhận đã nhận tiền rồi làm thủ tục hoàn tiền thay vì huỷ.'}
+            </p>
+          )}
           <FormField id="cancel-reason" label={mustExplain ? 'Lý do huỷ' : 'Lý do huỷ (không bắt buộc)'}>
             <Input
               id="cancel-reason"

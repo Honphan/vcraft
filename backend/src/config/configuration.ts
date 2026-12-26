@@ -16,11 +16,6 @@ export const configuration = () => {
       refreshSecret: process.env.JWT_REFRESH_SECRET!,
       refreshTtlDays: security.refreshDays,
     },
-    bank: {
-      name: process.env.BANK_NAME?.trim(),
-      accountNumber: process.env.BANK_ACCOUNT_NUMBER?.trim(),
-      accountHolder: process.env.BANK_ACCOUNT_HOLDER?.trim(),
-    },
     upload: {
       dir: process.env.UPLOAD_DIR ?? 'uploads',
       privateDir: process.env.PRIVATE_UPLOAD_DIR?.trim() || 'private-uploads',

@@ -7,15 +7,16 @@ import { StatusBadge } from '@/components/common/StatusBadge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { formatDateTime, formatVnd } from '@/lib/format'
 import { useAuthStore } from '@/stores/auth.store'
-import type { Order } from '@/types/api'
 import {
   ORDER_STATUS_LABELS,
   OrderStatus,
   PAYMENT_METHOD_LABELS,
   PAYMENT_STATUS_LABELS,
+  PaymentMethod,
   UserRole,
 } from '@/types/enums'
 import type { OrderScope } from '../api'
+import { BankTransferCard } from '../components/BankTransferCard'
 import { OrderActions } from '../components/OrderActions'
 import { RefundPanel } from '../components/RefundPanel'
 import { useOrder } from '../hooks'
@@ -32,32 +33,6 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
       <dt className="text-muted-foreground">{label}</dt>
       <dd className="min-w-0 break-words">{children}</dd>
     </div>
-  )
-}
-
-function BankTransfer({ info }: { info: NonNullable<Order['bankTransfer']> }) {
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Chuyển khoản</CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-3 text-sm">
-        <p>{info.instructions}</p>
-        {info.ready && info.bank && (
-          <dl className="space-y-2">
-            <Row label="Ngân hàng">{info.bank.name}</Row>
-            <Row label="Số tài khoản">
-              <span className="font-mono">{info.bank.accountNumber}</span>
-            </Row>
-            <Row label="Chủ tài khoản">{info.bank.accountHolder}</Row>
-            <Row label="Số tiền">{formatVnd(info.amount)}</Row>
-            <Row label="Nội dung">
-              <span className="font-mono break-all">{info.content}</span>
-            </Row>
-          </dl>
-        )}
-      </CardContent>
-    </Card>
   )
 }
 
@@ -85,7 +60,7 @@ export default function OrderDetailPage() {
               description={`Đặt lúc ${formatDateTime(o.createdAt)}`}
               actions={<StatusBadge status={o.status} label={ORDER_STATUS_LABELS[o.status]} />}
             />
-            {o.status === OrderStatus.PENDING && o.expiresAt && (
+            {o.status === OrderStatus.PENDING && o.paymentMethod === PaymentMethod.COD && o.expiresAt && (
               <p className="rounded-md border border-hoe bg-hoe/15 p-3 text-sm">
                 {scope === 'workshop' ? 'Cần xác nhận' : 'Xưởng cần xác nhận'} trước {formatDateTime(o.expiresAt)}, quá hạn đơn
                 tự huỷ.
@@ -97,6 +72,17 @@ export default function OrderDetailPage() {
                 {o.cancelReason ? `: ${o.cancelReason}` : '.'}
               </p>
             )}
+
+            {!isMine && o.bankTransfer?.confirmBy && (
+              <p className="rounded-md border border-hoe bg-hoe/15 p-3 text-sm">
+                {o.bankTransfer.overdue
+                  ? 'Đã hết hạn khách chuyển tiền. '
+                  : `Khách cần chuyển khoản trước ${formatDateTime(o.bankTransfer.payBy)}. `}
+                {scope === 'workshop' ? 'Kiểm tra tài khoản và xác nhận' : 'Xưởng cần xác nhận'} đã nhận tiền trước{' '}
+                {formatDateTime(o.bankTransfer.confirmBy)}, quá hạn đơn tự huỷ.
+              </p>
+            )}
+            {isMine && <BankTransferCard order={o} />}
 
             <OrderActions key={o.status + o.paymentStatus} order={o} scope={scope} />
             <RefundPanel order={o} scope={scope} />
@@ -134,8 +120,6 @@ export default function OrderDetailPage() {
               </CardContent>
             </Card>
 
-            {isMine && o.bankTransfer && <BankTransfer info={o.bankTransfer} />}
-
             <Card>
               <CardHeader>
                 <CardTitle>Giao hàng và thanh toán</CardTitle>
@@ -150,6 +134,13 @@ export default function OrderDetailPage() {
                       <Link to={`/workshops/${o.workshop.slug}`} className="text-primary hover:underline">
                         {o.workshop.name}
                       </Link>
+                    </Row>
+                  )}
+                  {scope !== 'workshop' && o.workshop.contactPhone && (
+                    <Row label="Điện thoại xưởng">
+                      <a href={`tel:${o.workshop.contactPhone}`} className="text-primary hover:underline">
+                        {o.workshop.contactPhone}
+                      </a>
                     </Row>
                   )}
                   <Row label="Người nhận">{o.receiverName}</Row>

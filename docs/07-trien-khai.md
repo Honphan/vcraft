@@ -78,7 +78,6 @@ Khi viết code, đặt trong `backend/.env` (mẫu: [`.env.example`](../backend
 | `RATE_UPLOAD` | Số lần tải ảnh tối đa mỗi phút | 20 |
 | `MAX_UPLOAD_MB` | Dung lượng mỗi ảnh, tối đa 10 | 10 |
 | `STORAGE_DRIVER`, `CLOUDINARY_*` | Nơi lưu ảnh, xem bên dưới | `local` |
-| `BANK_NAME`, `BANK_ACCOUNT_NUMBER`, `BANK_ACCOUNT_HOLDER` | Tài khoản nhận chuyển khoản. Thiếu một biến thì khách không thấy thông tin chuyển khoản | |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Admin đầu tiên | |
 | `SEED_DEMO` | `true` để tạo tài khoản mẫu trên tên miền thật. Ai cũng biết mật khẩu mẫu, chỉ dùng cho bản demo | |
 

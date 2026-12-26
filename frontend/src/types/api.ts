@@ -67,11 +67,22 @@ export interface Workshop {
   approvedAt: string | null
   /** Lý do ban quản lý từ chối, chỉ chủ xưởng và ban quản lý thấy */
   reviewNote?: string | null
+  /** Chỉ có khi xem xưởng của mình, hoặc ban quản lý xem danh sách duyệt */
+  contactPhone?: string | null
+  bankBin?: string | null
+  bankAccountNumber?: string | null
+  bankAccountHolder?: string | null
   createdAt: string
   images?: ImageAsset[]
   certificates?: WorkshopCertificate[]
   owner?: Pick<User, 'fullName'> & Partial<Pick<User, 'id' | 'email' | 'status'>>
   artworks?: Artwork[]
+}
+
+/** Ngân hàng nhận được chuyển khoản qua VietQR */
+export interface Bank {
+  bin: string
+  name: string
 }
 
 export interface WorkshopCertificate {
@@ -189,8 +200,11 @@ export interface Bid {
   message: string | null
   status: BidStatus
   createdAt: string
-  workshop?: Pick<Workshop, 'id' | 'name' | 'slug'>
-  rfq?: Pick<Rfq, 'id' | 'title' | 'quantity' | 'status'>
+  /** Khách chỉ thấy số điện thoại của xưởng đã chọn */
+  workshop?: Pick<Workshop, 'id' | 'name' | 'slug' | 'contactPhone'>
+  /** `buyer` chỉ có khi báo giá của xưởng đã được chọn */
+  rfq?: Pick<Rfq, 'id' | 'title' | 'quantity' | 'status'> &
+    Partial<Pick<Rfq, 'requiredDate' | 'deliveryAddress' | 'buyer'>>
   allocation?: OrderAllocation | null
 }
 
@@ -207,7 +221,7 @@ export interface Order {
   orderCode: string
   buyerId: string
   workshopId: string
-  workshop: Pick<Workshop, 'name' | 'slug'>
+  workshop: Pick<Workshop, 'name' | 'slug' | 'contactPhone'>
   receiverName: string
   receiverPhone: string
   deliveryAddress: string
@@ -223,9 +237,17 @@ export interface Order {
   /** Chỉ có khi đơn chuyển khoản còn chờ tiền */
   bankTransfer: {
     ready: boolean
+    /** Hết hạn chuyển, xưởng chỉ còn đối soát khoản đã nhận */
+    overdue: boolean
     bank: { name: string; accountNumber: string; accountHolder: string } | null
     amount: string
     content: string
+    /** Ảnh VietQR dạng data URL, chỉ có ở trang chi tiết */
+    qr: string | null
+    /** Hạn khách chuyển tiền */
+    payBy: string | null
+    /** Hạn xưởng ghi nhận tiền, sau đó đơn tự huỷ */
+    confirmBy: string | null
     instructions: string
   } | null
   refund: {
@@ -255,6 +277,7 @@ export interface NewsPost {
   slug: string
   title: string
   body: string
+  coverUrl: string | null
   isPublished: boolean
   publishedAt: string | null
   createdAt: string

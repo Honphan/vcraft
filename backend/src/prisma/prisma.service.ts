@@ -16,7 +16,15 @@ export class PrismaService
     super({
       omit: {
         rfq: { referenceImagePublicId: true },
+        newsPost: { coverPublicId: true },
         artworkImage: { cloudinaryPublicId: true },
+        // Chỉ trả khi truy vấn xin rõ, để trang công khai không lộ
+        workshop: {
+          contactPhone: true,
+          bankBin: true,
+          bankAccountNumber: true,
+          bankAccountHolder: true,
+        },
         workshopImage: { cloudinaryPublicId: true },
         productionStepImage: { cloudinaryPublicId: true },
       },

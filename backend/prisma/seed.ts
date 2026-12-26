@@ -238,7 +238,7 @@ async function main() {
   }));
 
   const workshopIds: string[] = [];
-  for (const w of workshops) {
+  for (const [index, w] of workshops.entries()) {
     const owner = await prisma.user.upsert({
       where: { email: w.email },
       update: {},
@@ -271,22 +271,39 @@ async function main() {
     });
     workshopIds.push(workshop.id);
 
+    // Bổ sung cho cả xưởng mẫu đã tạo từ trước, nhưng không ghi đè thông tin xưởng tự khai.
+    // Số tài khoản cố ý không có thật để không ai chuyển nhầm tiền.
+    await prisma.workshop.updateMany({
+      where: { id: workshop.id, contactPhone: null, bankAccountNumber: null },
+      data: {
+        contactPhone: `09${String(index + 1).padStart(8, '0')}`,
+        bankBin: '970436',
+        bankAccountNumber: String(index + 1).padStart(13, '0'),
+        bankAccountHolder: 'TAI KHOAN MAU',
+      },
+    });
+
     // DB seed trước đây chỉ có một câu giới thiệu; xưởng đã tự sửa thì giữ nguyên
     await prisma.workshop.updateMany({
       where: { id: workshop.id, story: { in: w.oldStories } },
       data: { story: w.story },
     });
-    if (!(await prisma.workshopImage.count({ where: { workshopId: workshop.id } })))
-      await prisma.workshopImage.createMany({
-        data: w.images.map(({ url, alt }, sortOrder) => ({
-          url,
-          alt,
-          workshopId: workshop.id,
-          // Khóa riêng của seed: xưởng xóa ảnh mẫu thì không xóa nhầm ảnh dùng chung
-          cloudinaryPublicId: `seed/workshops/${w.slug}/${sortOrder + 1}`,
-          sortOrder,
-        })),
+    const images = w.images.map(({ url, alt }, sortOrder) => ({
+      url,
+      alt,
+      workshopId: workshop.id,
+      // Khóa riêng của seed: xưởng xóa ảnh mẫu thì không xóa nhầm ảnh dùng chung
+      cloudinaryPublicId: `seed/workshops/${w.slug}/${sortOrder + 1}`,
+      sortOrder,
+    }));
+    // Ảnh mẫu đổi chỗ lưu thì DB đã seed đổi theo; ảnh xưởng đã xóa thì không tạo lại
+    for (const { cloudinaryPublicId, url, alt } of images)
+      await prisma.workshopImage.updateMany({
+        where: { cloudinaryPublicId, url: { not: url } },
+        data: { url, alt },
       });
+    if (!(await prisma.workshopImage.count({ where: { workshopId: workshop.id } })))
+      await prisma.workshopImage.createMany({ data: images });
   }
 
   if (!(await prisma.workshopCertificate.count()))
@@ -351,6 +368,11 @@ async function main() {
   ];
   for (const item of artworks) {
     const workshopId = workshopIds[item.workshopIndex];
+    // Ảnh bìa từng nằm trong frontend/public/images, nay ở Cloudinary
+    await prisma.artwork.updateMany({
+      where: { slug: item.slug, coverUrl: { startsWith: '/images/artworks/' } },
+      data: { coverUrl: item.coverUrl },
+    });
     const artwork = await prisma.artwork.upsert({
       where: { slug: item.slug },
       update: {},

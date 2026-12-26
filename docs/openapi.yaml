@@ -331,6 +331,16 @@ paths:
                 type: object
       tags:
         - workshops
+  /api/workshops/banks:
+    get:
+      operationId: WorkshopsController_banks
+      parameters: []
+      responses:
+        '200':
+          description: Thành công
+      summary: Ngân hàng nhận được chuyển khoản qua VietQR.
+      tags:
+        - workshops
   /api/workshops/me:
     get:
       operationId: WorkshopsController_findMine
@@ -477,6 +487,60 @@ paths:
           description: Không có quyền, hoặc cần đổi mật khẩu tạm trước
         '404':
           description: Không tìm thấy tài nguyên trong phạm vi được phép
+        '409':
+          description: Xung đột trạng thái hoặc dữ liệu
+      security:
+        - bearer: []
+      tags:
+        - workshops
+      x-roles:
+        - ARTISAN
+  /api/workshops/me/bank-account:
+    put:
+      operationId: WorkshopsController_setBankAccount
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BankAccountDto'
+      responses:
+        '200':
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          description: Tham số hoặc dữ liệu không hợp lệ
+        '401':
+          description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
+        '403':
+          description: Không có quyền, hoặc cần đổi mật khẩu tạm trước
+        '409':
+          description: Xung đột trạng thái hoặc dữ liệu
+      security:
+        - bearer: []
+      summary: Tài khoản nhận chuyển khoản của xưởng, chỉ khách có đơn mới thấy.
+      tags:
+        - workshops
+      x-roles:
+        - ARTISAN
+    delete:
+      operationId: WorkshopsController_removeBankAccount
+      parameters: []
+      responses:
+        '200':
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                type: object
+        '401':
+          description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
+        '403':
+          description: Không có quyền, hoặc cần đổi mật khẩu tạm trước
         '409':
           description: Xung đột trạng thái hoặc dữ liệu
       security:
@@ -2771,6 +2835,90 @@ paths:
         - admin / news
       x-roles:
         - ADMIN
+  /api/admin/news/{id}/cover:
+    put:
+      operationId: AdminNewsController_setCover
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        description: >-
+          JPEG, PNG hoặc WebP tĩnh, tối đa 10 MiB mỗi ảnh, 400–6000 px mỗi chiều
+          và tối đa 20 MP.
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - image
+              additionalProperties: false
+              properties:
+                image:
+                  type: string
+                  format: binary
+      responses:
+        '200':
+          description: Thành công
+        '400':
+          description: Tham số hoặc dữ liệu không hợp lệ
+        '401':
+          description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
+        '403':
+          description: Không có quyền, hoặc cần đổi mật khẩu tạm trước
+        '404':
+          description: Không tìm thấy tài nguyên trong phạm vi được phép
+        '409':
+          description: Xung đột trạng thái hoặc dữ liệu
+        '413':
+          description: Ảnh vượt giới hạn dung lượng
+        '415':
+          description: Định dạng hoặc MIME không hợp lệ
+        '422':
+          description: Không giải mã được ảnh
+        '429':
+          description: Quá nhiều yêu cầu. Thử lại sau số giây trong Retry-After.
+        '502':
+          description: Cloudinary từ chối upload
+        '503':
+          description: Chưa cấu hình kho ảnh riêng tư
+      security:
+        - bearer: []
+      summary: Thêm hoặc thay ảnh bìa.
+      tags:
+        - admin / news
+      x-roles:
+        - ADMIN
+    delete:
+      operationId: AdminNewsController_removeCover
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Thành công
+        '400':
+          description: Tham số hoặc dữ liệu không hợp lệ
+        '401':
+          description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
+        '403':
+          description: Không có quyền, hoặc cần đổi mật khẩu tạm trước
+        '404':
+          description: Không tìm thấy tài nguyên trong phạm vi được phép
+        '409':
+          description: Xung đột trạng thái hoặc dữ liệu
+      security:
+        - bearer: []
+      tags:
+        - admin / news
+      x-roles:
+        - ADMIN
   /api/orders/mine:
     get:
       operationId: OrdersController_listMine
@@ -3554,6 +3702,9 @@ components:
         visitingHours:
           type: string
           maxLength: 200
+        contactPhone:
+          type: string
+          description: Chỉ khách có đơn hoặc đã chốt báo giá với xưởng mới thấy
       required:
         - name
       additionalProperties: false
@@ -3580,6 +3731,62 @@ components:
         visitingHours:
           type: string
           maxLength: 200
+        contactPhone:
+          type: string
+          description: Chỉ khách có đơn hoặc đã chốt báo giá với xưởng mới thấy
+      additionalProperties: false
+    BankAccountDto:
+      type: object
+      properties:
+        bankBin:
+          type: string
+          description: Mã NAPAS của ngân hàng, lấy từ GET /workshops/banks
+          enum:
+            - '970425'
+            - '970416'
+            - '970405'
+            - '970409'
+            - '970438'
+            - '970418'
+            - '970454'
+            - '546034'
+            - '970446'
+            - '970431'
+            - '970437'
+            - '970452'
+            - '970449'
+            - '970422'
+            - '970426'
+            - '970428'
+            - '970419'
+            - '970448'
+            - '970430'
+            - '970412'
+            - '970403'
+            - '970400'
+            - '970429'
+            - '970440'
+            - '970443'
+            - '970424'
+            - '970407'
+            - '963388'
+            - '970423'
+            - '970441'
+            - '970427'
+            - '970433'
+            - '970436'
+            - '970415'
+            - '970432'
+        accountNumber:
+          type: string
+          pattern: ^[0-9A-Z]{6,19}$
+        accountHolder:
+          type: string
+          pattern: ^[A-Z0-9][A-Z0-9 .,&'()/-]{1,99}$
+      required:
+        - bankBin
+        - accountNumber
+        - accountHolder
       additionalProperties: false
     CreateCertificateDto:
       type: object

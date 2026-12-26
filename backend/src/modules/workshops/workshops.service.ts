@@ -15,6 +15,7 @@ import { PrismaService } from '../../prisma/prisma.service.js';
 import { ImageProcessingService } from '../../storage/image-processing.service.js';
 import type {
   AdminListWorkshopsQueryDto,
+  BankAccountDto,
   CreateCertificateDto,
   CreateWorkshopDto,
   ListWorkshopsQueryDto,
@@ -28,6 +29,14 @@ const MAX_CERTIFICATES = 10;
 const internalFields = {
   approvedById: true,
   reviewNote: true,
+} satisfies Prisma.WorkshopOmit;
+
+/** PrismaService ẩn sẵn các trường này; chỉ chủ xưởng xin lại đủ. */
+const ownerOnlyFields = {
+  contactPhone: false,
+  bankBin: false,
+  bankAccountNumber: false,
+  bankAccountHolder: false,
 } satisfies Prisma.WorkshopOmit;
 
 const certificateSelect = {
@@ -150,6 +159,7 @@ export class WorkshopsService {
   findMine(ownerId: string) {
     return this.prisma.workshop.findUnique({
       where: { ownerId },
+      omit: ownerOnlyFields,
       include: {
         images: { orderBy: { sortOrder: 'asc' } },
         certificates: ownCertificates,
@@ -172,6 +182,49 @@ export class WorkshopsService {
       where: { id: workshop.id },
       data: dto,
     });
+  }
+
+  async setBankAccount(ownerId: string, dto: BankAccountDto) {
+    const { id } = await this.requireOwnWorkshop(ownerId);
+    await this.prisma.workshop.update({
+      where: { id },
+      data: {
+        bankBin: dto.bankBin,
+        bankAccountNumber: dto.accountNumber,
+        bankAccountHolder: dto.accountHolder,
+      },
+    });
+    return this.findMine(ownerId);
+  }
+
+  /** Không gỡ khi còn khách đang chờ chuyển tiền vào tài khoản này. */
+  async removeBankAccount(ownerId: string) {
+    const { id } = await this.requireOwnWorkshop(ownerId);
+    await this.prisma.$transaction(async (tx) => {
+      // Cùng khóa với checkout, nên không có đơn mới chen vào giữa.
+      await tx.$queryRaw`SELECT id FROM workshops WHERE id=${id}::uuid FOR UPDATE`;
+      const waiting = await tx.order.count({
+        where: {
+          workshopId: id,
+          paymentMethod: 'BANK_TRANSFER',
+          paymentStatus: 'UNPAID',
+          status: { in: ['PENDING', 'CONFIRMED'] },
+        },
+      });
+      if (waiting)
+        throw new ConflictException(
+          `Còn ${waiting} đơn chuyển khoản chưa thanh toán, hãy xử lý xong trước khi gỡ tài khoản`,
+        );
+      await tx.workshop.update({
+        where: { id },
+        data: {
+          bankBin: null,
+          bankAccountNumber: null,
+          bankAccountHolder: null,
+        },
+      });
+    });
+    return this.findMine(ownerId);
   }
 
   async resubmit(ownerId: string) {
@@ -319,6 +372,7 @@ export class WorkshopsService {
     const [items, total] = await this.prisma.$transaction([
       this.prisma.workshop.findMany({
         where,
+        omit: { contactPhone: false },
         include: {
           owner: {
             select: { id: true, email: true, fullName: true, status: true },

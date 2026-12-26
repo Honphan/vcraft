@@ -87,7 +87,7 @@ describe('Lô sản xuất & Nhật ký công đoạn (Artisan)', () => {
     vi.restoreAllMocks()
   })
 
-  it('cho phép tạo lô mới từ BatchListPage, chuẩn hoá mã lô in hoa và điều hướng sang trang chi tiết', async () => {
+  it('cho phép tạo lô mới từ BatchListPage, không hỏi mã lô và điều hướng sang trang chi tiết', async () => {
     vi.spyOn(traceabilityApi, 'mine').mockResolvedValue({ items: [mockBatch], meta: { page: 1, limit: 20, total: 1, totalPages: 1 } })
     vi.spyOn(artworksApi, 'mine').mockResolvedValue({ items: [mockArtwork], meta: { page: 1, limit: 20, total: 1, totalPages: 1 } })
     const createSpy = vi.spyOn(traceabilityApi, 'create').mockResolvedValue({
@@ -119,10 +119,10 @@ describe('Lô sản xuất & Nhật ký công đoạn (Artisan)', () => {
     expect(await screen.findByText(/Vui lòng chọn tác phẩm/i)).toBeInTheDocument()
     expect(createSpy).not.toHaveBeenCalled()
 
-    // Chọn tác phẩm, nhập số lượng và mã lô chữ thường để kiểm tra chuẩn hoá
+    // Mã lô do hệ thống tự cấp nên form không có ô nhập
+    expect(screen.queryByLabelText(/Mã lô/i)).not.toBeInTheDocument()
     fireEvent.change(screen.getByLabelText(/Tác phẩm/i), { target: { value: ARTWORK_ID } })
     fireEvent.change(screen.getByLabelText(/Số lượng bản in/i), { target: { value: '25' } })
-    fireEvent.change(screen.getByLabelText(/Mã lô/i), { target: { value: 'dh-2026-01' } })
 
     fireEvent.click(screen.getByRole('button', { name: /Tạo lô sản xuất/i }))
 
@@ -130,7 +130,6 @@ describe('Lô sản xuất & Nhật ký công đoạn (Artisan)', () => {
       expect(createSpy).toHaveBeenCalledWith({
         artworkId: ARTWORK_ID,
         quantity: 25,
-        batchCode: 'DH-2026-01',
         publicVisible: true,
       })
     })
@@ -231,6 +230,25 @@ describe('Lô sản xuất & Nhật ký công đoạn (Artisan)', () => {
     await waitFor(() => {
       expect(removeStepSpy).toHaveBeenCalledWith(BATCH_ID, STEP_ID)
     })
+  })
+
+  it('hỏi lại trước khi hoàn thành lô, và khoá nhật ký sau đó', async () => {
+    const byId = vi.spyOn(traceabilityApi, 'byId').mockResolvedValue(mockBatch)
+    vi.spyOn(traceabilityApi, 'qrObjectUrl').mockResolvedValue('blob:qr')
+    const update = vi.spyOn(traceabilityApi, 'update').mockResolvedValue(mockBatch)
+    renderBatchesApp(`/artisan/batches/${BATCH_ID}`)
+
+    fireEvent.change(await screen.findByLabelText('Trạng thái lô sản xuất'), {
+      target: { value: BatchStatus.COMPLETED },
+    })
+    expect(update).not.toHaveBeenCalled()
+    byId.mockResolvedValue({ ...mockBatch, status: BatchStatus.COMPLETED })
+    fireEvent.click(screen.getByRole('button', { name: 'Hoàn thành và khoá nhật ký' }))
+    await waitFor(() => expect(update).toHaveBeenCalledWith(BATCH_ID, { status: BatchStatus.COMPLETED }))
+
+    expect(await screen.findByText(/nhật ký đã khoá/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Xoá công đoạn/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Thêm công đoạn/ })).not.toBeInTheDocument()
   })
 
   it('chặn tải quá 6 ảnh minh chứng cho một công đoạn và trừ đi số ảnh đã có sẵn', async () => {
