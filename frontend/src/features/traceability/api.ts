@@ -5,7 +5,6 @@ import type { BatchStatus, StepKind } from '@/types/enums'
 export interface CreateBatchInput {
   artworkId: string
   quantity: number
-  batchCode?: string
   publicVisible?: boolean
 }
 

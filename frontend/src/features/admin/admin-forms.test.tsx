@@ -13,6 +13,7 @@ const mockPost: NewsPost = {
   slug: 'lich-hoi-lang-tranh-dong-ho',
   title: 'Lịch hội làng tranh Đông Hồ',
   body: 'Hội làng mở cửa từ mùng 14 tháng 3 âm lịch tại đình làng Đông Hồ.',
+  coverUrl: null,
   isPublished: true,
   publishedAt: '2026-12-10T00:00:00Z',
   createdAt: '2026-12-09T00:00:00Z',
@@ -110,6 +111,71 @@ describe('Quản trị Ban quản lý (Tin tức & Tài khoản)', () => {
     fireEvent.click(await screen.findByRole('button', { name: /Xác nhận xoá/i }))
     await waitFor(() => {
       expect(removeSpy).toHaveBeenCalledWith(mockPost.id)
+    })
+  })
+
+  describe('ảnh bìa bài tin', () => {
+    const cover = new File(['anh'], 'bia.webp', { type: 'image/webp' })
+    const pickCover = () =>
+      fireEvent.change(document.querySelector('input[type="file"]')!, { target: { files: [cover] } })
+
+    beforeEach(() => {
+      vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:cover')
+      vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined)
+    })
+
+    function mockList(post: NewsPost) {
+      vi.spyOn(newsApi, 'adminList').mockResolvedValue({
+        items: [post],
+        meta: { page: 1, limit: 20, total: 1, totalPages: 1 },
+      })
+    }
+
+    it('soạn tin kèm ảnh bìa, tải ảnh lỗi vẫn đóng hộp thoại để không tạo bài trùng', async () => {
+      mockList(mockPost)
+      const createSpy = vi.spyOn(newsApi, 'create').mockResolvedValue({ ...mockPost, id: 'tin-moi' })
+      const coverSpy = vi.spyOn(newsApi, 'setCover').mockRejectedValue(new Error('offline'))
+
+      renderAdminPage('/admin/news')
+      fireEvent.click(await screen.findByRole('button', { name: /Soạn tin mới/i }))
+      fireEvent.change(screen.getByLabelText(/Tiêu đề bài tin/i), { target: { value: 'Tin có ảnh bìa' } })
+      fireEvent.change(screen.getByLabelText(/Nội dung/i), { target: { value: 'Nội dung đủ mười ký tự' } })
+      pickCover()
+      expect(screen.getByAltText('bia.webp')).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: /Lưu bài tin/i }))
+
+      await waitFor(() => expect(coverSpy).toHaveBeenCalledWith('tin-moi', cover))
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+      expect(createSpy).toHaveBeenCalledTimes(1)
+    })
+
+    it('sửa bài: bỏ ảnh bìa đang có', async () => {
+      mockList({ ...mockPost, coverUrl: '/uploads/news/1/a-large.webp' })
+      vi.spyOn(newsApi, 'update').mockResolvedValue(mockPost)
+      const removeSpy = vi.spyOn(newsApi, 'removeCover').mockResolvedValue(mockPost)
+
+      renderAdminPage('/admin/news')
+      fireEvent.click(await screen.findByRole('button', { name: /^Sửa$/i }))
+      expect(screen.getByAltText('Ảnh bìa hiện tại')).toHaveAttribute('src', '/uploads/news/1/a-thumb.webp')
+      fireEvent.click(screen.getByRole('button', { name: 'Bỏ ảnh bìa' }))
+      fireEvent.click(screen.getByRole('button', { name: /Lưu thay đổi/i }))
+
+      await waitFor(() => expect(removeSpy).toHaveBeenCalledWith(mockPost.id))
+    })
+
+    it('sửa bài: tải ảnh lỗi thì giữ hộp thoại để thử lại', async () => {
+      mockList(mockPost)
+      vi.spyOn(newsApi, 'update').mockResolvedValue(mockPost)
+      const coverSpy = vi.spyOn(newsApi, 'setCover').mockRejectedValue(new Error('offline'))
+
+      renderAdminPage('/admin/news')
+      fireEvent.click(await screen.findByRole('button', { name: /^Sửa$/i }))
+      pickCover()
+      fireEvent.click(screen.getByRole('button', { name: /Lưu thay đổi/i }))
+
+      await waitFor(() => expect(coverSpy).toHaveBeenCalledWith(mockPost.id, cover))
+      await waitFor(() => expect(screen.getByRole('button', { name: /Lưu thay đổi/i })).toBeEnabled())
+      expect(screen.getByAltText('bia.webp')).toBeInTheDocument()
     })
   })
 

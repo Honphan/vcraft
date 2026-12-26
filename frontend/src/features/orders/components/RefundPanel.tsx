@@ -44,8 +44,10 @@ function ResolveRefund({ order, refund }: { order: Order; refund: Refund }) {
       }}
     >
       <p>
-        Chuyển trả khách đủ <strong>{formatVnd(order.totalAmount)}</strong> trước, rồi ghi lại mã giao dịch. Đơn sẽ bị
-        huỷ và tranh được cộng trả tồn kho.
+        Tiền của đơn này do xưởng giữ. Yêu cầu {order.workshop.name}
+        {order.workshop.contactPhone && ` (${order.workshop.contactPhone})`} chuyển trả {order.receiverName} (
+        {order.receiverPhone}) đủ <strong>{formatVnd(order.totalAmount)}</strong> trước, rồi ghi lại mã giao dịch xưởng
+        báo. Đơn sẽ bị huỷ và tranh được cộng trả tồn kho.
       </p>
       <FormField id="refund-reference" label="Mã giao dịch hoàn tiền">
         <Input
@@ -110,6 +112,12 @@ export function RefundPanel({ order, scope }: { order: Order; scope: OrderScope 
           {refund.amount && <p>Số tiền đã hoàn: {formatVnd(refund.amount)}</p>}
         </div>
       )}
+      {scope === 'workshop' && refund?.status === 'PENDING' && (
+        <p>
+          Nếu ban quản lý đồng ý, xưởng chuyển trả {order.receiverName} ({order.receiverPhone}) đủ{' '}
+          <strong>{formatVnd(order.totalAmount)}</strong> rồi báo mã giao dịch cho ban quản lý.
+        </p>
+      )}
       {scope === 'admin' && refund?.status === 'PENDING' && <ResolveRefund order={order} refund={refund} />}
       {canRequest && (
         <ConfirmDialog
@@ -119,7 +127,7 @@ export function RefundPanel({ order, scope }: { order: Order; scope: OrderScope 
             </Button>
           }
           title="Yêu cầu hoàn tiền?"
-          description={`Ban quản lý sẽ xem xét và hoàn ${formatVnd(order.totalAmount)}. Trong lúc chờ, đơn tạm dừng xử lý.`}
+          description={`Ban quản lý sẽ xem xét. Nếu đồng ý, xưởng chuyển trả bạn ${formatVnd(order.totalAmount)}. Trong lúc chờ, đơn tạm dừng xử lý.`}
           reason={{ label: 'Lý do', required: true }}
           confirmLabel="Gửi yêu cầu"
           destructive={false}

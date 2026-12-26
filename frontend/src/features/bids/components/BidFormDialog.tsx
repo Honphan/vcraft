@@ -17,6 +17,7 @@ import {
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { getErrorMessage } from '@/lib/api-client'
+import { formatDate } from '@/lib/format'
 import type { Bid, Rfq } from '@/types/api'
 import { useSubmitBid } from '../hooks'
 import { bidSchema, type BidFormValues, type BidInput } from '../schemas'
@@ -88,6 +89,8 @@ export function BidFormDialog({
           <DialogTitle>{triggerLabel}</DialogTitle>
           <DialogDescription>
             {rfq.title} · {rfq.quantity.toLocaleString('vi-VN')} bản
+            {rfq.requiredDate && ` · cần trước ${formatDate(rfq.requiredDate)}`}
+            {rfq.deliveryAddress && ` · giao tới ${rfq.deliveryAddress}`}
           </DialogDescription>
         </DialogHeader>
         <form id="bid-form" onSubmit={onSubmit} className="grid gap-4" noValidate>

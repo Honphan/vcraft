@@ -11,18 +11,44 @@ import {
   type RefundDecision,
 } from './api'
 
+const POLL_MS = 60_000
+
 export const orderKeys = {
   all: ['orders'] as const,
   preview: (items: CartItem[]) => ['orders', 'preview', items] as const,
   list: (scope: OrderListScope, params: object) => ['orders', 'list', scope, params] as const,
+  count: (status: OrderStatus) => ['orders', 'count', status] as const,
   detail: (id: string) => ['orders', 'detail', id] as const,
 }
 
 export const useOrders = (scope: OrderListScope, params: OrderListParams) =>
-  useQuery({ queryKey: orderKeys.list(scope, params), queryFn: () => ordersApi.list(scope, params) })
+  useQuery({
+    queryKey: orderKeys.list(scope, params),
+    queryFn: () => ordersApi.list(scope, params),
+    refetchOnWindowFocus: 'always',
+    // Đơn quá hạn tự huỷ, nên danh sách của xưởng phải tự cập nhật
+    refetchInterval: scope === 'workshop' ? POLL_MS : false,
+  })
+
+/** Số đơn của xưởng ở một trạng thái, tự cập nhật mỗi phút. */
+export const useWorkshopOrderCount = (status: OrderStatus) =>
+  useQuery({
+    queryKey: orderKeys.count(status),
+    queryFn: () => ordersApi.list('workshop', { limit: 1, status }).then((data) => data.meta.total),
+    refetchOnWindowFocus: 'always',
+    // Chưa có hồ sơ xưởng thì API trả 404, không cần hỏi lại mỗi phút
+    refetchInterval: (query) => (query.state.status === 'error' ? false : POLL_MS),
+  })
 
 export const useOrder = (id: string) =>
-  useQuery({ queryKey: orderKeys.detail(id), queryFn: () => ordersApi.byId(id), enabled: Boolean(id) })
+  useQuery({
+    queryKey: orderKeys.detail(id),
+    queryFn: () => ordersApi.byId(id),
+    enabled: Boolean(id),
+    refetchOnWindowFocus: 'always',
+    // Khách vừa chuyển khoản để mở trang chờ xưởng xác nhận
+    refetchInterval: (query) => (query.state.data?.bankTransfer ? POLL_MS : false),
+  })
 
 /** Giá, phí vận chuyển và tồn kho do backend tính; giỏ hàng không tự cộng. */
 export const useOrderPreview = (items: CartItem[], enabled: boolean) =>

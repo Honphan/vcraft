@@ -123,7 +123,7 @@ export default function WorkshopListPage() {
             onClick={() => setFilter('visiting', 'true')}
             className="stamp-filter-btn px-4 text-sm font-medium"
           >
-            Đang mở cửa đón khách
+            Đón khách tham quan
           </button>
         </div>
 
@@ -161,10 +161,10 @@ export default function WorkshopListPage() {
                     )}
                     <div className="absolute top-3 left-3 flex flex-wrap gap-2">
                       {w.visitingEnabled ? (
-                        <Badge className="bg-cham text-diep">Đang mở cửa</Badge>
+                        <Badge className="bg-cham text-diep">Đón khách tham quan</Badge>
                       ) : (
                         <Badge variant="secondary" className="bg-card/90 text-ink-brown backdrop-blur-xs">
-                          Hẹn lịch trước
+                          Chưa đón khách
                         </Badge>
                       )}
                     </div>

@@ -14,6 +14,7 @@ import {
 import type { ComponentType } from 'react'
 import { createBrowserRouter } from 'react-router-dom'
 import { AppLoading } from '@/components/common/AppLoading'
+import { PendingOrdersBadge } from '@/features/orders/components/PendingOrdersBadge'
 import { DashboardLayout, type DashboardNavItem } from '@/layouts/DashboardLayout'
 import { PublicLayout } from '@/layouts/PublicLayout'
 import { RequireRole } from '@/routes/RequireRole'
@@ -29,7 +30,7 @@ const artisanNav: DashboardNavItem[] = [
   { to: '/artisan/profile', label: 'Hồ sơ xưởng', icon: Building2 },
   { to: '/artisan/artworks', label: 'Tác phẩm', icon: Image },
   { to: '/artisan/batches', label: 'Lô sản xuất & QR', icon: QrCode },
-  { to: '/artisan/orders', label: 'Đơn bán lẻ', icon: ShoppingBag },
+  { to: '/artisan/orders', label: 'Đơn bán lẻ', icon: ShoppingBag, badge: PendingOrdersBadge },
   { to: '/artisan/invitations', label: 'Yêu cầu báo giá', icon: ClipboardList },
 ]
 

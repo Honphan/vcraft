@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { ArrowRight, Calendar, Clock, MapPin, QrCode, Send } from 'lucide-react'
 import { QueryState } from '@/components/common/QueryState'
 import { NEWS_EXTRA_BY_SLUG } from '@/data/editorial'
+import { newsCoverUrl } from '@/features/news/cover'
 import { formatDate } from '@/lib/format'
 import type { NewsPost, Paginated } from '@/types/api'
 import { siteImage } from '@/lib/siteImage'
@@ -66,7 +67,7 @@ export function NewsAndRfqSection({ query }: { query: UseQueryResult<Paginated<N
                   className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center"
                 >
                       <img
-                        src={extra?.coverUrl ?? siteImage('craft/workshop-courtyard.webp')}
+                        src={newsCoverUrl(post, 'medium') ?? siteImage('craft/workshop-courtyard.webp')}
                         alt={post.title}
                         width={160}
                         height={110}

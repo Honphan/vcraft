@@ -23,7 +23,7 @@ export default function TraceLookupPage() {
         className="mt-8 space-y-2"
         onSubmit={(e) => {
           e.preventDefault()
-          const code = batchCode.trim()
+          const code = batchCode.trim().toUpperCase()
           if (code) navigate(`/trace/${encodeURIComponent(code)}`)
         }}
       >

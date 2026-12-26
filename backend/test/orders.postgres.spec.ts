@@ -186,6 +186,9 @@ describe.skipIf(!databaseUrl)(
           slug: `orders-test-${workshopId}`,
           name: 'Checkout test workshop',
           approvalStatus: 'APPROVED',
+          bankBin: '970436',
+          bankAccountNumber: '001234',
+          bankAccountHolder: 'TEST ONLY',
         },
       });
       await clients[0].artwork.createMany({
@@ -1553,7 +1556,7 @@ describe.skipIf(!databaseUrl)(
         const payment = { receivedAmount: '1200000.00' };
         for (const [i, order] of [cod, bank].entries()) {
           const id = order.body.id;
-          await action(i, id, 'confirm').expect(200);
+          await action(i, id, 'confirm').expect(i === 0 ? 200 : 409);
           if (i === 1) {
             await action(i, id, 'process').expect(409);
             const data = { ...payment, reference: 'transfer-' + id };
@@ -1826,7 +1829,6 @@ describe.skipIf(!databaseUrl)(
     it('accepts one bank reference for one order only, even concurrently', async () => {
       const owner = fixture.artisanId;
       const ids = [await fresh(true, 'ref-1'), await fresh(true, 'ref-2')];
-      for (const id of ids) await services[0].advance(owner, id, 'confirm');
       const results = await Promise.allSettled(
         ids.map((id, i) => services[i].confirmPayment(owner, id, payment)),
       );
@@ -1886,7 +1888,6 @@ describe.skipIf(!databaseUrl)(
     it('records one receipt for two transfers, reconciles after restart and validates replay', async () => {
       const owner = fixture.artisanId;
       const id = await fresh(true);
-      await services[0].advance(owner, id, 'confirm');
       await expect(
         services[0].advance(owner, id, 'process'),
       ).rejects.toBeInstanceOf(ConflictException);
@@ -1948,8 +1949,7 @@ describe.skipIf(!databaseUrl)(
           await clients[0].order.findUniqueOrThrow({ where: { id } })
         ).status;
         for (const step of ['confirm', 'process', 'ship', 'deliver'] as const) {
-          if (step === action || (action === 'payment' && step === 'process'))
-            break;
+          if (step === action || action === 'payment') break;
           expectedStatus = (await services[0].advance(owner, id, step)).status;
         }
         const results = await overlapAtWorkshop(
@@ -1988,7 +1988,6 @@ describe.skipIf(!databaseUrl)(
     it('keeps a transfer unpaid if receipt storage fails and allows a clean retry', async () => {
       const id = await fresh(true);
       const owner = fixture.artisanId;
-      await services[0].advance(owner, id, 'confirm');
       class UnavailableReceipts extends PaymentReceipts {
         override async prepare(): Promise<void> {
           throw new Error('Storage unavailable');
@@ -2099,10 +2098,9 @@ describe.skipIf(!databaseUrl)(
       expect(await stock()).toEqual([5, 5]);
     });
 
-    it('expires confirmed unpaid transfers, rejects late payment and restores stock once', async () => {
+    it('expires unpaid transfers, rejects late payment and restores stock once', async () => {
       const id = await fresh(true);
       const owner = fixture.artisanId;
-      await services[0].advance(owner, id, 'confirm');
       const worker = new OrderExpiryService(
         clients[0] as PrismaService,
         services[0],
@@ -2129,7 +2127,6 @@ describe.skipIf(!databaseUrl)(
     });
     it('accepts a transfer confirmation during the grace period', async () => {
       const id = await fresh(true);
-      await services[0].advance(fixture.artisanId, id, 'confirm');
       await clients[0].order.update({
         where: { id },
         data: { expiresAt: new Date(Date.now() - 1000) },
@@ -2151,7 +2148,6 @@ describe.skipIf(!databaseUrl)(
     });
     it('keeps a confirmed transfer paid before expiry', async () => {
       const id = await fresh(true);
-      await services[0].advance(fixture.artisanId, id, 'confirm');
       await services[0].confirmPayment(fixture.artisanId, id, payment);
       await clients[0].order.update({
         where: { id },

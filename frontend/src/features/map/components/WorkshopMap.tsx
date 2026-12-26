@@ -38,7 +38,7 @@ export function WorkshopMap({ pins }: { pins: WorkshopPin[] }) {
                 )}
                 <p className="font-semibold text-foreground">{p.name}</p>
                 <p className="text-xs text-muted-foreground">
-                  {p.visitingEnabled ? `Đón khách: ${p.visitingHours ?? 'liên hệ'}` : 'Tạm không đón khách'}
+                  {p.visitingEnabled ? `Đón khách: ${p.visitingHours || 'xem hồ sơ xưởng'}` : 'Tạm không đón khách'}
                 </p>
                 <Link to={`/workshops/${p.slug}`} className="inline-block text-xs font-medium text-primary hover:underline">
                   Xem hồ sơ xưởng →

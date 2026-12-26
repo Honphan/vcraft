@@ -70,8 +70,8 @@ export const useUpdateArtwork = (id: string) =>
 export const useAdjustInventory = (id: string) =>
   useArtworkMutation((delta: number) => artworksApi.adjustInventory(id, delta))
 
-export const useUploadArtworkImages = (id: string) =>
-  useArtworkMutation((files: File[]) => artworksApi.uploadImages(id, files))
+export const useUploadArtworkImages = () =>
+  useArtworkMutation(({ id, files }: { id: string; files: File[] }) => artworksApi.uploadImages(id, files))
 
 export const useRemoveArtworkImage = (id: string) =>
   useArtworkMutation((imageId: string) => artworksApi.removeImage(id, imageId))

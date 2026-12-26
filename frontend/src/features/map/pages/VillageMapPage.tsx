@@ -52,11 +52,11 @@ export default function VillageMapPage() {
           <div className="flex flex-wrap items-center gap-4 text-sm">
             <span className="flex items-center gap-2 rounded-full border border-border bg-card px-3 py-1.5">
               <span className="size-3 rounded-full bg-son" aria-hidden="true" />
-              Đang mở cửa
+              Đón khách tham quan
             </span>
             <span className="flex items-center gap-2 rounded-full border border-border bg-card px-3 py-1.5">
               <span className="size-3 rounded-full bg-cham" aria-hidden="true" />
-              Hẹn lịch trước
+              Chưa đón khách
             </span>
           </div>
         </header>
@@ -81,7 +81,7 @@ export default function VillageMapPage() {
               onClick={() => setOpenOnly(true)}
               className="stamp-filter-btn px-4 text-sm font-medium"
             >
-              Chỉ xưởng đang mở cửa
+              Chỉ xưởng đón khách
             </button>
           </div>
 
@@ -120,7 +120,7 @@ export default function VillageMapPage() {
                           variant={p.visitingEnabled ? 'default' : 'secondary'}
                           className={p.visitingEnabled ? 'bg-son text-diep shrink-0' : 'shrink-0'}
                         >
-                          {p.visitingEnabled ? 'Mở cửa' : 'Hẹn trước'}
+                          {p.visitingEnabled ? 'Đón khách' : 'Chưa đón khách'}
                         </Badge>
                       </div>
                       {p.address && (

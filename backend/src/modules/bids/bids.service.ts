@@ -13,7 +13,7 @@ import {
   UserRole,
 } from '../../generated/prisma/enums.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
-import { RfqsService } from '../rfqs/rfqs.service.js';
+import { buyerContact, isWon, RfqsService } from '../rfqs/rfqs.service.js';
 import { WorkshopsService } from '../workshops/workshops.service.js';
 import type { CreateBidDto, ListMyBidsQueryDto } from './dto/bids.dto.js';
 
@@ -84,16 +84,25 @@ export class BidsService {
 
   /** Khách chủ RFQ hoặc BQL xem các báo giá đã nhận. */
   async listForRfq(user: AuthUser, rfqId: string) {
-    if (user.role === UserRole.ADMIN) await this.rfqs.findOne(user, rfqId);
+    const isAdmin = user.role === UserRole.ADMIN;
+    if (isAdmin) await this.rfqs.findOne(user, rfqId);
     else await this.rfqs.requireOwnRfq(user.id, rfqId);
-    return this.prisma.bid.findMany({
+    const bids = await this.prisma.bid.findMany({
       where: { rfqId },
       include: {
-        workshop: { select: { id: true, name: true, slug: true } },
+        workshop: {
+          select: { id: true, name: true, slug: true, contactPhone: true },
+        },
         allocation: true,
       },
       orderBy: [{ unitPrice: 'asc' }, { leadDays: 'asc' }],
     });
+    // Khách chỉ thấy số điện thoại của xưởng đã chọn.
+    return bids.map((bid) =>
+      isAdmin || isWon(bid)
+        ? bid
+        : { ...bid, workshop: { ...bid.workshop, contactPhone: undefined } },
+    );
   }
 
   async listMine(ownerId: string, { page, limit }: ListMyBidsQueryDto) {
@@ -104,7 +113,15 @@ export class BidsService {
         where,
         include: {
           rfq: {
-            select: { id: true, title: true, quantity: true, status: true },
+            select: {
+              id: true,
+              title: true,
+              quantity: true,
+              status: true,
+              requiredDate: true,
+              deliveryAddress: true,
+              buyer: { select: buyerContact },
+            },
           },
           allocation: true,
         },
@@ -114,7 +131,14 @@ export class BidsService {
       }),
       this.prisma.bid.count({ where }),
     ]);
-    return paginate(items, total, page, limit);
+    return paginate(
+      items.map((bid) =>
+        isWon(bid) ? bid : { ...bid, rfq: { ...bid.rfq, buyer: undefined } },
+      ),
+      total,
+      page,
+      limit,
+    );
   }
 
   withdraw(ownerId: string, bidId: string) {

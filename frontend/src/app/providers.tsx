@@ -8,7 +8,8 @@ export function AppProviders({ children }: { children: ReactNode }) {
     <QueryClientProvider client={queryClient}>
       {children}
       <Toaster
-        richColors
+        closeButton
+        toastOptions={{ closeButtonAriaLabel: 'Đóng thông báo' }}
         position="top-right"
         offset={{ top: 88, right: 20 }}
         mobileOffset={{ top: 82, right: 12, left: 12 }}

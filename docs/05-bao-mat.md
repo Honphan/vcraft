@@ -53,6 +53,8 @@ Quyền của từng API nằm trong [danh sách API](04-api.md#danh-sách-api).
 | Dò mật khẩu, spam | Giới hạn số lần đăng nhập, đăng ký, tải ảnh và tạo RFQ trong mỗi phút |
 | File giả ảnh | Đọc nội dung thật của file, giới hạn dung lượng và kích thước, luôn mã hóa lại |
 | Lộ ảnh riêng tư | Ảnh công đoạn và ảnh RFQ nằm ngoài thư mục công khai, chỉ đọc qua API |
+| Lộ liên hệ và tài khoản của xưởng | `PrismaService` ẩn sẵn các cột này. Số điện thoại chỉ trả cho khách có đơn hoặc đã chọn báo giá, tài khoản chỉ hiện khi đơn chuyển khoản đang chờ tiền |
+| Lộ thông tin khách mua sỉ | Xưởng chỉ thấy tên và email của khách sau khi khách chọn báo giá của mình |
 | Lộ thông tin qua lỗi | Lỗi 500 chỉ trả `requestId`. Log không ghi nội dung request hay token |
 | Triển khai với secret mẫu | Trên tên miền thật, ứng dụng từ chối khởi động |
 
@@ -63,5 +65,5 @@ Danh sách tên miền được phép tải ảnh, font và bản đồ nằm �
 - [ ] Có `@Roles` hoặc `@Public`, hoặc cố ý cho mọi tài khoản đã đăng nhập.
 - [ ] Service lọc theo chủ sở hữu, không tin ID gửi lên.
 - [ ] DTO có giới hạn độ dài và khoảng giá trị cho mọi trường.
-- [ ] Không trả về trường nội bộ như mã băm mật khẩu hay khóa kho ảnh.
+- [ ] Không trả về trường nội bộ như mã băm mật khẩu, khóa kho ảnh hay tài khoản ngân hàng của xưởng.
 - [ ] Có test với tài khoản khác cùng vai trò, để chắc họ không xem được dữ liệu của nhau.

@@ -33,6 +33,10 @@ erDiagram
     string slug UK
     enum approval_status
     string review_note
+    string contact_phone
+    string bank_bin
+    string bank_account_number
+    string bank_account_holder
     decimal latitude
     decimal longitude
   }
@@ -129,8 +133,8 @@ erDiagram
 |---|---|---|
 | Tài khoản | `users` | Tài khoản của cả ba vai trò |
 | | `auth_sessions` | Phiên đăng nhập, chỉ lưu mã băm của refresh token |
-| | `news_posts` | Tin tức cộng đồng |
-| Triển lãm | `workshops` | Hồ sơ xưởng, mỗi nghệ nhân một xưởng |
+| | `news_posts` | Tin tức cộng đồng, mỗi bài một ảnh bìa |
+| Triển lãm | `workshops` | Hồ sơ xưởng, số điện thoại và tài khoản nhận tiền. Mỗi nghệ nhân một xưởng |
 | | `workshop_images` | Ảnh xưởng |
 | | `workshop_certificates` | Chứng nhận chất lượng |
 | | `artworks` | Tranh, giá và tồn kho |
@@ -154,6 +158,7 @@ Database tự chặn các trường hợp sau, kể cả khi code có lỗi:
 
 - Tồn kho và tiền không âm, số lượng lớn hơn 0.
 - Mỗi nghệ nhân một xưởng. Mỗi xưởng một báo giá cho mỗi RFQ.
+- Tài khoản nhận tiền của xưởng phải đủ ngân hàng, số tài khoản và tên chủ, hoặc trống cả ba.
 - Một mã giao dịch chỉ xác nhận được một đơn.
 - Mỗi đơn chỉ có một yêu cầu hoàn tiền đang chờ.
 - Cùng khách và cùng `Idempotency-Key` chỉ tạo được một đơn.

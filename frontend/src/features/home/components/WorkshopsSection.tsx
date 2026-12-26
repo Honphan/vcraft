@@ -50,7 +50,7 @@ export function WorkshopsSection({ query }: { query: UseQueryResult<Paginated<Wo
                       </div>
                       <div className="flex flex-1 flex-col p-5">
                         <span className="text-[11px] font-semibold text-primary">
-                          {ws.visitingEnabled ? 'Mở cửa đón khách' : 'Tiếp theo lịch hẹn'}
+                          {ws.visitingEnabled ? 'Đón khách tham quan' : 'Chưa đón khách tham quan'}
                         </span>
                         <h3 className="mt-1.5 font-serif text-lg font-bold leading-snug text-foreground group-hover:text-primary">
                           {ws.name}

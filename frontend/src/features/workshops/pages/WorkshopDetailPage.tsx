@@ -67,7 +67,7 @@ export default function WorkshopDetailPage() {
 
             <div className="mt-6 grid gap-10 lg:grid-cols-[1.05fr_1fr]">
               <div className="woodblock-frame overflow-hidden p-3">
-                <ImageGallery images={workshop.images ?? []} title={workshop.name} />
+                <ImageGallery images={workshop.images ?? []} title={workshop.name} showCaption />
               </div>
 
               <div className="flex flex-col">
@@ -76,9 +76,9 @@ export default function WorkshopDetailPage() {
                     {workshop.owner?.fullName ?? 'Hộ nghệ nhân làng Đông Hồ'}
                   </p>
                   {workshop.visitingEnabled ? (
-                    <Badge className="bg-cham text-diep">Đang mở cửa đón khách</Badge>
+                    <Badge className="bg-cham text-diep">Đón khách tham quan</Badge>
                   ) : (
-                    <Badge variant="secondary">Đón khách theo lịch hẹn</Badge>
+                    <Badge variant="secondary">Chưa đón khách tham quan</Badge>
                   )}
                 </div>
 
@@ -97,7 +97,7 @@ export default function WorkshopDetailPage() {
                       <span>{workshop.address}</span>
                     </p>
                   )}
-                  {workshop.visitingHours && (
+                  {workshop.visitingEnabled && workshop.visitingHours && (
                     <p className="flex items-start gap-2">
                       <Clock className="mt-0.5 size-4 shrink-0 text-cham" aria-hidden="true" />
                       <span>Giờ đón khách: {workshop.visitingHours}</span>

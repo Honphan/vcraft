@@ -18,4 +18,10 @@ export const newsApi = {
   update: (id: string, body: Partial<NewsInput>) =>
     api.patch<NewsPost>(`/admin/news/${id}`, body).then((r) => r.data),
   remove: (id: string) => api.delete(`/admin/news/${id}`),
+  setCover: (id: string, file: File) => {
+    const form = new FormData()
+    form.append('image', file)
+    return api.put<NewsPost>(`/admin/news/${id}/cover`, form).then((r) => r.data)
+  },
+  removeCover: (id: string) => api.delete<NewsPost>(`/admin/news/${id}/cover`).then((r) => r.data),
 }

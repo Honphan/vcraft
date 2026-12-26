@@ -537,6 +537,74 @@ body::before {
   background: linear-gradient(135deg, #FBF8F1 0%, #F1E9DA 46%, #FCF9F2 75%, #EAE0CE 100%);
 }
 
+/*
+ * Popup thông báo (sonner), cùng khung với popup thêm vào giỏ hàng trong cartToast.tsx.
+ * Popup giỏ hàng tự vẽ khung nên có data-styled=false và không dính các quy tắc này.
+ * `html` ở đầu để thắng CSS sonner tự chèn sau.
+ */
+html [data-sonner-toast][data-styled='true'] {
+  --toast-accent: var(--hoe);
+  --toast-accent-text: #7A5512;
+  --toast-accent-soft: color-mix(in srgb, var(--toast-accent) 10%, var(--card));
+  gap: 10px;
+  padding: 10px 46px 10px 16px;
+  background: linear-gradient(to right, var(--toast-accent) 4px, var(--card) 4px);
+  border: 1px solid var(--border);
+  border-left: 0;
+  border-radius: var(--radius-xl, 0.7rem);
+  box-shadow: 0 6px 18px rgba(27, 23, 22, 0.08);
+  color: var(--foreground);
+  font-family: 'Be Vietnam Pro', system-ui, sans-serif;
+  font-size: 13.5px;
+}
+
+html [data-sonner-toast][data-styled='true'][data-type='success'] {
+  --toast-accent: var(--cham);
+  --toast-accent-text: var(--cham);
+  --toast-accent-soft: var(--cham-soft);
+}
+
+html [data-sonner-toast][data-styled='true'][data-type='error'] {
+  --toast-accent: var(--destructive);
+  --toast-accent-text: var(--destructive);
+}
+
+html [data-sonner-toast][data-styled='true'] [data-icon] {
+  width: 28px;
+  height: 28px;
+  margin: 0;
+  justify-content: center;
+  border: 1px solid color-mix(in srgb, var(--toast-accent) 25%, transparent);
+  border-radius: 50%;
+  background: var(--toast-accent-soft);
+  color: var(--toast-accent-text);
+}
+
+html [data-sonner-toast][data-styled='true'] [data-icon] svg {
+  margin: 0;
+}
+
+html [data-sonner-toast][data-styled='true'] [data-description] {
+  color: var(--muted-foreground);
+}
+
+html [data-sonner-toast][data-styled='true'] [data-close-button] {
+  top: 50%;
+  right: 10px;
+  left: auto;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  background: transparent;
+  color: var(--muted-foreground);
+  transform: translateY(-50%);
+}
+
+html [data-sonner-toast][data-styled='true']:hover [data-close-button]:hover {
+  background: var(--muted);
+  color: var(--foreground);
+}
+
 @keyframes galleryReveal {
   from {
     opacity: 0;

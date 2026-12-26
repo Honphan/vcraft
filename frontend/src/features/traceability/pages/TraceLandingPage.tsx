@@ -1,4 +1,4 @@
-import { ArrowRight, Calendar, MapPin, QrCode, ShieldCheck, UserRound } from 'lucide-react'
+import { ArrowRight, Calendar, Clock, MapPin, QrCode, ShieldCheck, UserRound } from 'lucide-react'
 import { Link, useParams } from 'react-router-dom'
 import { StatusBadge } from '@/components/common/StatusBadge'
 import { Button } from '@/components/ui/button'
@@ -7,6 +7,7 @@ import { usePageTitle } from '@/hooks/usePageTitle'
 import { getErrorMessage, isNotFound } from '@/lib/api-client'
 import { formatDate, imageVariant } from '@/lib/format'
 import { StepTimeline } from '../components/StepTimeline'
+import { BatchStatus } from '@/types/enums'
 import { useTrace } from '../hooks'
 
 /** Trang hiện ra khi khách quét mã QR trên tranh: /trace/:batchCode */
@@ -60,14 +61,24 @@ export default function TraceLandingPage() {
         ) : (
           (() => {
             const t = trace.data
+            // Chỉ gọi là chứng thực khi lô đã làm xong và có nhật ký để đối chiếu
+            const certified = t.status === BatchStatus.COMPLETED && t.steps.length > 0
+            const quantity = t.quantity.toLocaleString('vi-VN')
             return (
               <article className="space-y-6 sm:space-y-8">
                 {/* Chứng nhận lô tranh */}
                 <header className="woodblock-frame relative overflow-hidden p-5 text-center sm:p-8">
-                  <div className="inline-flex items-center gap-2 rounded-full border border-cham/30 bg-cham-soft px-3.5 py-1 text-xs font-semibold text-cham">
-                    <ShieldCheck className="size-4 shrink-0" aria-hidden="true" />
-                    Chứng thực nguồn gốc · Làng tranh Đông Hồ
-                  </div>
+                  {certified ? (
+                    <div className="inline-flex items-center gap-2 rounded-full border border-cham/30 bg-cham-soft px-3.5 py-1 text-xs font-semibold text-cham">
+                      <ShieldCheck className="size-4 shrink-0" aria-hidden="true" />
+                      Chứng thực nguồn gốc · Làng tranh Đông Hồ
+                    </div>
+                  ) : (
+                    <div className="inline-flex items-center gap-2 rounded-full border border-hoe bg-hoe/15 px-3.5 py-1 text-xs font-semibold text-foreground">
+                      <Clock className="size-4 shrink-0" aria-hidden="true" />
+                      Lô chưa hoàn thành, nhật ký còn được bổ sung
+                    </div>
+                  )}
 
                   <h1
                     id="main-content"
@@ -82,7 +93,7 @@ export default function TraceLandingPage() {
                       <QrCode className="size-3.5 text-primary" aria-hidden="true" />
                       {t.batchCode}
                     </span>
-                    <span>{t.quantity.toLocaleString('vi-VN')} bản in thủ công</span>
+                    <span>{certified ? `${quantity} bản in thủ công` : `Dự kiến ${quantity} bản`}</span>
                     <StatusBadge status={t.status} />
                   </div>
 

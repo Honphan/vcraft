@@ -203,3 +203,58 @@ it('UP-05 lỗi PostgreSQL sau upload phải dọn các biến thể', async () 
     );
   }
 });
+
+it('ảnh bìa tin tức: thêm, thay, bỏ và dọn kho khi xóa bài', async () => {
+  const { body: post } = await c
+    .api()
+    .post('/api/admin/news')
+    .set('Authorization', c.auth.admin)
+    .send({
+      title: 'Tin có ảnh bìa',
+      body: 'Nội dung bài tin',
+      isPublished: true,
+    })
+    .expect(201);
+  expect(post.coverUrl).toBeNull();
+  const path = '/api/admin/news/' + post.id;
+  const data = await png();
+  const put = (token = c.auth.admin, image = data) =>
+    c
+      .api()
+      .put(path + '/cover')
+      .set('Authorization', token)
+      .attach('image', image, 'cover.png');
+
+  await put(c.auth.owner).expect(403);
+  await put(c.auth.admin, Buffer.from('invalid image')).expect(422);
+  expect(c.files.size).toBe(0);
+
+  const first = await put().expect(200);
+  expect(first.body.coverUrl).toMatch(/-large.webp$/);
+  expect(first.body).not.toHaveProperty('coverPublicId');
+  expect(c.files.size).toBe(3);
+
+  const second = await put().expect(200);
+  expect(second.body.coverUrl).not.toBe(first.body.coverUrl);
+  expect(c.files.size).toBe(3);
+  const shown = await c
+    .api()
+    .get('/api/news/' + post.slug)
+    .expect(200);
+  expect(shown.body.coverUrl).toBe(second.body.coverUrl);
+  expect(shown.body).not.toHaveProperty('coverPublicId');
+
+  const cleared = await c
+    .api()
+    .delete(path + '/cover')
+    .set('Authorization', c.auth.admin)
+    .expect(200);
+  expect(cleared.body.coverUrl).toBeNull();
+  expect(c.files.size).toBe(0);
+
+  await put().expect(200);
+  await c.api().delete(path).set('Authorization', c.auth.admin).expect(204);
+  expect(c.files.size).toBe(0);
+  await put().expect(404);
+  expect(c.files.size).toBe(0);
+});

@@ -6,6 +6,7 @@ import { LoadError } from '@/components/common/QueryState'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { NEWS_EXTRA_BY_SLUG } from '@/data/editorial'
+import { newsCoverUrl } from '@/features/news/cover'
 import { useNewsList } from '@/features/news/hooks'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import { usePageParam } from '@/hooks/usePageParam'
@@ -123,7 +124,7 @@ export default function NewsListPage() {
                 <Link to={`/news/${leadPost.slug}`} className="grid items-stretch lg:grid-cols-12">
                   <div className="overflow-hidden bg-muted lg:col-span-6">
                     <img
-                      src={NEWS_EXTRA_BY_SLUG[leadPost.slug]?.coverUrl ?? siteImage('craft/workshop-courtyard.webp')}
+                      src={newsCoverUrl(leadPost, 'medium') ?? siteImage('craft/workshop-courtyard.webp')}
                       alt={leadPost.title}
                       width={800}
                       height={500}
@@ -183,7 +184,7 @@ export default function NewsListPage() {
                       <Link to={`/news/${post.slug}`} className="flex flex-1 flex-col">
                         <div className="overflow-hidden bg-muted">
                           <img
-                            src={extra?.coverUrl ?? siteImage('craft/step-diep-paper.webp')}
+                            src={newsCoverUrl(post, 'medium') ?? siteImage('craft/step-diep-paper.webp')}
                             alt={post.title}
                             width={640}
                             height={400}

@@ -54,7 +54,7 @@ try {
   assert.equal(
     operations.filter((op) => op.requestBody?.content['multipart/form-data'])
       .length,
-    7,
+    8,
   );
   assert.deepEqual(
     body.paths['/api/batches/{id}/steps/{stepId}/images'].post['x-roles'],

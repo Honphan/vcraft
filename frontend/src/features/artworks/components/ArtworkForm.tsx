@@ -1,8 +1,10 @@
 import { zodResolver } from '@hookform/resolvers/zod'
+import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 import { FormField } from '@/components/common/FormField'
+import { ImagePicker } from '@/components/common/ImagePicker'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
@@ -10,7 +12,7 @@ import { useMyWorkshop } from '@/features/workshops/hooks'
 import { getErrorMessage } from '@/lib/api-client'
 import type { Artwork } from '@/types/api'
 import { ArtworkStatus, LABELS, WorkshopApproval } from '@/types/enums'
-import { useCreateArtwork, useUpdateArtwork } from '../hooks'
+import { useCreateArtwork, useUpdateArtwork, useUploadArtworkImages } from '../hooks'
 import { artworkSchema, type ArtworkFormValues, type ArtworkInput } from '../schemas'
 import { ARTWORK_THEMES } from '../themes'
 
@@ -20,6 +22,8 @@ export function ArtworkForm({ artwork }: { artwork?: Artwork }) {
   const workshop = useMyWorkshop()
   const create = useCreateArtwork()
   const update = useUpdateArtwork(artwork?.id ?? '')
+  const upload = useUploadArtworkImages()
+  const [files, setFiles] = useState<File[]>([])
   const canSell = workshop.data?.approvalStatus === WorkshopApproval.APPROVED || Boolean(artwork?.saleEnabled)
   const {
     register,
@@ -46,7 +50,15 @@ export function ArtworkForm({ artwork }: { artwork?: Artwork }) {
         toast.success('Đã lưu tác phẩm')
       } else {
         const created = await create.mutateAsync(values)
-        toast.success('Đã thêm tác phẩm. Bạn có thể tải ảnh và nhập tồn kho.')
+        try {
+          if (files.length > 0) await upload.mutateAsync({ id: created.id, files })
+          toast.success('Đã thêm tác phẩm. Bạn có thể nhập tồn kho.')
+        } catch (err) {
+          // Tác phẩm đã được tạo, vẫn sang trang sửa để không bấm lưu thành hai bản
+          toast.error('Đã thêm tác phẩm nhưng chưa tải được ảnh. Hãy tải lại ở trang này.', {
+            description: getErrorMessage(err),
+          })
+        }
         navigate(`/artisan/artworks/${created.id}/edit`, { replace: true })
       }
     } catch (err) {
@@ -81,6 +93,20 @@ export function ArtworkForm({ artwork }: { artwork?: Artwork }) {
       <FormField id="story" label="Câu chuyện tác phẩm" error={errors.story?.message}>
         <Textarea id="story" rows={6} {...register('story')} />
       </FormField>
+      {!artwork && (
+        <section aria-labelledby="new-images-heading" className="grid gap-1.5">
+          <h2 id="new-images-heading" className="font-sans text-sm font-medium">
+            Ảnh tác phẩm
+          </h2>
+          <ImagePicker
+            files={files}
+            onChange={setFiles}
+            maxFiles={10}
+            disabled={isSubmitting}
+            hint="JPEG, PNG hoặc WebP, tối đa 10MB, mỗi cạnh từ 400px. Ảnh đầu tiên là ảnh bìa."
+          />
+        </section>
+      )}
       <FormField
         id="status"
         label="Trạng thái"

@@ -1,11 +1,12 @@
 import { Link } from 'react-router-dom'
-import { ArrowUpRight, BadgeCheck, Palette, ShoppingBag } from 'lucide-react'
+import { ArrowUpRight, BadgeCheck, Palette, ShoppingBag, Stamp } from 'lucide-react'
 import { showAddToCartToast } from '@/components/common/cartToast'
 import { ARCHIVAL_META, getArtworkSizeClassLabel } from '@/data/editorial'
 import { formatVndNumber, imageVariant } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { useCartStore } from '@/stores/cart.store'
 import type { Artwork } from '@/types/api'
+import { BatchStatus } from '@/types/enums'
 import { getStock } from '../stock'
 
 export interface ArtworkCardProps {
@@ -22,10 +23,11 @@ export function ArtworkCard({ artwork, priority = false, className }: ArtworkCar
   const sizeClassLabel = getArtworkSizeClassLabel(artwork)
   const isPortrait = meta?.aspectRatio === 'portrait'
   const provenanceLabel = meta?.woodblockCount
-    ? `Bảo chứng ${meta.woodblockCount} ván mộc bản gốc`
-    : 'Bảo chứng mộc bản gốc'
+    ? `In từ ${meta.woodblockCount} ván khắc gỗ`
+    : 'Tranh khắc gỗ dân gian'
 
-  const batchCode = artwork.batches?.[0]?.batchCode
+  const batch = artwork.batches?.[0]
+  const batchCode = batch?.batchCode
   const coverSrc = imageVariant(artwork.coverUrl ?? artwork.images?.[0]?.url, 'medium')
   const stock = getStock(artwork)
   const coverAlt = meta?.coverAlt ?? artwork.images?.[0]?.alt ?? artwork.title
@@ -106,11 +108,13 @@ export function ArtworkCard({ artwork, priority = false, className }: ArtworkCar
                 </span>
               )}
 
-              {/* Bottom-right floating craft authenticity seal */}
-              <span className="absolute right-2 bottom-2 flex items-center gap-1 rounded border border-primary bg-paper-card/95 px-2 py-0.5 text-[9.5px] font-semibold text-primary shadow">
-                <BadgeCheck className="size-3 shrink-0 text-primary" aria-hidden="true" />
-                <span>Mộc bản điệp</span>
-              </span>
+              {/* Chỉ hiện khi lô in đã hoàn thành và tra cứu được nhật ký */}
+              {batch?.status === BatchStatus.COMPLETED && (
+                <span className="absolute right-2 bottom-2 flex items-center gap-1 rounded border border-primary bg-paper-card/95 px-2 py-0.5 text-[9.5px] font-semibold text-primary shadow">
+                  <BadgeCheck className="size-3 shrink-0 text-primary" aria-hidden="true" />
+                  <span>Có nhật ký lô in</span>
+                </span>
+              )}
             </div>
           </div>
 
@@ -210,7 +214,7 @@ export function ArtworkCard({ artwork, priority = false, className }: ArtworkCar
             {/* Archival dashed provenance footer */}
             <div className="mt-3.5 flex items-center justify-between gap-2 border-t border-dashed border-frame-border pt-2.5 text-[11px] text-ink-muted">
               <span className="inline-flex min-w-0 items-center gap-1.5">
-                <BadgeCheck className="size-3.5 shrink-0 text-primary" aria-hidden="true" />
+                <Stamp className="size-3.5 shrink-0 text-primary" aria-hidden="true" />
                 <span className="truncate">{provenanceLabel}</span>
               </span>
               <span className="shrink-0 italic">Làng Song Hồ, Bắc Ninh</span>

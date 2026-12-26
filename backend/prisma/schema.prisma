@@ -171,15 +171,18 @@ model AuthSession {
 }
 
 model NewsPost {
-  id          String    @id @default(uuid()) @db.Uuid
-  authorId    String    @map("author_id") @db.Uuid
-  slug        String    @unique @db.VarChar(180)
-  title       String    @db.VarChar(240)
-  body        String    @db.Text
-  isPublished Boolean   @default(false) @map("is_published")
-  publishedAt DateTime? @map("published_at")
-  createdAt   DateTime  @default(now()) @map("created_at")
-  updatedAt   DateTime  @updatedAt @map("updated_at")
+  id            String    @id @default(uuid()) @db.Uuid
+  authorId      String    @map("author_id") @db.Uuid
+  slug          String    @unique @db.VarChar(180)
+  title         String    @db.VarChar(240)
+  body          String    @db.Text
+  /// Ảnh bìa, null thì trang tin dùng ảnh minh hoạ mặc định
+  coverUrl      String?   @map("cover_url") @db.Text
+  coverPublicId String?   @map("cover_public_id") @db.VarChar(220)
+  isPublished   Boolean   @default(false) @map("is_published")
+  publishedAt   DateTime? @map("published_at")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
 
   author User @relation(fields: [authorId], references: [id])
 
@@ -191,23 +194,29 @@ model NewsPost {
 // ───────────────────── 02. TRIỂN LÃM ─────────────────────
 
 model Workshop {
-  id              String           @id @default(uuid()) @db.Uuid
-  ownerId         String           @unique @map("owner_id") @db.Uuid
-  slug            String           @unique @db.VarChar(180)
-  name            String           @db.VarChar(200)
-  story           String?          @db.Text
-  address         String?          @db.VarChar(400)
-  latitude        Decimal?         @db.Decimal(9, 6)
-  longitude       Decimal?         @db.Decimal(9, 6)
-  visitingEnabled Boolean          @default(false) @map("visiting_enabled")
-  visitingHours   String?          @map("visiting_hours") @db.VarChar(200)
-  approvalStatus  WorkshopApproval @default(PENDING) @map("approval_status")
-  approvedById    String?          @map("approved_by_id") @db.Uuid
-  approvedAt      DateTime?        @map("approved_at")
+  id                String           @id @default(uuid()) @db.Uuid
+  ownerId           String           @unique @map("owner_id") @db.Uuid
+  slug              String           @unique @db.VarChar(180)
+  name              String           @db.VarChar(200)
+  story             String?          @db.Text
+  address           String?          @db.VarChar(400)
+  latitude          Decimal?         @db.Decimal(9, 6)
+  longitude         Decimal?         @db.Decimal(9, 6)
+  visitingEnabled   Boolean          @default(false) @map("visiting_enabled")
+  visitingHours     String?          @map("visiting_hours") @db.VarChar(200)
+  approvalStatus    WorkshopApproval @default(PENDING) @map("approval_status")
+  approvedById      String?          @map("approved_by_id") @db.Uuid
+  approvedAt        DateTime?        @map("approved_at")
   /// Lý do BQL từ chối; xóa khi xưởng được duyệt
-  reviewNote      String?          @map("review_note") @db.VarChar(500)
-  createdAt       DateTime         @default(now()) @map("created_at")
-  updatedAt       DateTime         @updatedAt @map("updated_at")
+  reviewNote        String?          @map("review_note") @db.VarChar(500)
+  /// Không hiện công khai: chỉ khách có đơn hoặc đã chốt báo giá với xưởng thấy
+  contactPhone      String?          @map("contact_phone") @db.VarChar(30)
+  /// Tài khoản nhận chuyển khoản. CHECK workshops_bank_account_complete: đủ cả ba hoặc trống cả ba
+  bankBin           String?          @map("bank_bin") @db.VarChar(6)
+  bankAccountNumber String?          @map("bank_account_number") @db.VarChar(19)
+  bankAccountHolder String?          @map("bank_account_holder") @db.VarChar(100)
+  createdAt         DateTime         @default(now()) @map("created_at")
+  updatedAt         DateTime         @updatedAt @map("updated_at")
 
   owner        User                  @relation("WorkshopOwner", fields: [ownerId], references: [id])
   approvedBy   User?                 @relation("WorkshopApprover", fields: [approvedById], references: [id])

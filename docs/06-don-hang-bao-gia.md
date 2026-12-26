@@ -20,7 +20,7 @@ stateDiagram-v2
   state "Đã giao<br/>DELIVERED" as D
   state "Đã hủy<br/>CANCELLED" as X
   [*] --> P: khách đặt, trừ kho
-  P --> C: xưởng xác nhận
+  P --> C: xưởng xác nhận đơn (COD)<br/>hoặc đã nhận tiền (chuyển khoản)
   C --> R: xưởng chuẩn bị
   R --> S: xưởng gửi hàng
   S --> D: giao thành công
@@ -41,8 +41,16 @@ stateDiagram-v2
 
 | | Khi nhận hàng (COD) | Chuyển khoản |
 |---|---|---|
-| Khách trả tiền | Lúc nhận hàng | Sau khi xưởng xác nhận đơn, trong 24 giờ |
+| Khách trả tiền | Lúc nhận hàng | Ngay sau khi đặt, trong 24 giờ |
+| Xưởng xác nhận đơn | Bấm xác nhận trong 24 giờ | Không có bước riêng, xác nhận đã nhận tiền là xác nhận đơn |
 | Xưởng xác nhận đã nhận tiền | Sau khi giao | Trước khi chuẩn bị hàng, nhập mã giao dịch |
+
+Mỗi xưởng khai một tài khoản nhận tiền trong **Hồ sơ xưởng**. Tiền khách chuyển vào thẳng tài khoản đó và xưởng tự xác nhận:
+
+- Xưởng chưa khai tài khoản thì khách chỉ chọn được COD.
+- Đặt xong là thấy ngay tên ngân hàng, số tài khoản, tên chủ tài khoản và mã VietQR đã điền sẵn số tiền, mã đơn. Trang đơn hàng cho xem lại. Backend tự tạo mã, không gửi số tài khoản ra dịch vụ ngoài.
+- Quá 24 giờ thì tài khoản được ẩn. Khách đã chuyển vẫn thấy số điện thoại xưởng và hạn đối soát.
+- Không gỡ được tài khoản khi còn đơn chuyển khoản chưa thanh toán.
 
 Xưởng phải nhập đúng tổng tiền. Mỗi mã giao dịch chỉ dùng được cho một đơn.
 
@@ -50,8 +58,8 @@ Xưởng phải nhập đúng tổng tiền. Mỗi mã giao dịch chỉ dùng �
 
 | Trường hợp | Hủy sau |
 |---|---|
-| Xưởng chưa xác nhận đơn | 24 giờ từ lúc đặt |
-| Đã xác nhận, chưa có tiền chuyển khoản | 72 giờ từ lúc xác nhận: 24 giờ để khách chuyển, 48 giờ để xưởng đối soát |
+| COD, xưởng chưa xác nhận đơn | 24 giờ từ lúc đặt |
+| Chuyển khoản, xưởng chưa xác nhận đã nhận tiền | 72 giờ từ lúc đặt: 24 giờ để khách chuyển, 48 giờ để xưởng đối soát |
 
 Đơn bị hủy luôn trả hàng về kho.
 
@@ -68,7 +76,7 @@ Chỉ hủy được đơn **chưa thanh toán**. Đơn đã trả tiền phải
 ### Hoàn tiền
 
 1. Khách hoặc BQL gửi yêu cầu kèm lý do. Đơn tạm dừng cho tới khi có kết quả.
-2. BQL chuyển khoản trả khách ngoài hệ thống.
+2. BQL xem xét. Tiền nằm ở xưởng, nên nếu đồng ý thì BQL yêu cầu xưởng chuyển trả khách ngoài hệ thống.
 3. BQL nhập số tiền và mã giao dịch để xác nhận. Nếu hàng đã gửi đi, phải xác nhận đã nhận lại hàng.
 4. Đơn chuyển sang đã hủy, hàng về kho.
 
@@ -96,8 +104,8 @@ stateDiagram-v2
 Từ mọi bước trước "Đã giao" đều có thể chuyển sang đã hủy (`CANCELLED`).
 
 1. **Tạo và gửi.** Hệ thống mời các xưởng có tranh cùng chủ đề với mẫu khách chọn. Nếu khách không chọn mẫu, mọi xưởng đang trưng bày tranh đều được mời. BQL có thể mời thêm.
-2. **Chào giá.** Mỗi xưởng được mời gửi một báo giá gồm đơn giá, số lượng và số ngày làm. Có thể rút và gửi lại khi khách chưa chọn.
-3. **Chọn và phân bổ.** Chia số lượng cho một hoặc nhiều xưởng. Tổng phải bằng đúng số lượng yêu cầu, và không xưởng nào nhận quá số đã chào. Sửa lại được cho tới khi bắt đầu sản xuất.
+2. **Chào giá.** Mỗi xưởng được mời gửi một báo giá gồm đơn giá, số lượng và số ngày làm. Có thể rút và gửi lại khi khách chưa chọn. Xưởng thấy địa chỉ giao hàng để tính giá.
+3. **Chọn và phân bổ.** Chia số lượng cho một hoặc nhiều xưởng. Tổng phải bằng đúng số lượng yêu cầu, và không xưởng nào nhận quá số đã chào. Sửa lại được cho tới khi bắt đầu sản xuất. Từ lúc này xưởng được chọn thấy tên và email của khách, khách thấy số điện thoại của xưởng.
 4. **Sản xuất.** Mỗi xưởng tự báo hoàn thành phần của mình.
 5. **Giao hàng.** Khi mọi xưởng đã xong, khách xác nhận đã nhận.
 

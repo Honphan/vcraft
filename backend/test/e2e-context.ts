@@ -35,6 +35,13 @@ export function useApi(env: Record<string, string> = {}) {
     ),
     omit: {
       rfq: { referenceImagePublicId: true },
+      newsPost: { coverPublicId: true },
+      workshop: {
+        contactPhone: true,
+        bankBin: true,
+        bankAccountNumber: true,
+        bankAccountHolder: true,
+      },
       artworkImage: { cloudinaryPublicId: true },
       workshopImage: { cloudinaryPublicId: true },
       productionStepImage: { cloudinaryPublicId: true },
@@ -97,9 +104,6 @@ export function useApi(env: Record<string, string> = {}) {
     vi.stubEnv('JWT_REFRESH_SECRET', randomUUID());
     vi.stubEnv('STORAGE_DRIVER', 'local');
     vi.stubEnv('MAX_UPLOAD_MB', '10');
-    vi.stubEnv('BANK_NAME', 'Test Bank');
-    vi.stubEnv('BANK_ACCOUNT_NUMBER', '001234');
-    vi.stubEnv('BANK_ACCOUNT_HOLDER', 'TEST ONLY');
     for (const [name, value] of Object.entries(env)) vi.stubEnv(name, value);
     const { AppModule } = await import('../src/app.module.js');
     const module = await Test.createTestingModule({ imports: [AppModule] })
@@ -152,6 +156,12 @@ export function useApi(env: Record<string, string> = {}) {
             name,
             slug: randomUUID(),
             approvalStatus: 'APPROVED',
+            contactPhone: '0912345678',
+            ...(name === 'owner' && {
+              bankBin: '970436',
+              bankAccountNumber: '001234',
+              bankAccountHolder: 'TEST ONLY',
+            }),
           },
         });
         if (name === 'owner') workshopId = w.id;

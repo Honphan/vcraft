@@ -47,6 +47,9 @@ function generateBatchCode(): string {
   return `DH-${ymd}-${randomBytes(2).toString('hex').toUpperCase()}`;
 }
 
+const lockedLog =
+  'Lô đã hoàn thành nên nhật ký đã khoá, không thêm, sửa hay xoá được nữa';
+
 const STATUS_ORDER: BatchStatus[] = [
   BatchStatus.PLANNED,
   BatchStatus.IN_PROGRESS,
@@ -75,7 +78,8 @@ export class ProductionBatchesService {
 
   async traceByCode(batchCode: string) {
     const batch = await this.prisma.productionBatch.findFirst({
-      where: { batchCode, ...publicBatch },
+      // Mã lô chỉ gồm chữ hoa; khách gõ tay thường viết thường.
+      where: { batchCode: batchCode.trim().toUpperCase(), ...publicBatch },
       include: {
         artwork: {
           include: {
@@ -160,6 +164,22 @@ export class ProductionBatchesService {
         throw new ConflictException(
           'Không thể chuyển lô về trạng thái trước đó',
         );
+      if (
+        batch.status === BatchStatus.COMPLETED &&
+        dto.quantity !== undefined &&
+        dto.quantity !== batch.quantity
+      )
+        throw new ConflictException(
+          'Lô đã hoàn thành, không đổi được số lượng',
+        );
+      if (
+        next === BatchStatus.COMPLETED &&
+        batch.status !== BatchStatus.COMPLETED &&
+        !(await tx.productionStep.count({ where: { batchId: id } }))
+      )
+        throw new ConflictException(
+          'Cần ghi ít nhất một công đoạn trước khi hoàn thành lô',
+        );
       const now = new Date();
       return tx.productionBatch.update({
         where: { id },
@@ -177,9 +197,24 @@ export class ProductionBatchesService {
     });
   }
 
+  /**
+   * Khóa lô rồi kiểm tra nhật ký còn mở, để không ai sửa được công đoạn
+   * trong lúc lô đang được chuyển sang hoàn thành.
+   */
+  private async lockOpenLog(tx: Prisma.TransactionClient, batchId: string) {
+    const [batch] = await tx.$queryRaw<{ status: BatchStatus }[]>`
+      SELECT status FROM production_batches WHERE id=${batchId}::uuid FOR UPDATE`;
+    if (!batch) throw new NotFoundException('Không tìm thấy lô sản phẩm');
+    if (batch.status === BatchStatus.COMPLETED)
+      throw new ConflictException(lockedLog);
+  }
+
   async addStep(ownerId: string, batchId: string, dto: CreateStepDto) {
     await this.requireOwnBatch(ownerId, batchId);
-    return this.prisma.productionStep.create({ data: { ...dto, batchId } });
+    return this.prisma.$transaction(async (tx) => {
+      await this.lockOpenLog(tx, batchId);
+      return tx.productionStep.create({ data: { ...dto, batchId } });
+    });
   }
 
   async updateStep(
@@ -189,15 +224,16 @@ export class ProductionBatchesService {
     dto: UpdateStepDto,
   ) {
     await this.requireOwnStep(ownerId, batchId, stepId);
-    return this.prisma.productionStep.update({
-      where: { id: stepId },
-      data: dto,
+    return this.prisma.$transaction(async (tx) => {
+      await this.lockOpenLog(tx, batchId);
+      return tx.productionStep.update({ where: { id: stepId }, data: dto });
     });
   }
 
   async removeStep(ownerId: string, batchId: string, stepId: string) {
     await this.requireOwnStep(ownerId, batchId, stepId);
     const files = await this.prisma.$transaction(async (tx) => {
+      await this.lockOpenLog(tx, batchId);
       await tx.$queryRaw`SELECT id FROM production_steps WHERE id=${stepId}::uuid AND batch_id=${batchId}::uuid FOR UPDATE`;
       const files = await tx.productionStepImage.findMany({
         where: { stepId },
@@ -225,8 +261,19 @@ export class ProductionBatchesService {
       folder: `steps/${id}`,
       limit: STEP_IMAGE_LIMIT,
       privateUrl: traceImageUrl,
-      orders: (db) =>
-        db.productionStepImage.findMany({ where, select: { sortOrder: true } }),
+      orders: async (db) => {
+        // Chạy lại sau khi câu truy vấn cha đã khóa lô.
+        const batch = await db.productionBatch.findUnique({
+          where: { id: batchId },
+          select: { status: true },
+        });
+        if (batch?.status === BatchStatus.COMPLETED)
+          throw new ConflictException(lockedLog);
+        return db.productionStepImage.findMany({
+          where,
+          select: { sortOrder: true },
+        });
+      },
       save: async (tx, rows) => {
         await tx.productionStepImage.createMany({
           data: rows.map((row) => ({ ...row, ...where })),

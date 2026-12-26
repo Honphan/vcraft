@@ -173,7 +173,7 @@ describe('Xưởng tranh, Chọn tọa độ bản đồ & Trang truy xuất QR'
     expect(await screen.findByText('Xưởng tranh dòng họ Nguyễn Đăng')).toBeInTheDocument()
     expect(screen.getByText('Xưởng Trần Đình')).toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('button', { name: /Đang mở cửa đón khách/i }))
+    fireEvent.click(screen.getByRole('button', { name: 'Đón khách tham quan' }))
     await waitFor(() =>
       expect(listSpy).toHaveBeenLastCalledWith(expect.objectContaining({ visiting: 'true', page: 1 })),
     )
@@ -193,6 +193,14 @@ describe('Xưởng tranh, Chọn tọa độ bản đồ & Trang truy xuất QR'
     expect(screen.getByText(/Chứng thực nguồn gốc/i)).toBeInTheDocument()
     expect(screen.getByText('DH-2026-001')).toBeInTheDocument()
     expect(screen.getByText('Quét điệp 2 nước')).toBeInTheDocument()
+  })
+
+  it('không gọi là chứng thực khi lô mới lên kế hoạch', async () => {
+    vi.spyOn(traceabilityApi, 'trace').mockResolvedValue({ ...mockTrace, status: BatchStatus.PLANNED, steps: [] })
+    renderRoutes('/trace/DH-2026-001')
+    expect(await screen.findByText(/Lô chưa hoàn thành/)).toBeInTheDocument()
+    expect(screen.queryByText(/Chứng thực nguồn gốc/i)).not.toBeInTheDocument()
+    expect(screen.getByText(/^Dự kiến/)).toBeInTheDocument()
   })
 
   it('tự cập nhật tâm bản đồ LocationPickerMap khi hồ sơ xưởng tải xong và khi sửa tọa độ', async () => {
@@ -250,7 +258,7 @@ it('không thay kết quả lọc rỗng của API bằng xưởng mẫu', async
     meta: { page: 1, limit: 24, total: 0, totalPages: 0 },
   })
   renderRoutes('/workshops')
-  fireEvent.click(await screen.findByRole('button', { name: 'Đang mở cửa đón khách' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Đón khách tham quan' }))
   expect(await screen.findByText('Không tìm thấy xưởng phù hợp với bộ lọc hiện tại.')).toBeInTheDocument()
   vi.restoreAllMocks()
 })
@@ -270,6 +278,33 @@ describe('Duyệt xưởng và chứng nhận', () => {
     expect(await screen.findByText(/Thiếu ảnh xưởng/)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Gửi duyệt lại' }))
     await waitFor(() => expect(resubmit).toHaveBeenCalledTimes(1))
+  })
+
+  it('nghệ nhân khai số điện thoại và tài khoản nhận tiền', async () => {
+    vi.spyOn(workshopsApi, 'mine').mockResolvedValue({ ...mockWorkshop, certificates: [] })
+    vi.spyOn(workshopsApi, 'banks').mockResolvedValue([{ bin: '970436', name: 'Vietcombank' }])
+    const update = vi.spyOn(workshopsApi, 'updateMine').mockResolvedValue(mockWorkshop)
+    const saveBank = vi.spyOn(workshopsApi, 'setBankAccount').mockResolvedValue(mockWorkshop)
+    renderRoutes('/artisan/profile')
+
+    const phone = await screen.findByLabelText('Số điện thoại liên hệ')
+    await screen.findByDisplayValue('Xưởng tranh dòng họ Nguyễn Đăng')
+    fireEvent.change(phone, { target: { value: '123' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu thay đổi' }))
+    expect(await screen.findByText(/Số điện thoại không hợp lệ/)).toBeInTheDocument()
+    fireEvent.change(phone, { target: { value: '0912 345 678' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu thay đổi' }))
+    await waitFor(() => expect(update.mock.calls[0]?.[0]).toMatchObject({ contactPhone: '0912345678' }))
+
+    fireEvent.change(await screen.findByLabelText('Ngân hàng'), { target: { value: '970436' } })
+    fireEvent.change(screen.getByLabelText('Số tài khoản'), { target: { value: '12' } })
+    fireEvent.change(screen.getByLabelText('Tên chủ tài khoản'), { target: { value: 'Nguyễn Đăng Tâm' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu tài khoản' }))
+    expect(await screen.findByText(/Số tài khoản gồm 6 đến 19/)).toBeInTheDocument()
+    expect(saveBank).not.toHaveBeenCalled()
+    fireEvent.change(screen.getByLabelText('Số tài khoản'), { target: { value: '0011 2233 44' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu tài khoản' }))
+    await waitFor(() => expect(saveBank.mock.calls[0]?.[0]).toMatchObject({ bankBin: '970436', accountNumber: '0011 2233 44' }))
   })
 
   it('giữ nguyên ô đang sửa dở khi hồ sơ tải lại sau khi thêm chứng nhận', async () => {

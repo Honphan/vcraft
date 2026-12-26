@@ -17,18 +17,6 @@ export const createBatchSchema = z.object({
     .number<string | number>({ message: 'Số lượng phải là số' })
     .int('Số lượng phải là số nguyên')
     .min(1, 'Tối thiểu 1 bản'),
-  batchCode: z
-    .string()
-    .optional()
-    .transform((v) => {
-      const trimmed = v?.trim().toUpperCase() ?? ''
-      return trimmed === '' ? undefined : trimmed
-    })
-    .refine((v) => v === undefined || v.length <= 50, 'Mã lô tối đa 50 ký tự')
-    .refine(
-      (v) => v === undefined || /^[A-Z0-9-]+$/.test(v),
-      'Mã lô chỉ gồm chữ in hoa A-Z, số 0-9 và dấu -',
-    ),
   publicVisible: z.boolean().optional(),
 })
 export type CreateBatchFormValues = z.input<typeof createBatchSchema>

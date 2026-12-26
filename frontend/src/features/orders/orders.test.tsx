@@ -70,6 +70,7 @@ const preview: OrderPreview = {
     {
       workshopId: 'ws-a',
       workshopName: 'Xưởng A',
+      acceptsBankTransfer: true,
       items: [{ artworkId: A, quantity: 1 }],
       subtotal: '100000.00',
       shippingFee: '30000.00',
@@ -78,6 +79,7 @@ const preview: OrderPreview = {
     {
       workshopId: 'ws-b',
       workshopName: 'Xưởng B',
+      acceptsBankTransfer: true,
       items: [{ artworkId: B, quantity: 10 }],
       subtotal: '1000000.00',
       shippingFee: '0.00',
@@ -93,6 +95,18 @@ const receiver = {
   receiverPhone: '0912345678',
   deliveryAddress: 'Hà Nội',
   paymentMethod: 'COD' as const,
+}
+
+const transferInfo: NonNullable<Order['bankTransfer']> = {
+  ready: true,
+  overdue: false,
+  qr: 'data:image/png;base64,AA==',
+  payBy: '2026-12-22T00:00:00Z',
+  confirmBy: '2026-12-24T00:00:00Z',
+  bank: { name: 'Ngân hàng Mẫu', accountNumber: '001234', accountHolder: 'LANG TRANH' },
+  amount: '130000.00',
+  content: 'VC-1',
+  instructions: 'Chuyển đúng tổng tiền',
 }
 
 function httpError(status: number, data: object) {
@@ -187,6 +201,49 @@ describe('Đặt mua từ giỏ', () => {
     expect(await screen.findByText('Gà')).toBeInTheDocument()
     expect(screen.getByText(/không còn trưng bày/)).toBeInTheDocument()
     expect(artworksApi.byIds).not.toHaveBeenCalledWith(expect.arrayContaining(['art-03']))
+  })
+
+  it('không cho chọn chuyển khoản khi có xưởng chưa khai tài khoản', async () => {
+    vi.mocked(ordersApi.preview).mockResolvedValue({
+      ...preview,
+      checkoutGroups: [preview.checkoutGroups[0], { ...preview.checkoutGroups[1], acceptsBankTransfer: false }],
+    })
+    const user = userEvent.setup()
+    renderAt('/artworks')
+    await openCheckout(user)
+    expect(screen.getByRole('radio', { name: 'Chuyển khoản' })).toBeDisabled()
+    expect(screen.getByText(/Xưởng B chưa nhận chuyển khoản/)).toBeInTheDocument()
+  })
+
+  it('chọn chuyển khoản: đặt xong thấy ngay mã QR và tài khoản của từng xưởng', async () => {
+    const create = vi
+      .spyOn(ordersApi, 'create')
+      .mockResolvedValueOnce(order({ paymentMethod: 'BANK_TRANSFER', bankTransfer: transferInfo }))
+      .mockResolvedValueOnce(
+        order({
+          id: 'order-2',
+          orderCode: 'VC-2',
+          workshop: { name: 'Xưởng B', slug: 'b' },
+          paymentMethod: 'BANK_TRANSFER',
+          bankTransfer: {
+            ...transferInfo,
+            content: 'VC-2',
+            bank: { name: 'Ngân hàng Khác', accountNumber: '998877', accountHolder: 'XUONG B' },
+          },
+        }),
+      )
+    const user = userEvent.setup()
+    renderAt('/artworks')
+    await openCheckout(user)
+    await user.type(screen.getByLabelText('Số điện thoại'), '0912345678')
+    await user.type(screen.getByLabelText('Địa chỉ giao tranh'), 'Số 1 Hà Nội')
+    await user.click(screen.getByRole('radio', { name: 'Chuyển khoản' }))
+    await user.click(screen.getByRole('button', { name: 'Xác nhận đặt mua' }))
+
+    expect(await screen.findAllByAltText(/Mã VietQR/)).toHaveLength(2)
+    for (const text of ['Ngân hàng Mẫu', '001234', 'LANG TRANH', 'Ngân hàng Khác', '998877', 'XUONG B'])
+      expect(screen.getByText(text)).toBeInTheDocument()
+    expect(create.mock.calls[0][0]).toMatchObject({ paymentMethod: 'BANK_TRANSFER' })
   })
 
   it('không cho nghệ nhân đặt mua', async () => {
@@ -339,33 +396,53 @@ describe('Trang chi tiết đơn', () => {
     await waitFor(() => expect(cancel).toHaveBeenCalledWith('mine', 'order-1', 'PENDING', undefined))
   })
 
-  it('khách không huỷ được đơn đã xác nhận, thấy tài khoản nhận tiền', async () => {
+  it('khách xem lại được mã QR khi đơn chờ xác nhận, và được nhắc đừng huỷ nếu đã chuyển tiền', async () => {
+    vi.spyOn(ordersApi, 'byId').mockResolvedValue(
+      order({ paymentMethod: 'BANK_TRANSFER', expiresAt: transferInfo.payBy, bankTransfer: transferInfo }),
+    )
+    const user = userEvent.setup()
+    renderAt('/buyer/orders/order-1')
+    expect(await screen.findByText('001234')).toBeInTheDocument()
+    expect(screen.getByAltText(/Mã VietQR/)).toBeInTheDocument()
+    expect(screen.getByText(/Chuyển trước/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Sao chép nội dung' })).toBeInTheDocument()
+    expect(screen.queryByText(/Xưởng cần xác nhận/)).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Huỷ đơn' }))
+    expect(screen.getByText(/đã chuyển khoản thì đừng huỷ/)).toBeInTheDocument()
+  })
+
+  it('quá hạn chuyển thì cảnh báo và cho số điện thoại xưởng, không hiện tài khoản', async () => {
     vi.spyOn(ordersApi, 'byId').mockResolvedValue(
       order({
-        status: 'CONFIRMED',
         paymentMethod: 'BANK_TRANSFER',
+        workshop: { name: 'Xưởng A', slug: 'xuong-a', contactPhone: '0987654321' },
         bankTransfer: {
-          ready: true,
-          bank: { name: 'Ngân hàng Mẫu', accountNumber: '001234', accountHolder: 'LANG TRANH' },
-          amount: '130000.00',
-          content: 'VC-1',
-          instructions: 'Chuyển đúng tổng tiền',
+          ...transferInfo,
+          ready: false,
+          overdue: true,
+          bank: null,
+          qr: null,
+          instructions: 'Đã quá hạn chuyển khoản',
         },
       }),
     )
     renderAt('/buyer/orders/order-1')
-    expect(await screen.findByText('001234')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Huỷ đơn' })).not.toBeInTheDocument()
+    expect(await screen.findByRole('alert')).toHaveTextContent(/Đã quá hạn chuyển khoản.*Hạn đối soát/)
+    expect(screen.getAllByRole('link', { name: '0987654321' })[0]).toHaveAttribute('href', 'tel:0987654321')
+    expect(screen.queryByAltText(/Mã VietQR/)).not.toBeInTheDocument()
   })
 
-  it('xưởng chỉ được chuẩn bị đơn chuyển khoản sau khi ghi nhận tiền kèm mã giao dịch', async () => {
+  it('xưởng xác nhận đơn chuyển khoản bằng một bước ghi nhận tiền kèm mã giao dịch', async () => {
     signIn(UserRole.ARTISAN)
-    vi.spyOn(ordersApi, 'byId').mockResolvedValue(order({ status: 'CONFIRMED', paymentMethod: 'BANK_TRANSFER' }))
+    vi.spyOn(ordersApi, 'byId').mockResolvedValue(
+      order({ paymentMethod: 'BANK_TRANSFER', bankTransfer: transferInfo }),
+    )
     const pay = vi.spyOn(ordersApi, 'confirmPayment').mockResolvedValue(order())
     const user = userEvent.setup()
     renderAt('/artisan/orders/order-1')
-    await user.click(await screen.findByRole('button', { name: 'Ghi nhận thanh toán' }))
-    expect(screen.queryByRole('button', { name: 'Bắt đầu chuẩn bị' })).not.toBeInTheDocument()
+    await user.click(await screen.findByRole('button', { name: 'Xác nhận đã nhận tiền' }))
+    expect(screen.queryByRole('button', { name: 'Xác nhận đơn' })).not.toBeInTheDocument()
+    expect(screen.getByText(/Khách cần chuyển khoản trước/)).toBeInTheDocument()
     const done = screen.getByRole('button', { name: 'Đã nhận đủ tiền' })
     expect(done).toBeDisabled()
     await user.type(screen.getByLabelText('Mã giao dịch ngân hàng'), 'FT001')

@@ -10,12 +10,11 @@ import {
   ServiceUnavailableException,
   ValidationPipe,
 } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
-import type { AppConfig } from '../../config/configuration.js';
 import type { CartItemDto, PreviewCartDto } from './dto/preview-cart.dto.js';
 import type { ConfirmRefundDto, RefundReasonDto } from './dto/refund.dto.js';
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash, randomInt } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
+import QRCode from 'qrcode';
 import { Prisma } from '../../generated/prisma/client.js';
 import {
   ArtworkStatus,
@@ -37,6 +36,8 @@ import {
   PAYMENT_WINDOW_MS,
 } from './expiry-filter.js';
 import { PaymentReceipts } from './payment-receipts.js';
+import { vietQrPayload } from './viet-qr.js';
+import { bankAccountOf } from '../workshops/banks.js';
 import type { AuthUser } from '../../common/types/auth-user.js';
 import { openWorkshop } from '../../common/utils/open-workshop.js';
 import { paginate } from '../../common/dto/paginated-response.js';
@@ -59,6 +60,23 @@ function stateConflict() {
   });
 }
 
+// Bỏ 0, 1, I, L, O vì dễ đọc nhầm khi khách gõ lại nội dung chuyển khoản.
+const codeAlphabet = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
+
+/** "VC261227K7M2QX": ngắn và không có dấu gạch, vì nhiều ngân hàng bỏ ký tự này. */
+function generateOrderCode(now: Date) {
+  // Ngày theo giờ Việt Nam, giống ngày khách thấy trên đơn.
+  const ymd = new Date(now.getTime() + 7 * 60 * 60 * 1000)
+    .toISOString()
+    .slice(2, 10)
+    .replaceAll('-', '');
+  const suffix = Array.from(
+    { length: 6 },
+    () => codeAlphabet[randomInt(codeAlphabet.length)],
+  ).join('');
+  return `VC${ymd}${suffix}`;
+}
+
 const cancellable: Record<UserRole, OrderStatus[]> = {
   BUYER: ['PENDING'],
   ARTISAN: ['PENDING', 'CONFIRMED'],
@@ -73,7 +91,16 @@ const orderInclude = {
     ],
     take: 1,
   },
-  workshop: { select: { name: true, slug: true } },
+  workshop: {
+    select: {
+      name: true,
+      slug: true,
+      contactPhone: true,
+      bankBin: true,
+      bankAccountNumber: true,
+      bankAccountHolder: true,
+    },
+  },
   items: {
     orderBy: { artworkId: 'asc' },
     include: { artwork: { select: { title: true, slug: true } } },
@@ -112,7 +139,6 @@ export class OrdersService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly receipts: PaymentReceipts = new PaymentReceipts(),
-    private readonly config: ConfigService = new ConfigService(),
   ) {}
 
   async list(user: AuthUser, { page, limit, status }: ListOrdersQueryDto) {
@@ -169,7 +195,15 @@ export class OrdersService {
       include: orderInclude,
     });
     if (!order) throw new NotFoundException('Không tìm thấy đơn hàng');
-    return this.toResponse(order);
+    return this.toResponseWithQr(order);
+  }
+
+  /** Dùng khi vừa đặt xong và ở trang chi tiết. Danh sách không cần tạo ảnh QR cho từng đơn. */
+  private async toResponseWithQr(order: OrderWithItems) {
+    const response = this.toResponse(order);
+    if (response.bankTransfer)
+      response.bankTransfer.qr = await this.transferQr(response.bankTransfer);
+    return response;
   }
 
   private async lockOwned(
@@ -209,18 +243,19 @@ export class OrdersService {
         order.paymentStatus !== PaymentStatus.PAID
       )
         throw stateConflict();
-      const paymentExpiresAt =
+      // Khách thấy tài khoản ngay khi đặt, nên xác nhận đơn cũng là xác nhận đã nhận tiền.
+      if (
         action === 'confirm' &&
-        order.paymentMethod === PaymentMethod.BANK_TRANSFER &&
-        order.paymentStatus === PaymentStatus.UNPAID
-          ? new Date(now.getTime() + PAYMENT_WINDOW_MS)
-          : undefined;
+        order.paymentMethod === PaymentMethod.BANK_TRANSFER
+      )
+        throw new ConflictException(
+          'Đơn chuyển khoản được xác nhận khi xưởng ghi nhận đã nhận tiền',
+        );
       const updated = await tx.order.updateMany({
         where: { id, status: from, paymentStatus: order.paymentStatus },
         data: {
           status: to,
           ...(action === 'confirm' && { confirmedAt: now }),
-          ...(paymentExpiresAt && { expiresAt: paymentExpiresAt }),
         },
       });
       if (updated.count !== 1) throw stateConflict();
@@ -255,8 +290,10 @@ export class OrdersService {
           throw new ConflictException('Đơn đã ghi nhận mã giao dịch khác');
         return { order, fresh: false };
       }
-      const source = bank ? OrderStatus.CONFIRMED : OrderStatus.DELIVERED;
-      if (order.status !== source) throw stateConflict();
+      const payable: OrderStatus[] = bank
+        ? ['PENDING', 'CONFIRMED']
+        : ['DELIVERED'];
+      if (!payable.includes(order.status)) throw stateConflict();
       const paidAt = new Date();
       if (
         bank &&
@@ -284,8 +321,16 @@ export class OrdersService {
       });
       const updated = await tx.order
         .updateMany({
-          where: { id, status: source, paymentStatus: PaymentStatus.UNPAID },
+          where: {
+            id,
+            status: order.status,
+            paymentStatus: PaymentStatus.UNPAID,
+          },
           data: {
+            ...(order.status === OrderStatus.PENDING && {
+              status: OrderStatus.CONFIRMED,
+              confirmedAt: paidAt,
+            }),
             paymentStatus: PaymentStatus.PAID,
             paidAt,
             paymentReference: bank ? reference : null,
@@ -331,7 +376,14 @@ export class OrdersService {
         displayPrice: true,
         saleEnabled: true,
         stockQuantity: true,
-        workshop: { select: { name: true } },
+        workshop: {
+          select: {
+            name: true,
+            bankBin: true,
+            bankAccountNumber: true,
+            bankAccountHolder: true,
+          },
+        },
       },
     });
     const byId = new Map(rows.map((row) => [row.id, row]));
@@ -354,6 +406,8 @@ export class OrdersService {
     const checkoutGroups: {
       workshopId: string;
       workshopName: string;
+      /** Xưởng đã khai tài khoản nhận tiền nên khách chọn được chuyển khoản */
+      acceptsBankTransfer: boolean;
       items: CartItemDto[];
       subtotal: string;
       shippingFee: string;
@@ -368,9 +422,11 @@ export class OrdersService {
           new Prisma.Decimal(0),
         );
         const shippingFee = shippingFeeFor(subtotal);
+        const { workshop } = byId.get(part[0].artworkId)!;
         checkoutGroups.push({
           workshopId,
-          workshopName: byId.get(part[0].artworkId)!.workshop.name,
+          workshopName: workshop.name,
+          acceptsBankTransfer: bankAccountOf(workshop) !== null,
           items: part,
           subtotal: subtotal.toFixed(2),
           shippingFee: shippingFee.toFixed(2),
@@ -420,7 +476,7 @@ export class OrdersService {
     try {
       // Replay phải đi trước điều kiện bán hiện tại: giữ snapshot của đơn đã tạo.
       const existing = await this.findExisting(buyerId, idempotencyKey);
-      if (existing) return this.replay(existing, fingerprint);
+      if (existing) return await this.replay(existing, fingerprint);
 
       for (let attempt = 1; attempt <= maxAttempts; attempt++) {
         try {
@@ -439,14 +495,14 @@ export class OrdersService {
               timeout: 10000,
             },
           );
-          return { order: this.toResponse(order), created: true };
+          return { order: await this.toResponseWithQr(order), created: true };
         } catch (error) {
           if (error instanceof HttpException) throw error;
           const unique = this.uniqueTarget(error);
           if (unique === 'idempotency') {
             // PostgreSQL đã rollback transaction thua; không đọc bằng tx đã abort.
             const winner = await this.findExisting(buyerId, idempotencyKey);
-            if (winner) return this.replay(winner, fingerprint);
+            if (winner) return await this.replay(winner, fingerprint);
           } else if (unique !== 'orderCode' && !this.isRetryable(error)) {
             throw error;
           }
@@ -731,7 +787,7 @@ export class OrdersService {
     });
   }
 
-  private replay(order: OrderWithItems, fingerprint: string) {
+  private async replay(order: OrderWithItems, fingerprint: string) {
     if (order.requestFingerprint !== fingerprint) {
       throw new ConflictException({
         statusCode: 409,
@@ -739,7 +795,7 @@ export class OrdersService {
         message: 'Idempotency-Key đã được dùng cho nội dung checkout khác',
       });
     }
-    return { order: this.toResponse(order), created: false };
+    return { order: await this.toResponseWithQr(order), created: false };
   }
 
   private async createInTransaction(
@@ -768,7 +824,7 @@ export class OrdersService {
     // Giữ unique key trước khi tranh chấp kho; tổng 0 chỉ tồn tại trong tx chưa commit.
     const order = await tx.order.create({
       data: {
-        orderCode: `VC-${randomUUID()}`,
+        orderCode: generateOrderCode(createdAt),
         buyerId,
         workshopId,
         receiverName: input.receiverName,
@@ -782,7 +838,10 @@ export class OrdersService {
         totalAmount: new Prisma.Decimal(0),
         createdAt,
         expiresAt: new Date(
-          createdAt.getTime() + PENDING_CONFIRMATION_WINDOW_MS,
+          createdAt.getTime() +
+            (input.paymentMethod === PaymentMethod.BANK_TRANSFER
+              ? PAYMENT_WINDOW_MS
+              : PENDING_CONFIRMATION_WINDOW_MS),
         ),
         idempotencyKey,
         requestFingerprint,
@@ -794,9 +853,11 @@ export class OrdersService {
         id: string;
         approvalStatus: WorkshopApproval;
         ownerStatus: UserStatus;
+        hasBankAccount: boolean;
       }[]
     >`
-      SELECT w.id, w.approval_status AS "approvalStatus", u.status AS "ownerStatus"
+      SELECT w.id, w.approval_status AS "approvalStatus", u.status AS "ownerStatus",
+        w.bank_account_number IS NOT NULL AS "hasBankAccount"
       FROM workshops w JOIN users u ON u.id = w.owner_id
       WHERE w.id = ${workshopId}::uuid
       FOR NO KEY UPDATE OF w FOR SHARE OF u
@@ -807,6 +868,13 @@ export class OrdersService {
     }
     if (workshop.ownerStatus !== UserStatus.ACTIVE)
       throw new ConflictException('Xưởng đang tạm ngừng nhận đơn');
+    if (
+      input.paymentMethod === PaymentMethod.BANK_TRANSFER &&
+      !workshop.hasBankAccount
+    )
+      throw new ConflictException(
+        'Xưởng chưa có tài khoản nhận chuyển khoản, vui lòng chọn thanh toán khi nhận hàng',
+      );
     const locked = await tx.$queryRaw<{ id: string }[]>(Prisma.sql`
       SELECT "id" FROM "artworks"
       WHERE "id" IN (${Prisma.join(ids.map((id) => Prisma.sql`${id}::uuid`))})
@@ -885,34 +953,61 @@ export class OrdersService {
     });
   }
 
+  /** Ảnh VietQR đã điền sẵn tài khoản, số tiền và nội dung. */
+  private transferQr({
+    bank,
+    amount,
+    content,
+  }: {
+    bank: ReturnType<typeof bankAccountOf>;
+    amount: string;
+    content: string;
+  }) {
+    // VietQR chỉ nhận số tiền nguyên; đơn lẻ xu thì khách nhập tay.
+    if (!bank || !amount.endsWith('.00')) return null;
+    return QRCode.toDataURL(
+      vietQrPayload({
+        bin: bank.bin,
+        accountNumber: bank.accountNumber,
+        amount: amount.slice(0, -3),
+        content,
+      }),
+      { width: 360, margin: 2 },
+    );
+  }
+
   private bankTransfer(order: OrderWithItems) {
     if (
       order.paymentMethod !== 'BANK_TRANSFER' ||
       order.paymentStatus !== 'UNPAID' ||
-      (order.expiresAt && order.expiresAt <= new Date()) ||
       !['PENDING', 'CONFIRMED'].includes(order.status)
     )
       return null;
-    const bank = this.config.get<AppConfig['bank']>('bank');
-    const configured = !!(
-      bank?.name &&
-      bank.accountNumber &&
-      bank.accountHolder
-    );
-    const ready = order.status === 'CONFIRMED' && configured;
+    const now = new Date();
+    const overdue = !!order.expiresAt && order.expiresAt <= now;
+    const confirmBy =
+      order.expiresAt && paymentConfirmationDeadline(order.expiresAt);
+    // Hết cả thời gian đối soát: chờ worker hủy.
+    if (confirmBy && confirmBy <= now) return null;
+    const account = bankAccountOf(order.workshop);
+    const ready = !overdue && account !== null;
     return {
       confirmation: 'MANUAL',
       ready,
-      bank: ready ? bank : null,
+      /** Hết hạn chuyển tiền nhưng xưởng vẫn còn đối soát được tới confirmBy */
+      overdue,
+      bank: ready ? account : null,
       amount: order.totalAmount.toFixed(2),
       currency: 'VND',
       content: order.orderCode,
-      instructions:
-        order.status === 'PENDING'
-          ? 'Chờ xưởng xác nhận đơn trước khi chuyển khoản.'
-          : ready
-            ? 'Chuyển đúng tổng tiền, ghi mã đơn trong nội dung và chờ xưởng đối soát.'
-            : 'Chưa có tài khoản nhận tiền. Vui lòng liên hệ xưởng trước khi chuyển khoản.',
+      qr: null as string | null,
+      payBy: order.expiresAt,
+      confirmBy,
+      instructions: overdue
+        ? 'Đã quá hạn chuyển khoản, vui lòng không chuyển thêm. Nếu bạn đã chuyển, hãy gọi xưởng để đối soát trước khi đơn tự huỷ.'
+        : ready
+          ? 'Chuyển đúng tổng tiền và giữ nguyên nội dung. Xưởng sẽ xác nhận đơn sau khi nhận được tiền.'
+          : 'Xưởng chưa có tài khoản nhận tiền. Vui lòng liên hệ xưởng trước khi chuyển khoản.',
     };
   }
 
@@ -923,7 +1018,11 @@ export class OrdersService {
       orderCode: order.orderCode,
       buyerId: order.buyerId,
       workshopId: order.workshopId,
-      workshop: order.workshop,
+      workshop: {
+        name: order.workshop?.name,
+        slug: order.workshop?.slug,
+        contactPhone: order.workshop?.contactPhone ?? null,
+      },
       receiverName: order.receiverName,
       receiverPhone: order.receiverPhone,
       deliveryAddress: order.deliveryAddress,
