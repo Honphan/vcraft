@@ -79,6 +79,7 @@ describe('Accessibility & cấu trúc 6 cụm trang công khai (DH-028 / DH-034)
   beforeEach(() => {
     vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined)
     vi.spyOn(artworksApi, 'list').mockRejectedValue(new Error('offline'))
+    vi.spyOn(artworksApi, 'bySlug').mockRejectedValue(new Error('offline'))
     vi.spyOn(workshopsApi, 'list').mockRejectedValue(new Error('offline'))
     vi.spyOn(workshopsApi, 'mapPins').mockRejectedValue(new Error('offline'))
     vi.spyOn(workshopsApi, 'bySlug').mockRejectedValue(new Error('offline'))
@@ -155,6 +156,38 @@ describe('Accessibility & cấu trúc 6 cụm trang công khai (DH-028 / DH-034)
     fireEvent.click(btn2)
     expect(btn1).toHaveAttribute('aria-pressed', 'false')
     expect(btn2).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('ImageGallery ở chế độ expandable mở hộp thoại xem toàn bộ tranh, chuyển ảnh và phóng to/đóng được', () => {
+    render(
+      <ImageGallery
+        title="Gà Đại Cát"
+        fit="contain"
+        expandable
+        images={[
+          { id: '1', url: '/ga-1.webp', alt: 'Toàn cảnh tranh Gà Đại Cát', sortOrder: 0 },
+          { id: '2', url: '/ga-2.webp', alt: 'Chi tiết nét khắc chữ Đại Cát', sortOrder: 1 },
+        ]}
+      />,
+    )
+
+    // Bấm vào tranh để mở chế độ xem toàn bộ
+    fireEvent.click(screen.getByRole('button', { name: /Xem toàn bộ ảnh Toàn cảnh tranh Gà Đại Cát/i }))
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    expect(screen.getByText('Ảnh 1 / 2')).toBeInTheDocument()
+
+    // Chuyển ảnh tiếp theo bằng nút
+    fireEvent.click(screen.getByRole('button', { name: 'Ảnh tiếp theo' }))
+    expect(screen.getByText('Ảnh 2 / 2')).toBeInTheDocument()
+
+    // Phóng to rồi thu về vừa khung
+    const zoomBtn = screen.getByRole('button', { name: /Phóng to chi tiết tranh/i })
+    fireEvent.click(zoomBtn)
+    expect(screen.getByRole('button', { name: /Thu ảnh vừa khung màn hình/i })).toHaveAttribute('aria-pressed', 'true')
+
+    // Đóng hộp thoại
+    fireEvent.click(screen.getByRole('button', { name: 'Đóng xem toàn bộ tranh' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
   it('TraceLandingPage hiển thị trạng thái lỗi thân thiện kèm liên kết điều hướng lại khi sai mã QR', async () => {

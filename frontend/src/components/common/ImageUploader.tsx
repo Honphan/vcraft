@@ -11,6 +11,7 @@ interface ImageUploaderProps {
   maxFiles?: number
   /** Ghi chú hướng dẫn định dạng/kích thước hiển thị trong vùng chọn ảnh. */
   hint?: string
+  fit?: 'cover' | 'contain'
 }
 
 /** Chọn ảnh rồi bấm nút để tải lên ngay. */
@@ -19,6 +20,7 @@ export function ImageUploader({
   isUploading,
   maxFiles = DEFAULT_MAX_FILES,
   hint,
+  fit = 'cover',
 }: ImageUploaderProps) {
   const [files, setFiles] = useState<File[]>([])
 
@@ -35,6 +37,7 @@ export function ImageUploader({
         maxFiles={Math.max(0, maxFiles)}
         disabled={isUploading}
         hint={hint}
+        fit={fit}
       />
       {files.length > 0 && (
         <Button type="button" onClick={handleUpload} disabled={isUploading}>
