@@ -14,7 +14,7 @@ Frontend và backend là hai dự án riêng, chỉ trao đổi qua API JSON.
 
 ```
 backend/
-├─ prisma/            schema.prisma, migrations/, seed.ts
+├─ prisma/            schema.prisma, migrations/, seed.ts, data/ (xưởng mẫu dạng JSON)
 ├─ src/
 │  ├─ config/         đọc và kiểm tra biến môi trường
 │  ├─ common/         phân quyền, xử lý lỗi, phân trang, tiện ích

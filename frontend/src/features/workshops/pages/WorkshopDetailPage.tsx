@@ -67,7 +67,7 @@ export default function WorkshopDetailPage() {
 
             <div className="mt-6 grid gap-10 lg:grid-cols-[1.05fr_1fr]">
               <div className="woodblock-frame overflow-hidden p-3">
-                <ImageGallery images={workshop.images ?? []} title={workshop.name} />
+                <ImageGallery images={workshop.images ?? []} title={workshop.name} showCaption />
               </div>
 
               <div className="flex flex-col">
