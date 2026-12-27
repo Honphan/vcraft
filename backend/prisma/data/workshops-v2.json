@@ -18,13 +18,70 @@
         "alt": "Kệ bày ván khắc và tranh trong xưởng (ảnh minh họa: Báo Nhân Dân)",
         "credit": "Báo Nhân Dân",
         "source": "https://nhandan.vn/ve-dong-ho-ngam-tranh-post348569.html"
+      },
+      {
+        "url": "https://res.cloudinary.com/dq5jpjdgu/image/upload/v1798351718/vcraft/seed/craft/duc-khac-van.webp",
+        "alt": "Thợ dùng dùi đục khắc ván gỗ (ảnh minh họa)",
+        "credit": "Chưa ghi nguồn",
+        "source": ""
+      },
+      {
+        "url": "https://res.cloudinary.com/dq5jpjdgu/image/upload/v1798351718/vcraft/seed/craft/truyen-nghe.webp",
+        "alt": "Người thợ già ngồi xem thợ trẻ khắc ván (ảnh minh họa)",
+        "credit": "Chưa ghi nguồn",
+        "source": ""
+      },
+      {
+        "url": "https://res.cloudinary.com/dq5jpjdgu/image/upload/v1798351719/vcraft/seed/craft/kho-van.webp",
+        "alt": "Kho ván khắc xếp kín kệ, phía trên treo ván cổ (ảnh minh họa)",
+        "credit": "Chưa ghi nguồn",
+        "source": ""
       }
     ],
     "address": "Thôn Đông Hồ, xã Song Hồ, Thuận Thành, Bắc Ninh",
     "latitude": 21.0546,
     "longitude": 106.087,
     "visitingEnabled": true,
-    "visitingHours": "08:00 – 17:00, thứ 2 – chủ nhật"
+    "visitingHours": "08:00 – 17:00, thứ 2 – chủ nhật",
+    "artworks": [
+      {
+        "slug": "chan-trau-thoi-sao",
+        "title": "Chăn trâu thổi sáo",
+        "theme": "Sinh hoạt dân gian",
+        "story": "Khớp từng nét với ván khắc gỗ cổ lưu tại làng Đông Hồ, bản in màu vẽ chú mục đồng ngồi xếp bằng trên lưng trâu đen phủ thảm hoa, đội tàu lá sen xanh làm lọng che nắng, say sưa thổi sáo trúc. Tác phẩm là khúc ca về sự giao hòa giữa con người, vật nuôi và thiên nhiên trong thời đại thanh bình.\n\nẢnh: EFEO, Fonds Maurice Durand (IC003/A/24).",
+        "paperType": "Giấy dó quét điệp cổ truyền",
+        "technique": "In ván nét đen, lên từng mảng màu theo ván riêng",
+        "displayPrice": 360000,
+        "coverUrl": "https://res.cloudinary.com/dq5jpjdgu/image/upload/v1798351714/vcraft/seed/artworks/chan-trau-thoi-sao.webp",
+        "batchCode": "DH-2026-106",
+        "credit": "EFEO, Fonds Maurice Durand (IC003/A/24)",
+        "source": "https://banyan.efeo.fr/s/bibnum/item/15428"
+      },
+      {
+        "slug": "canh-nong-chi-do-nghe-nong",
+        "title": "Canh nông chi đồ",
+        "theme": "Sinh hoạt dân gian",
+        "story": "Ghi lại toàn bộ vòng đời hạt lúa của cư dân nông nghiệp Việt Nam xưa: tát nước gầu sòng, bừa ruộng, gieo cấy, gặt lúa, gánh lúa qua cổng làng về sân giã gạo bằng cối đạp và chăn nuôi lợn gà. Bức tranh cụ thể hóa tư tưởng Dĩ nông vi bản, tri ân công sức lao động của người nông dân.\n\nẢnh: EFEO, Fonds Maurice Durand (IC003/A/5).",
+        "paperType": "Giấy dó quét điệp cổ truyền",
+        "technique": "Ván nét nhiều chi tiết, in chồng 4 lớp màu",
+        "displayPrice": 420000,
+        "coverUrl": "https://res.cloudinary.com/dq5jpjdgu/image/upload/v1798351714/vcraft/seed/artworks/canh-nong-chi-do-nghe-nong.webp",
+        "credit": "EFEO, Fonds Maurice Durand (IC003/A/5)",
+        "source": "https://banyan.efeo.fr/s/bibnum/item/15418"
+      },
+      {
+        "slug": "ong-tao-tao-quan-vi",
+        "title": "Táo Quân vị (tranh thờ Ông Táo)",
+        "theme": "Thờ cúng & Nghi lễ",
+        "story": "Gắn liền với sự tích Ông Công Ông Táo (Trọng Cao – Thị Nhi – Phạm Lang) ca ngợi tình nghĩa vợ chồng thủy chung, bức tranh chia ba tầng: trên là ba vị Táo Quân dưới hoành phi Táo Quân Vị và cặp câu đối Nhật hưởng tam hoa – Niên tăng phú quý; giữa là mâm lễ cá chép và hai đồng tử; dưới là bếp lò, cái cày và gia súc cầu mùa màng no đủ, lửa bếp ấm êm mỗi dịp 23 tháng Chạp.",
+        "paperType": "Giấy dó quét điệp cổ truyền",
+        "technique": "In chồng 5 bản, bố cục ba tầng như điện thờ",
+        "displayPrice": 390000,
+        "coverUrl": "https://res.cloudinary.com/dq5jpjdgu/image/upload/v1798351713/vcraft/seed/artworks/ong-tao-tao-quan-vi.webp",
+        "credit": "Tranh dân gian Đông Hồ, phạm vi công cộng",
+        "source": "https://commons.wikimedia.org/wiki/File:Tranh_%C4%90%C3%B4ng_H%E1%BB%93_%C3%94ng_T%C3%A1o.jpg"
+      }
+    ]
   },
   {
     "slug": "xuong-tranh-tran-thi-b",
@@ -39,13 +96,82 @@
         "alt": "Ba người thợ ngồi in, tranh mới in trải kín nền xưởng (ảnh minh họa: Mia.vn)",
         "credit": "Mia.vn",
         "source": "https://mia.vn/cam-nang-du-lich/kham-pha-lang-tranh-dong-ho-13832"
+      },
+      {
+        "url": "https://res.cloudinary.com/dq5jpjdgu/image/upload/v1798351718/vcraft/seed/craft/in-chong-ban.webp",
+        "alt": "Thợ ngồi in chồng từng lớp màu, tranh mới in trải bên cạnh (ảnh minh họa)",
+        "credit": "Chưa ghi nguồn",
+        "source": ""
       }
     ],
     "address": "Xóm Đông Khê, xã Song Hồ, Thuận Thành, Bắc Ninh",
     "latitude": 21.0559,
     "longitude": 106.0852,
     "visitingEnabled": true,
-    "visitingHours": "08:30 – 17:00, thứ 2 – chủ nhật"
+    "visitingHours": "08:30 – 17:00, thứ 2 – chủ nhật",
+    "artworks": [
+      {
+        "slug": "ga-me-dan-con",
+        "title": "Gà mẹ đàn con",
+        "theme": "Chúc tụng",
+        "story": "Tập trung trọn vẹn vào tình mẫu tử ấm áp và sinh khí rộn ràng của sân nhà nông thôn, gà mẹ lớn lông ngũ sắc ngậm mồi che chở cho đúng mười chú gà con đang vây quanh tranh mồi và leo cả lên lưng mẹ. Con số mười chú gà con tượng trưng cho sự đông đủ, vẹn tròn, gia đạo êm ấm và con cháu hiếu thảo sum vầy.",
+        "paperType": "Giấy dó quét điệp cổ truyền",
+        "technique": "In chồng 4 bản: đỏ, vàng, lục và nét đen",
+        "displayPrice": 360000,
+        "coverUrl": "https://res.cloudinary.com/dq5jpjdgu/image/upload/v1798351712/vcraft/seed/artworks/ga-me-dan-con.webp",
+        "batchCode": "DH-2026-107",
+        "credit": "Tranh dân gian Đông Hồ, phạm vi công cộng",
+        "source": "https://commons.wikimedia.org/wiki/File:S%C3%A2n_g%C3%A0.JPG"
+      },
+      {
+        "slug": "tich-ngoc-doi-kim",
+        "title": "Tích Ngọc Đôi Kim",
+        "theme": "Chúc tụng",
+        "story": "Em bé mặc áo gấm quỳ gối nâng niu quả phật thủ vàng cỡ lớn ghi bốn chữ Tích Ngọc Đôi Kim (chứa ngọc chất vàng). Quả phật thủ mang hình dáng bàn tay Đức Phật ban phước lành, vừa thanh khiết ngày Tết vừa gửi lời chúc gia chủ tích lũy tài sản bền vững và phúc đức vẹn toàn.\n\nẢnh: EFEO, Fonds Maurice Durand (IC003/A/55).",
+        "paperType": "Giấy dó quét điệp cổ truyền",
+        "technique": "In ván nét đen, lên từng mảng màu theo ván riêng",
+        "displayPrice": 340000,
+        "coverUrl": "https://res.cloudinary.com/dq5jpjdgu/image/upload/v1798351714/vcraft/seed/artworks/tich-ngoc-doi-kim.webp",
+        "credit": "EFEO, Fonds Maurice Durand (IC003/A/55)",
+        "source": "https://banyan.efeo.fr/s/bibnum/item/15478"
+      },
+      {
+        "slug": "phuc-loc-song-toan",
+        "title": "Phúc Lộc Song Toàn",
+        "theme": "Chúc tụng",
+        "story": "Hai bé trai mặc áo hoa rực rỡ ngồi đối xứng trên chiếu đỏ, mỗi bé ôm một chú cá chép lớn đầu đen vảy vàng bên đóa hoa sen hồng. Bức tranh hội tụ đầy đủ biểu tượng cát tường ngày Tết: con cháu sum vầy, tài lộc dư dả và phúc lộc vẹn toàn.\n\nẢnh: EFEO, Fonds Maurice Durand (IC003/A/62).",
+        "paperType": "Giấy dó quét điệp cổ truyền",
+        "technique": "In ván nét đen, lên từng mảng màu theo ván riêng",
+        "displayPrice": 360000,
+        "coverUrl": "https://res.cloudinary.com/dq5jpjdgu/image/upload/v1798351714/vcraft/seed/artworks/phuc-loc-song-toan.webp",
+        "credit": "EFEO, Fonds Maurice Durand (IC003/A/62)",
+        "source": "https://banyan.efeo.fr/s/bibnum/item/15485"
+      },
+      {
+        "slug": "tien-tai-tai-nguyen-hang-chi",
+        "title": "Tiến Tài",
+        "theme": "Chúc tụng",
+        "story": "Vị Phúc thần mặc phẩm phục quan văn, đội mũ cánh chuồn đính hoa, tay cầm gậy như ý và giơ cao cuốn trục đề chữ Tiến Tài cùng câu chúc Tài nguyên hằng chí (nguồn của cải luôn đổ về). Thường dán đối xứng hai bên cửa cùng Tiến Lộc để đón tài lộc đầu xuân.\n\nẢnh: EFEO, Fonds Maurice Durand (IC003/A/77).",
+        "paperType": "Giấy dó quét điệp cổ truyền",
+        "technique": "Tranh cặp với Tiến Lộc, in ván nét rồi lên màu",
+        "displayPrice": 350000,
+        "coverUrl": "https://res.cloudinary.com/dq5jpjdgu/image/upload/v1798351715/vcraft/seed/artworks/tien-tai-tai-nguyen-hang-chi.webp",
+        "credit": "EFEO, Fonds Maurice Durand (IC003/A/77)",
+        "source": "https://banyan.efeo.fr/s/bibnum/item/15517"
+      },
+      {
+        "slug": "tien-loc-loc-vi-cao-thang",
+        "title": "Tiến Lộc",
+        "theme": "Chúc tụng",
+        "story": "Đứng đối xứng với bức Tiến Tài, vị quan văn cầm gậy như ý nâng cao cuốn thư Tiến Lộc dưới bốn chữ Lộc vị cao thăng (bổng lộc và địa vị ngày càng lên cao). Cặp đôi Tiến Tài – Tiến Lộc gửi gắm ước vọng sung túc vật chất đi đôi với công danh rạng rỡ.\n\nẢnh: EFEO, Fonds Maurice Durand (IC003/A/76).",
+        "paperType": "Giấy dó quét điệp cổ truyền",
+        "technique": "Tranh cặp với Tiến Tài, in ván nét rồi lên màu",
+        "displayPrice": 350000,
+        "coverUrl": "https://res.cloudinary.com/dq5jpjdgu/image/upload/v1798351715/vcraft/seed/artworks/tien-loc-loc-vi-cao-thang.webp",
+        "credit": "EFEO, Fonds Maurice Durand (IC003/A/76)",
+        "source": "https://banyan.efeo.fr/s/bibnum/item/15516"
+      }
+    ]
   },
   {
     "slug": "xuong-giay-diep-tran-dinh",
@@ -72,13 +198,58 @@
         "alt": "Bê giàn tranh ra sân phơi (ảnh minh họa: Local Vietnam)",
         "credit": "Local Vietnam",
         "source": "https://localvietnam.com/bac-ninh/dong-ho-painting-village/"
+      },
+      {
+        "url": "https://res.cloudinary.com/dq5jpjdgu/image/upload/v1798351717/vcraft/seed/craft/gia-vo-diep.webp",
+        "alt": "Giã vỏ điệp thành bột trong cối (ảnh minh họa)",
+        "credit": "Chưa ghi nguồn",
+        "source": ""
+      },
+      {
+        "url": "https://res.cloudinary.com/dq5jpjdgu/image/upload/v1798351717/vcraft/seed/craft/quet-diep.webp",
+        "alt": "Quét hồ điệp lên giấy dó bằng chổi lá thông (ảnh minh họa)",
+        "credit": "Chưa ghi nguồn",
+        "source": ""
+      },
+      {
+        "url": "https://res.cloudinary.com/dq5jpjdgu/image/upload/v1798351717/vcraft/seed/craft/quet-ho-diep.webp",
+        "alt": "Phủ điệp từng tờ giấy ngoài sân (ảnh minh họa)",
+        "credit": "Chưa ghi nguồn",
+        "source": ""
       }
     ],
     "address": "Ngõ Bến Đò, làng Đông Hồ, Song Hồ, Bắc Ninh",
     "latitude": 21.0572,
     "longitude": 106.0884,
     "visitingEnabled": true,
-    "visitingHours": "Theo lịch hẹn trước (thứ 3 – thứ 7)"
+    "visitingHours": "Theo lịch hẹn trước (thứ 3 – thứ 7)",
+    "artworks": [
+      {
+        "slug": "dan-ca-chep-hoa-sen",
+        "title": "Đàn cá chép hoa sen",
+        "theme": "Chúc tụng",
+        "story": "Khác với Lý ngư vọng nguyệt chỉ có một chú cá chép ngắm trăng, bản in này vẽ cá chép mẹ vảy đen trắng uốn lượn cùng năm chú cá con bơi quanh cụm hoa sen đỏ vàng. Trong lối chơi chữ đồng âm phương Đông, Liên (hoa sen) đồng âm với liên tục, Ngư (cá) đồng âm với dư dả, tạo nên lời chúc Liên niên hữu dư — năm nào cũng no đủ, gia đạo sum vầy và ý chí bền bỉ vượt vũ môn.",
+        "paperType": "Giấy dó quét điệp cổ truyền",
+        "technique": "In chồng 4 bản trên nền điệp giữ vân chổi lá thông",
+        "displayPrice": 420000,
+        "coverUrl": "https://res.cloudinary.com/dq5jpjdgu/image/upload/v1798351712/vcraft/seed/artworks/dan-ca-chep-hoa-sen.webp",
+        "batchCode": "DH-2026-108",
+        "credit": "Tranh dân gian Đông Hồ, phạm vi công cộng",
+        "source": "https://commons.wikimedia.org/wiki/File:Tranh_%C4%90%C3%B4ng_H%E1%BB%93_-_C%C3%A1_ch%C3%A9p.jpg"
+      },
+      {
+        "slug": "lon-an-mang-am-duong",
+        "title": "Lợn độc ăn máng",
+        "theme": "Chúc tụng",
+        "story": "Khác với Lợn đàn, bức tranh khắc họa một chú lợn độc khổng lồ in màu chàm trên nền giấy điệp ánh bạc bên máng ăn đầy ắp, trên thân nổi bật đôi vòng xoáy âm dương hồng – vàng. Đây là biểu tượng đặc trưng của sự giàu có, no ấm và hài hòa sinh sôi trong đời sống nông thôn xưa.\n\nẢnh: EFEO, Fonds Maurice Durand (IC003/A/123).",
+        "paperType": "Giấy điệp ánh bạc",
+        "technique": "In mảng chàm lớn trên nền điệp bạc",
+        "displayPrice": 380000,
+        "coverUrl": "https://res.cloudinary.com/dq5jpjdgu/image/upload/v1798351714/vcraft/seed/artworks/lon-an-mang-am-duong.webp",
+        "credit": "EFEO, Fonds Maurice Durand (IC003/A/123)",
+        "source": "https://banyan.efeo.fr/s/bibnum/item/15549"
+      }
+    ]
   },
   {
     "slug": "khong-gian-di-san-bui-thi-lan",
@@ -99,13 +270,46 @@
         "alt": "Trải chiếu in tranh trước hiên nhà gỗ (ảnh minh họa: Local Vietnam)",
         "credit": "Local Vietnam",
         "source": "https://localvietnam.com/bac-ninh/dong-ho-painting-village/"
+      },
+      {
+        "url": "https://res.cloudinary.com/dq5jpjdgu/image/upload/v1798351718/vcraft/seed/craft/phoi-tranh.webp",
+        "alt": "Tranh nhỏ phơi trên sào tre giữa sân (ảnh minh họa)",
+        "credit": "Chưa ghi nguồn",
+        "source": ""
       }
     ],
     "address": "Đường Đê Sông Đuống, Song Hồ, Thuận Thành, Bắc Ninh",
     "latitude": 21.0539,
     "longitude": 106.0836,
     "visitingEnabled": true,
-    "visitingHours": "09:00 – 16:30, thứ 6 – chủ nhật"
+    "visitingHours": "09:00 – 16:30, thứ 6 – chủ nhật",
+    "artworks": [
+      {
+        "slug": "gai-sac-be-cau-xanh",
+        "title": "Gái sắc bế cầu xanh",
+        "theme": "Chúc tụng",
+        "story": "Là mảnh ghép đôi truyền thống cùng Trai tài ôm cóc tía trong dòng tranh chúc tụng con cái của Đông Hồ. Bé gái ngồi trong chiếc thúng tre ôm tròn quả cầu màu xanh ngọc dưới khóm hoa mẫu đơn đỏ vàng cùng ấn vuông chữ Ngọc, gửi gắm ước mong con gái lớn lên xinh đẹp, quý phái và hưởng cuộc sống tròn đầy.\n\nẢnh: EFEO, Fonds Maurice Durand (IC003/A/52).",
+        "paperType": "Giấy dó quét điệp cổ truyền",
+        "technique": "In ván nét đen, lên từng mảng màu theo ván riêng",
+        "displayPrice": 340000,
+        "coverUrl": "https://res.cloudinary.com/dq5jpjdgu/image/upload/v1798351714/vcraft/seed/artworks/gai-sac-be-cau-xanh.webp",
+        "credit": "EFEO, Fonds Maurice Durand (IC003/A/52)",
+        "source": "https://banyan.efeo.fr/s/bibnum/item/15477"
+      },
+      {
+        "slug": "gia-hoa-tu-ton-hien-choi-ca",
+        "title": "Gia hòa tử tôn hiền",
+        "theme": "Chúc tụng",
+        "story": "Ba cậu bé ăn mặc đẹp đẽ vui đùa hòa thuận bên chậu cá cảnh và khóm hoa cúc: bé cầm vợt bắt bướm, bé vớt cá vàng, bé ngắm cá bơi. Hình tượng cá (dư dả) và bướm (trường thọ) đi cùng câu chữ Gia hòa khí, tử tôn hiền đề cao nếp nhà hòa thuận là nền tảng nuôi dưỡng con cháu hiền tài.\n\nẢnh: EFEO, Fonds Maurice Durand (IC003/A/57).",
+        "paperType": "Giấy dó quét điệp cổ truyền",
+        "technique": "In ván nét đen, lên từng mảng màu theo ván riêng",
+        "displayPrice": 360000,
+        "coverUrl": "https://res.cloudinary.com/dq5jpjdgu/image/upload/v1798351714/vcraft/seed/artworks/gia-hoa-tu-ton-hien-choi-ca.webp",
+        "batchCode": "DH-2026-109",
+        "credit": "EFEO, Fonds Maurice Durand (IC003/A/57)",
+        "source": "https://banyan.efeo.fr/s/bibnum/item/15480"
+      }
+    ]
   },
   {
     "slug": "nha-mau-hoang-van-thuy",
@@ -126,6 +330,18 @@
         "alt": "Góc in tranh cạnh các hũ màu (ảnh minh họa: Công Đạt/Báo ảnh Việt Nam)",
         "credit": "Công Đạt/Báo ảnh Việt Nam",
         "source": "https://vietnam.vnanet.vn/english/print/dong-ho-paintings-reveal-vietnamese-unique-folk-culture-213147.html"
+      },
+      {
+        "url": "https://res.cloudinary.com/dq5jpjdgu/image/upload/v1798351718/vcraft/seed/craft/pha-mau.webp",
+        "alt": "Pha màu trong chum, bên các bát màu tự nhiên (ảnh minh họa)",
+        "credit": "Chưa ghi nguồn",
+        "source": ""
+      },
+      {
+        "url": "https://res.cloudinary.com/dq5jpjdgu/image/upload/v1798351717/vcraft/seed/craft/phoi-giay-vang.webp",
+        "alt": "Giấy nhuộm vàng phơi trên giàn (ảnh minh họa)",
+        "credit": "Chưa ghi nguồn",
+        "source": ""
       }
     ],
     "address": "Xóm Giữa, làng Đông Hồ, Song Hồ, Thuận Thành, Bắc Ninh",
@@ -158,6 +374,30 @@
         "coverUrl": "https://res.cloudinary.com/dq5jpjdgu/image/upload/v1798287100/vcraft/seed/artworks/nhan-nghia.webp",
         "credit": "Tranh dân gian Đông Hồ, phạm vi công cộng",
         "source": "https://commons.wikimedia.org/wiki/File:Dong_Ho_painting_-_Nhan_nghia.jpg"
+      },
+      {
+        "slug": "tu-dan-si-nong-cong-thuong",
+        "title": "Tứ dân: Sĩ – Nông – Công – Thương",
+        "theme": "Sinh hoạt dân gian",
+        "story": "Chia thành bốn mảng cảnh trên nền giấy điều đỏ cam: thầy đồ giảng bài (Sĩ), nông dân cấy lúa (Nông), thợ mộc cưa xẻ gỗ (Công) và thương nhân gánh hàng, chèo thuyền buôn bán (Thương) — thể hiện sự vận hành hài hòa và trân trọng mọi nghề lao động trong xã hội truyền thống.\n\nẢnh: EFEO, Fonds Maurice Durand (IC003/A/18).",
+        "paperType": "Giấy điều nhuộm đỏ cam",
+        "technique": "In ván nét đen, điểm màu nhạt trên nền giấy điều",
+        "displayPrice": 420000,
+        "coverUrl": "https://res.cloudinary.com/dq5jpjdgu/image/upload/v1798351716/vcraft/seed/artworks/tu-dan-si-nong-cong-thuong.webp",
+        "credit": "EFEO, Fonds Maurice Durand (IC003/A/18)",
+        "source": "https://banyan.efeo.fr/s/bibnum/item/15426"
+      },
+      {
+        "slug": "dai-tu-phuc-duc",
+        "title": "Đại tự Phúc – Đức",
+        "theme": "Chúc tụng",
+        "story": "Trên nền giấy điều son rực rỡ, hai đại tự Phúc (chạm hoa mai) và Đức (chạm vân mây) lồng khéo léo hình hai vị quan giơ cuốn thư Ngũ phúc (Phú Quý Thọ Khang Ninh) và Ngũ thường (Nhân Nghĩa Lễ Trí Tín) — kết tinh triết lý sống tu dưỡng đạo đức để tích phúc ấm lâu dài cho con cháu.\n\nẢnh: EFEO, Fonds Maurice Durand (IC003/A/80).",
+        "paperType": "Giấy điều nhuộm đỏ cam",
+        "technique": "In ván nét đen, điểm màu nhạt trên nền giấy điều",
+        "displayPrice": 460000,
+        "coverUrl": "https://res.cloudinary.com/dq5jpjdgu/image/upload/v1798351717/vcraft/seed/artworks/dai-tu-phuc-duc.webp",
+        "credit": "EFEO, Fonds Maurice Durand (IC003/A/80)",
+        "source": "https://banyan.efeo.fr/s/bibnum/item/15518"
       }
     ]
   },
@@ -211,6 +451,54 @@
         "coverUrl": "https://res.cloudinary.com/dq5jpjdgu/image/upload/v1798287100/vcraft/seed/artworks/chan-trau-nghi-ngoi.webp",
         "credit": "Tranh dân gian Đông Hồ, phạm vi công cộng",
         "source": "https://commons.wikimedia.org/wiki/File:Ngh%E1%BB%89_ng%C6%A1i.JPG"
+      },
+      {
+        "slug": "chim-cong-quoc-gia-thinh-tri",
+        "title": "Chim công – Quốc gia thịnh trị",
+        "theme": "Chúc tụng",
+        "story": "Chú chim công sải rộng đôi cánh oai vệ, bộ lông đuôi xòe mắt công rực rỡ giữa những đóa mẫu đơn nở rộ. Trong văn hóa truyền thống, chim công là hiện thân của phượng hoàng chỉ xuất hiện khi đất nước thái bình hưng thịnh, mang lại phú quý và điềm lành.\n\nẢnh: EFEO, Fonds Maurice Durand (IC003/A/132).",
+        "paperType": "Giấy dó quét điệp cổ truyền",
+        "technique": "Tranh cặp, in ván nét rồi lên nhiều lớp màu",
+        "displayPrice": 480000,
+        "coverUrl": "https://res.cloudinary.com/dq5jpjdgu/image/upload/v1798351715/vcraft/seed/artworks/chim-cong-quoc-gia-thinh-tri.webp",
+        "credit": "EFEO, Fonds Maurice Durand (IC003/A/132)",
+        "source": "https://banyan.efeo.fr/s/bibnum/item/15572"
+      },
+      {
+        "slug": "chim-cong-thien-ha-thai-binh",
+        "title": "Chim công – Thiên hạ thái bình",
+        "theme": "Chúc tụng",
+        "story": "Ghép cặp đối xứng với bức Quốc gia thịnh trị để đôi chim công quay mặt vào nhau giữa rừng hoa mẫu đơn. Bộ đôi vừa gửi ước vọng đất nước yên bình không binh đao, vừa là biểu tượng phu thê hòa hợp và gia đạo phồn vinh.\n\nẢnh: EFEO, Fonds Maurice Durand (IC003/A/133).",
+        "paperType": "Giấy dó quét điệp cổ truyền",
+        "technique": "Tranh cặp, in ván nét rồi lên nhiều lớp màu",
+        "displayPrice": 480000,
+        "coverUrl": "https://res.cloudinary.com/dq5jpjdgu/image/upload/v1798351715/vcraft/seed/artworks/chim-cong-thien-ha-thai-binh.webp",
+        "credit": "EFEO, Fonds Maurice Durand (IC003/A/133)",
+        "source": "https://banyan.efeo.fr/s/bibnum/item/15573"
+      },
+      {
+        "slug": "truyen-tre-coc-tap-1-dang-don-kien",
+        "title": "Truyện Trê Cóc, tập 1: Cóc dâng đơn kiện",
+        "theme": "Châm biếm & Phê phán",
+        "story": "Nhân hóa thế giới thủy tộc thành chốn công đường theo truyện thơ Nôm Trê Cóc: bác Cóc đội đơn kiện (Trình đơn) lên quan Thái thú Cá Chép tố vợ chồng Cá Trê chiếm đàn con nòng nọc của mình, xung quanh là tôm cua cá làm sai nha, lý dịch và nhân chứng — phơi bày thói đút lót, bè cánh thời phong kiến.\n\nẢnh: EFEO, Fonds Maurice Durand (IC003/A/107).",
+        "paperType": "Giấy dó quét điệp cổ truyền",
+        "technique": "Tranh truyện liên hoàn, in ván nét đen, lên từng mảng màu theo ván riêng",
+        "displayPrice": 400000,
+        "coverUrl": "https://res.cloudinary.com/dq5jpjdgu/image/upload/v1798351716/vcraft/seed/artworks/truyen-tre-coc-tap-1-dang-don-kien.webp",
+        "credit": "EFEO, Fonds Maurice Durand (IC003/A/107)",
+        "source": "https://banyan.efeo.fr/s/bibnum/item/15539"
+      },
+      {
+        "slug": "truyen-tre-coc-tap-2-hoi-dong-xet-xu",
+        "title": "Truyện Trê Cóc, tập 2: Hội đồng xét xử",
+        "theme": "Châm biếm & Phê phán",
+        "story": "Phần tiếp theo vụ kiện Trê Cóc: dưới tán hoa sen, Trạng sư Ếch nghe Thông ngôn trình bày và cùng Hội đồng cóc nhái bàn kế hoãn xử. Chờ ít lâu sau, đàn nòng nọc rụng đuôi mọc chân nhảy lên bờ theo mẹ Cóc khiến Cá Trê cứng họng — ca ngợi trí tuệ sắc sảo và niềm tin chân lý sáng tỏ.\n\nẢnh: EFEO, Fonds Maurice Durand (IC003/A/108).",
+        "paperType": "Giấy dó quét điệp cổ truyền",
+        "technique": "Tranh truyện liên hoàn, in ván nét đen, lên từng mảng màu theo ván riêng",
+        "displayPrice": 400000,
+        "coverUrl": "https://res.cloudinary.com/dq5jpjdgu/image/upload/v1798351716/vcraft/seed/artworks/truyen-tre-coc-tap-2-hoi-dong-xet-xu.webp",
+        "credit": "EFEO, Fonds Maurice Durand (IC003/A/108)",
+        "source": "https://banyan.efeo.fr/s/bibnum/item/15540"
       }
     ]
   },
@@ -271,6 +559,66 @@
         "coverUrl": "https://res.cloudinary.com/dq5jpjdgu/image/upload/v1798287102/vcraft/seed/artworks/ba-trieu-cuoi-voi.webp",
         "credit": "Tranh dân gian Đông Hồ, phạm vi công cộng",
         "source": "https://commons.wikimedia.org/wiki/File:Ba_trieu_cuoi_voi.jpg"
+      },
+      {
+        "slug": "trieu-viet-vuong",
+        "title": "Triệu Việt Vương",
+        "theme": "Lịch sử & Anh hùng",
+        "story": "Triệu Quang Phục ngồi uy nghi trên ngai dưới tán lọng vàng và lá cờ đại chữ Triệu, phía trước là rồng thần cuộn mình dâng chiếc vuốt linh thiêng. Bức tranh kể lại truyền thuyết đầm Dạ Trạch thế kỷ VI khi Triệu Việt Vương được rồng thần trao vuốt gắn lên mũ đâu mâu, đánh tan quân Lương xâm lược.\n\nẢnh: EFEO, Fonds Maurice Durand (IC003/C/9).",
+        "paperType": "Giấy dó quét điệp cổ truyền",
+        "technique": "In ván nét đen, lên từng mảng màu theo ván riêng",
+        "displayPrice": 430000,
+        "coverUrl": "https://res.cloudinary.com/dq5jpjdgu/image/upload/v1798351715/vcraft/seed/artworks/trieu-viet-vuong.webp",
+        "credit": "EFEO, Fonds Maurice Durand (IC003/C/9)",
+        "source": "https://banyan.efeo.fr/s/bibnum/item/15882"
+      },
+      {
+        "slug": "dinh-tien-hoang-tap-tran-co-lau",
+        "title": "Đinh Tiên Hoàng tập trận cờ lau",
+        "theme": "Lịch sử & Anh hùng",
+        "story": "Tái hiện tuổi thơ hào khí của Đinh Bộ Lĩnh tại Hoa Lư (Ninh Bình): ngồi trên lưng trâu che tàu lá sen làm lọng, tay vung gươm gỗ chỉ huy nhóm mục đồng cầm bông lau làm cờ bày trận đánh giả. Chính tài tổ chức và chí lớn ấy sau này giúp ông dẹp loạn 12 sứ quân, lập nước Đại Cồ Việt năm 968.\n\nẢnh: EFEO, Fonds Maurice Durand (IC003/C/10).",
+        "paperType": "Giấy dó quét điệp cổ truyền",
+        "technique": "In ván nét đen, lên từng mảng màu theo ván riêng",
+        "displayPrice": 450000,
+        "coverUrl": "https://res.cloudinary.com/dq5jpjdgu/image/upload/v1798351715/vcraft/seed/artworks/dinh-tien-hoang-tap-tran-co-lau.webp",
+        "credit": "EFEO, Fonds Maurice Durand (IC003/C/10)",
+        "source": "https://banyan.efeo.fr/s/bibnum/item/15883"
+      },
+      {
+        "slug": "tran-hung-dao-pha-quan-nguyen",
+        "title": "Trần Hưng Đạo đại phá quân Nguyên",
+        "theme": "Lịch sử & Anh hùng",
+        "story": "Hưng Đạo Đại Vương Trần Quốc Tuấn mặc chiến giáp đứng uy phong trên mũi thuyền rồng mang lá cờ chữ Trần, chỉ tay ra lệnh cho quân sĩ tiến công nhấn chìm hạm đội Nguyên – Mông giữa sóng dữ và bãi cọc Bạch Đằng năm 1288 — ca ngợi hào khí Đông A và thiên tài quân sự Việt Nam.\n\nẢnh: EFEO, Fonds Maurice Durand (IC003/C/13).",
+        "paperType": "Giấy dó quét điệp cổ truyền",
+        "technique": "In một ván nét, mảng đen lớn",
+        "displayPrice": 420000,
+        "coverUrl": "https://res.cloudinary.com/dq5jpjdgu/image/upload/v1798351715/vcraft/seed/artworks/tran-hung-dao-pha-quan-nguyen.webp",
+        "credit": "EFEO, Fonds Maurice Durand (IC003/C/13)",
+        "source": "https://banyan.efeo.fr/s/bibnum/item/15906"
+      },
+      {
+        "slug": "thach-sanh-chem-chan-tinh",
+        "title": "Thạch Sanh chém Chằn Tinh",
+        "theme": "Lịch sử & Anh hùng",
+        "story": "Trích từ truyện cổ tích Thạch Sanh: bị Lý Thông lừa đi canh miếu thế mạng cho Chằn Tinh, chàng dũng sĩ đã đạp chân lên thân mãng xà khổng lồ, vung búa thần chém yêu quái trừ họa cho dân làng — tôn vinh lòng quả cảm và niềm tin cái thiện luôn chiến thắng cái ác.\n\nẢnh: EFEO, Fonds Maurice Durand (IC003/D/29).",
+        "paperType": "Giấy dó quét điệp cổ truyền",
+        "technique": "In ván nét đen, lên từng mảng màu theo ván riêng",
+        "displayPrice": 420000,
+        "coverUrl": "https://res.cloudinary.com/dq5jpjdgu/image/upload/v1798351716/vcraft/seed/artworks/thach-sanh-chem-chan-tinh.webp",
+        "credit": "EFEO, Fonds Maurice Durand (IC003/D/29)",
+        "source": "https://banyan.efeo.fr/s/bibnum/item/16046"
+      },
+      {
+        "slug": "truong-thi-van",
+        "title": "Trường thi văn",
+        "theme": "Lịch sử & Anh hùng",
+        "story": "Mô tả chi tiết quang cảnh trường thi Hương thời phong kiến trên nền giấy điều cam: hội đồng quan chủ khảo ngồi chấm quyển dưới biển Thí văn trường, quan giám thị ngồi chòi cao dưới lọng che, hai chú voi chiến canh cổng và các sĩ tử kính cẩn nộp quyển — tư liệu quý về truyền thống hiếu học ngàn năm.\n\nẢnh: EFEO, Fonds Maurice Durand (IC003/C/20).",
+        "paperType": "Giấy điều nhuộm đỏ cam",
+        "technique": "In ván nét đen, điểm màu nhạt trên nền giấy điều",
+        "displayPrice": 440000,
+        "coverUrl": "https://res.cloudinary.com/dq5jpjdgu/image/upload/v1798351717/vcraft/seed/artworks/truong-thi-van.webp",
+        "credit": "EFEO, Fonds Maurice Durand (IC003/C/20)",
+        "source": "https://banyan.efeo.fr/s/bibnum/item/15912"
       }
     ]
   },
@@ -293,6 +641,18 @@
         "alt": "Góc phòng vẽ treo tranh, trên bàn là giấy và bút lông (ảnh minh họa: Công Đạt/Báo ảnh Việt Nam)",
         "credit": "Công Đạt/Báo ảnh Việt Nam",
         "source": "https://vietnam.vnanet.vn/english/print/dong-ho-paintings-reveal-vietnamese-unique-folk-culture-213147.html"
+      },
+      {
+        "url": "https://res.cloudinary.com/dq5jpjdgu/image/upload/v1798351718/vcraft/seed/craft/ve-mau.webp",
+        "alt": "Vẽ mẫu tranh bằng bút lông và mực nho (ảnh minh họa)",
+        "credit": "Chưa ghi nguồn",
+        "source": ""
+      },
+      {
+        "url": "https://res.cloudinary.com/dq5jpjdgu/image/upload/v1798351718/vcraft/seed/craft/can-net-len-van.webp",
+        "alt": "Can nét mẫu lên mặt ván gỗ (ảnh minh họa: RG72, CC BY-SA 4.0)",
+        "credit": "RG72, CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Kreado_de_pentra%C4%B5o_en_vila%C4%9Do_%C4%90%C3%B4ng_H%E1%BB%93_04.jpg"
       }
     ],
     "address": "Đường Đê, làng Đông Hồ, Song Hồ, Thuận Thành, Bắc Ninh",
@@ -325,6 +685,30 @@
         "coverUrl": "https://res.cloudinary.com/dq5jpjdgu/image/upload/v1798287102/vcraft/seed/artworks/ong-to-ba-nguyet.webp",
         "credit": "Tranh dân gian Đông Hồ, phạm vi công cộng",
         "source": "https://commons.wikimedia.org/wiki/File:Tranh_%C3%94ng_T%C6%A1_-_B%C3%A0_Nguy%E1%BB%87t_d%C3%A2n_gian_%C4%90%C3%B4ng_H%E1%BB%93.jpg"
+      },
+      {
+        "slug": "van-minh-tien-bo-xe-dap",
+        "title": "Văn minh tiến bộ: Chàng trai đạp xe",
+        "theme": "Châm biếm & Phê phán",
+        "story": "Sáng tác trào phúng nổi tiếng đầu thế kỷ XX của làng Đông Hồ: chàng trai mặc Âu phục, đội mũ lưỡi trai, đeo túi da và súng trường sau lưng cưỡi xe đạp dạo chơi ngắm chim giữa cành hoa. Bức tranh thể hiện cái nhìn hóm hỉnh của nghệ nhân dân gian trước trào lưu Âu hóa nơi phố thị.\n\nẢnh: EFEO, Fonds Maurice Durand (IC003/C/30).",
+        "paperType": "Giấy dó quét điệp cổ truyền",
+        "technique": "In ván nét đen, lên từng mảng màu theo ván riêng",
+        "displayPrice": 390000,
+        "coverUrl": "https://res.cloudinary.com/dq5jpjdgu/image/upload/v1798351716/vcraft/seed/artworks/van-minh-tien-bo-xe-dap.webp",
+        "credit": "EFEO, Fonds Maurice Durand (IC003/C/30)",
+        "source": "https://banyan.efeo.fr/s/bibnum/item/15929"
+      },
+      {
+        "slug": "van-minh-tien-bo-di-san",
+        "title": "Văn minh tiến bộ: Đôi trai gái đi săn",
+        "theme": "Châm biếm & Phê phán",
+        "story": "Cùng loạt tranh giao thời đầu thế kỷ XX, bức tranh vẽ quý cô đội mũ gắn lông vũ che ô kiểu Pháp bên chiếc xe đạp cắm hoa cùng quý ông ria vểnh mang súng săn và chú chó đốm — cho thấy sức sáng tạo linh hoạt và tính thời sự sắc bén của tranh khắc gỗ Đông Hồ.\n\nẢnh: EFEO, Fonds Maurice Durand (IC003/C/28).",
+        "paperType": "Giấy dó quét điệp cổ truyền",
+        "technique": "In ván nét đen, lên từng mảng màu theo ván riêng",
+        "displayPrice": 390000,
+        "coverUrl": "https://res.cloudinary.com/dq5jpjdgu/image/upload/v1798351716/vcraft/seed/artworks/van-minh-tien-bo-di-san.webp",
+        "credit": "EFEO, Fonds Maurice Durand (IC003/C/28)",
+        "source": "https://banyan.efeo.fr/s/bibnum/item/15927"
       }
     ]
   },
@@ -379,6 +763,30 @@
         "coverUrl": "https://res.cloudinary.com/dq5jpjdgu/image/upload/v1798287103/vcraft/seed/artworks/muc-dong-tha-dieu.webp",
         "credit": "Tranh dân gian Đông Hồ, phạm vi công cộng",
         "source": "https://commons.wikimedia.org/wiki/File:M%E1%BB%A5c_%C4%91%E1%BB%93ng_th%E1%BA%A3_di%E1%BB%81u.JPG"
+      },
+      {
+        "slug": "danh-du-bat-chach-trong-chum",
+        "title": "Đánh đu và bắt chạch trong chum",
+        "theme": "Sinh hoạt dân gian",
+        "story": "Bức tranh kết hợp hai trò chơi dân gian nổi tiếng nhất hội xuân đồng bằng Bắc Bộ trong cùng một khung hình: đôi trai gái nhún đu tre dưới xà treo giải thưởng và cặp đôi cùng thò tay bắt chạch trong chum. Dưới vẻ vui tươi hóm hỉnh là âm hưởng tín ngưỡng phồn thực, cầu giao hòa âm dương và se duyên lứa đôi.\n\nẢnh: EFEO, Fonds Maurice Durand (IC003/A/30).",
+        "paperType": "Giấy dó quét điệp cổ truyền",
+        "technique": "In ván nét đen, lên từng mảng màu theo ván riêng, khổ nhỏ",
+        "displayPrice": 220000,
+        "coverUrl": "https://res.cloudinary.com/dq5jpjdgu/image/upload/v1798351713/vcraft/seed/artworks/danh-du-bat-chach-trong-chum.webp",
+        "credit": "EFEO, Fonds Maurice Durand (IC003/A/30)",
+        "source": "https://banyan.efeo.fr/s/bibnum/item/15434"
+      },
+      {
+        "slug": "bit-mat-bat-de",
+        "title": "Bịt mắt bắt dê",
+        "theme": "Sinh hoạt dân gian",
+        "story": "Trong sân hội quây phên liếp, đôi trai gái quàng áo tơi bịt mắt dò dẫm đuổi bắt chú dê nhỏ đeo lục lạc trước ánh mắt thích thú của dân làng. Không chỉ ghi lại trò chơi tập thể rộn tiếng cười, bức tranh còn thể hiện nét giao duyên hồn nhiên ngày xuân và hình tượng con dê biểu trưng cho dương khí, may mắn.\n\nẢnh: EFEO, Fonds Maurice Durand (IC003/A/31).",
+        "paperType": "Giấy dó quét điệp cổ truyền",
+        "technique": "In ván nét đen, lên từng mảng màu theo ván riêng, khổ nhỏ",
+        "displayPrice": 220000,
+        "coverUrl": "https://res.cloudinary.com/dq5jpjdgu/image/upload/v1798351713/vcraft/seed/artworks/bit-mat-bat-de.webp",
+        "credit": "EFEO, Fonds Maurice Durand (IC003/A/31)",
+        "source": "https://banyan.efeo.fr/s/bibnum/item/15455"
       }
     ]
   },
@@ -433,6 +841,30 @@
         "batchCode": "DH-2026-105",
         "credit": "Tranh dân gian Đông Hồ, phạm vi công cộng",
         "source": "https://commons.wikimedia.org/wiki/File:Grenouilles2.jpg"
+      },
+      {
+        "slug": "vinh-quy-bai-to",
+        "title": "Vinh quy bái tổ",
+        "theme": "Chúc tụng",
+        "story": "Gắn liền với lệ Vinh quy bái tổ dành cho các vị Tiến sĩ tân khoa thời phong kiến, bức tranh vẽ đoàn rước trang trọng với cờ Vinh Quy, biển Tiến sĩ xuất kinh và vị tân khoa đội mũ cánh chuồn cưỡi ngựa dưới lọng vàng trở về bái tạ tổ tiên, cha mẹ và thầy dạy — tôn vinh truyền thống hiếu học và đạo lý nhớ nguồn cội.",
+        "paperType": "Giấy dó quét điệp cổ truyền",
+        "technique": "In chồng 4 bản, chừa lề rộng để đóng khung",
+        "displayPrice": 420000,
+        "coverUrl": "https://res.cloudinary.com/dq5jpjdgu/image/upload/v1798351713/vcraft/seed/artworks/vinh-quy-bai-to.webp",
+        "credit": "Tranh dân gian Đông Hồ, phạm vi công cộng",
+        "source": "https://commons.wikimedia.org/wiki/File:Dongho11.jpg"
+      },
+      {
+        "slug": "khang-tho-chuc-tam-da",
+        "title": "Khang Thọ – Bát thanh chúc Tam đa",
+        "theme": "Chúc tụng",
+        "story": "Bé trai mặc áo lễ tươi cười rạng rỡ, một tay nâng mâm hai trái đào tiên ghi chữ Khang và Thọ trên đầu, tay kia ôm bình hoa mẫu đơn đề dòng chữ Bát thanh chúc Tam đa (Đa phúc, Đa lộc, Đa thọ). Đây là bức tranh mừng thọ và chúc xuân giàu ý nghĩa hiếu kính.\n\nẢnh: EFEO, Fonds Maurice Durand (IC003/A/59).",
+        "paperType": "Giấy dó quét điệp cổ truyền",
+        "technique": "In ván nét rồi lên màu, khổ đứng hẹp",
+        "displayPrice": 400000,
+        "coverUrl": "https://res.cloudinary.com/dq5jpjdgu/image/upload/v1798351714/vcraft/seed/artworks/khang-tho-chuc-tam-da.webp",
+        "credit": "EFEO, Fonds Maurice Durand (IC003/A/59)",
+        "source": "https://banyan.efeo.fr/s/bibnum/item/15482"
       }
     ]
   }
