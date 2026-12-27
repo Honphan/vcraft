@@ -8,7 +8,8 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import { usePageParam } from '@/hooks/usePageParam'
-import { formatVnd, imageVariant } from '@/lib/format'
+import { ArtworkThumb } from '../components/ArtworkThumb'
+import { formatVnd } from '@/lib/format'
 import { ArtworkStatus, LABELS } from '@/types/enums'
 import { useMyArtworks } from '../hooks'
 
@@ -71,11 +72,7 @@ export default function MyArtworksPage() {
                     to={`/artisan/artworks/${a.id}/edit`}
                     className="flex flex-wrap items-center gap-4 p-3 hover:bg-muted/30"
                   >
-                    <span className="size-14 shrink-0 overflow-hidden rounded-md bg-muted">
-                      {a.coverUrl && (
-                        <img src={imageVariant(a.coverUrl, 'thumb')} alt="" className="size-full object-cover" />
-                      )}
-                    </span>
+                    <ArtworkThumb artwork={a} className="size-14 rounded-md" />
                     <span className="min-w-0 flex-1 basis-40">
                       <span className="block truncate font-medium">{a.title}</span>
                       <span className="block text-sm text-muted-foreground">

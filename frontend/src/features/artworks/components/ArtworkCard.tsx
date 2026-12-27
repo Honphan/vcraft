@@ -21,7 +21,6 @@ export function ArtworkCard({ artwork, priority = false, className }: ArtworkCar
   const eraLabel = meta?.era ?? 'Cổ truyền'
   const hanNomLabel = meta?.hanNom
   const sizeClassLabel = getArtworkSizeClassLabel(artwork)
-  const isPortrait = meta?.aspectRatio === 'portrait'
   const provenanceLabel = meta?.woodblockCount
     ? `In từ ${meta.woodblockCount} ván khắc gỗ`
     : 'Tranh khắc gỗ dân gian'
@@ -83,12 +82,7 @@ export function ArtworkCard({ artwork, priority = false, className }: ArtworkCar
                   height={600}
                   loading={priority ? undefined : 'lazy'}
                   fetchPriority={priority ? 'high' : undefined}
-                  className={cn(
-                    'transition-transform duration-500 ease-out group-hover:scale-105',
-                    isPortrait
-                      ? 'max-h-full max-w-full object-contain p-1.5'
-                      : 'h-full w-full object-cover',
-                  )}
+                  className="max-h-full max-w-full object-contain p-1.5 transition-transform duration-500 ease-out group-hover:scale-[1.03]"
                 />
               ) : (
                 <span className="text-sm text-muted-foreground">Chưa có ảnh</span>

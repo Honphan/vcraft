@@ -1,4 +1,4 @@
-import { useArtworks } from '@/features/artworks/hooks'
+import { useArtwork, useArtworks } from '@/features/artworks/hooks'
 import { CraftProcessSection } from '@/features/home/components/CraftProcessSection'
 import { FeaturedCollectionSection } from '@/features/home/components/FeaturedCollectionSection'
 import { HeroSection } from '@/features/home/components/HeroSection'
@@ -10,16 +10,17 @@ import { useNewsList } from '@/features/news/hooks'
 import { useWorkshops } from '@/features/workshops/hooks'
 import { usePageTitle } from '@/hooks/usePageTitle'
 
-/** Bức tranh ưu tiên cho khung lớn đầu trang; không có thì lấy tranh mới nhất. */
+/** Bức tranh ưu tiên cho khung lớn đầu trang; gọi trực tiếp theo slug để luôn hiện đúng Gà Đại Cát. */
 const HERO_SLUG = 'ga-dai-cat'
 
 export default function HomePage() {
   usePageTitle()
   const artworks = useArtworks({ limit: 12 })
+  const heroQuery = useArtwork(HERO_SLUG)
   const workshops = useWorkshops({ limit: 4 })
   const news = useNewsList({ limit: 3 })
   const items = artworks.data?.items
-  const heroArtwork = items?.find((a) => a.slug === HERO_SLUG) ?? items?.find((a) => a.coverUrl)
+  const heroArtwork = heroQuery.data ?? items?.find((a) => a.slug === HERO_SLUG)
 
   return (
     <div>

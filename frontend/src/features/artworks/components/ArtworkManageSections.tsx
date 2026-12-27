@@ -80,8 +80,14 @@ export function ArtworkImagesSection({ artwork }: { artwork: Artwork }) {
       <h2 id="images-heading" className="font-semibold">
         Ảnh tác phẩm
       </h2>
-      <ImageManager images={artwork.images ?? []} title={artwork.title} onRemove={(id) => remove.mutateAsync(id)} />
+      <ImageManager
+        images={artwork.images ?? []}
+        title={artwork.title}
+        fit="contain"
+        onRemove={(id) => remove.mutateAsync(id)}
+      />
       <ImageUploader
+        fit="contain"
         isUploading={upload.isPending}
         onUpload={async (files) => {
           try {

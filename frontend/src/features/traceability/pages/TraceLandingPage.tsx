@@ -112,7 +112,7 @@ export default function TraceLandingPage() {
                     <img
                       src={imageVariant(t.artwork.coverUrl, 'large')}
                       alt={t.artwork.title}
-                      className="max-h-[480px] w-full rounded-lg bg-paper-mat object-cover"
+                      className="max-h-[520px] w-full rounded-lg bg-paper-mat object-contain p-2"
                     />
                     <figcaption className="mt-3 flex flex-wrap items-center justify-between gap-2 px-1 text-xs text-muted-foreground">
                       <span>

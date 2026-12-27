@@ -90,7 +90,7 @@ function ArtworkDetailContent({ slug }: { slug: string }) {
         <div className="mt-7 grid gap-10 lg:grid-cols-12 lg:items-start lg:gap-14">
           <div className="lg:col-span-6 lg:sticky lg:top-24">
             <div className="woodblock-frame rounded-2xl p-4 sm:p-6">
-              <ImageGallery images={galleryImages} title={artwork.title} />
+              <ImageGallery images={galleryImages} title={artwork.title} fit="contain" expandable />
               <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3 text-xs text-muted-foreground">
                 {meta && <span className="font-mono">Khổ tranh: {meta.dimensions}</span>}
                 {meta?.hanNom && (

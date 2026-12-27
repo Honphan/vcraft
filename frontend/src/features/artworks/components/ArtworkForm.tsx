@@ -102,6 +102,7 @@ export function ArtworkForm({ artwork }: { artwork?: Artwork }) {
             files={files}
             onChange={setFiles}
             maxFiles={10}
+            fit="contain"
             disabled={isSubmitting}
             hint="JPEG, PNG hoặc WebP, tối đa 10MB, mỗi cạnh từ 400px. Ảnh đầu tiên là ảnh bìa."
           />

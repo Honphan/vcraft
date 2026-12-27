@@ -1,5 +1,6 @@
 import { ImagePlus, X } from 'lucide-react'
 import { useEffect, useId, useMemo, useState } from 'react'
+import { cn } from '@/lib/utils'
 
 const MAX_MB = 10
 const ACCEPT = ['image/jpeg', 'image/png', 'image/webp']
@@ -11,10 +12,11 @@ interface ImagePickerProps {
   disabled?: boolean
   /** Ghi chú hướng dẫn hiển thị trong vùng chọn ảnh. */
   hint?: string
+  fit?: 'cover' | 'contain'
 }
 
 /** Chọn, kiểm tra và xem trước ảnh. Không tự tải lên, nơi dùng quyết định khi nào gửi `files`. */
-export function ImagePicker({ files, onChange, maxFiles, disabled, hint }: ImagePickerProps) {
+export function ImagePicker({ files, onChange, maxFiles, disabled, hint, fit = 'cover' }: ImagePickerProps) {
   const inputId = useId()
   const [error, setError] = useState<string | null>(null)
   const previews = useMemo(() => files.map((f) => URL.createObjectURL(f)), [files])
@@ -74,7 +76,14 @@ export function ImagePicker({ files, onChange, maxFiles, disabled, hint }: Image
         <ul className="grid grid-cols-4 gap-2 sm:grid-cols-6">
           {previews.map((src, i) => (
             <li key={src} className="relative">
-              <img src={src} alt={files[i]?.name} className="aspect-square w-full rounded-md object-cover" />
+              <img
+                src={src}
+                alt={files[i]?.name}
+                className={cn(
+                  'aspect-square w-full rounded-md',
+                  fit === 'contain' ? 'border border-frame-border bg-paper-mat object-contain p-1' : 'object-cover',
+                )}
+              />
               <button
                 type="button"
                 disabled={disabled}
