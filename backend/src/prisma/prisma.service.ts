@@ -27,6 +27,7 @@ export class PrismaService
         },
         workshopImage: { cloudinaryPublicId: true },
         productionStepImage: { cloudinaryPublicId: true },
+        orderRefundImage: { storageKey: true },
       },
       adapter: new PrismaPg({
         connectionString: config.getOrThrow<string>('databaseUrl'),

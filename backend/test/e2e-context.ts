@@ -45,6 +45,7 @@ export function useApi(env: Record<string, string> = {}) {
       artworkImage: { cloudinaryPublicId: true },
       workshopImage: { cloudinaryPublicId: true },
       productionStepImage: { cloudinaryPublicId: true },
+      orderRefundImage: { storageKey: true },
     },
   });
   let app: INestApplication;

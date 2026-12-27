@@ -6,6 +6,7 @@ import type {
   OrderStatus,
   PaymentMethod,
   PaymentStatus,
+  RefundStatus,
   RfqStatus,
   StepKind,
   UserRole,
@@ -215,6 +216,37 @@ export interface OrderAllocation {
   status: AllocationStatus
 }
 
+export interface OrderRefundImage {
+  id: string
+  url: string
+}
+
+export interface OrderRefund {
+  id: string
+  status: RefundStatus
+  reason: string
+  requestedAt: string
+  /** Tài khoản nhận hoàn tiền của khách (xưởng chỉ thấy sau khi BQL chuyển yêu cầu) */
+  bank: { bin: string; name: string; accountNumber: string; accountHolder: string } | null
+  /** Nội dung chuyển khoản gợi ý khi xưởng hoàn tiền */
+  transferContent: string | null
+  /** Mã VietQR hoàn tiền dạng data URL, chỉ có ở trang chi tiết khi chờ xưởng chuyển khoản */
+  transferQr: string | null
+  /** Ảnh minh chứng khách tải lên */
+  evidenceImages: OrderRefundImage[]
+  forwardedAt: string | null
+  adminNote: string | null
+  workshopSubmittedAt: string | null
+  workshopNote: string | null
+  reference: string | null
+  goodsReturned: boolean
+  /** Ảnh biên lai giao dịch chuyển khoản do xưởng gửi lên */
+  proofImages: OrderRefundImage[]
+  resolvedAt: string | null
+  rejection: string | null
+  amount: string | null
+}
+
 /** Đơn mua lẻ, mỗi đơn thuộc một xưởng. Tiền là chuỗi hai số lẻ. */
 export interface Order {
   id: string
@@ -250,15 +282,7 @@ export interface Order {
     confirmBy: string | null
     instructions: string
   } | null
-  refund: {
-    id: string
-    status: 'PENDING' | 'REJECTED' | 'REFUNDED'
-    reason: string
-    requestedAt: string
-    resolvedAt: string | null
-    rejection: string | null
-    amount: string | null
-  } | null
+  refund: OrderRefund | null
   cancelledAt: string | null
   cancelReason: string | null
   createdAt: string

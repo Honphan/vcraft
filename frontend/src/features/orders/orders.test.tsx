@@ -5,6 +5,7 @@ import { AxiosError, type AxiosResponse } from 'axios'
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 import { CartDrawer } from '@/components/common/CartDrawer'
 import { artworksApi } from '@/features/artworks/api'
+import { workshopsApi } from '@/features/workshops/api'
 import { useAuthStore } from '@/stores/auth.store'
 import { useCartStore } from '@/stores/cart.store'
 import type { Artwork, Order } from '@/types/api'
@@ -463,41 +464,155 @@ describe('Trang chi tiết đơn', () => {
     expect(byId).toHaveBeenCalledTimes(2)
   })
 
-  const pendingRefund: NonNullable<Order['refund']> = {
+  const baseRefund: NonNullable<Order['refund']> = {
     id: 'refund-1',
-    status: 'PENDING',
+    status: 'PENDING_ADMIN',
     reason: 'Tranh bị rách',
-    rejection: null,
     requestedAt: '2026-12-21T00:00:00Z',
+    bank: { bin: '970436', name: 'Vietcombank', accountNumber: '0123456789', accountHolder: 'NGUYEN VAN AN' },
+    transferContent: null,
+    transferQr: null,
+    evidenceImages: [{ id: 'ev-1', url: '/api/orders/order-1/refunds/refund-1/images/ev-1' }],
+    forwardedAt: null,
+    adminNote: null,
+    workshopSubmittedAt: null,
+    workshopNote: null,
+    reference: null,
+    goodsReturned: false,
+    proofImages: [],
     resolvedAt: null,
+    rejection: null,
     amount: null,
   }
 
-  it('khách yêu cầu hoàn tiền kèm lý do cho đơn đã thanh toán', async () => {
+  it('khách yêu cầu hoàn tiền bắt buộc nhập tài khoản ngân hàng và tải ảnh minh chứng', async () => {
+    vi.spyOn(workshopsApi, 'banks').mockResolvedValue([{ bin: '970436', name: 'Vietcombank' }])
     vi.spyOn(ordersApi, 'byId').mockResolvedValue(order({ status: 'DELIVERED', paymentStatus: 'PAID' }))
-    const request = vi.spyOn(ordersApi, 'requestRefund').mockResolvedValue(order({ refund: pendingRefund }))
+    const request = vi.spyOn(ordersApi, 'requestRefund').mockResolvedValue(order({ refund: baseRefund }))
     const user = userEvent.setup()
     renderAt('/buyer/orders/order-1')
+
     await user.click(await screen.findByRole('button', { name: 'Yêu cầu hoàn tiền' }))
-    const send = await screen.findByRole('button', { name: 'Gửi yêu cầu' })
-    expect(send).toBeDisabled()
-    await user.type(screen.getByLabelText('Lý do'), 'Tranh bị rách')
-    await user.click(send)
-    await waitFor(() => expect(request).toHaveBeenCalledWith('order-1', 'Tranh bị rách'))
+    const dialog = await screen.findByRole('dialog')
+    await user.type(within(dialog).getByLabelText('Lý do hoàn tiền'), 'Tranh bị rách')
+    await user.selectOptions(within(dialog).getByLabelText('Ngân hàng'), '970436')
+    await user.type(within(dialog).getByLabelText('Số tài khoản'), '0123456789')
+    await user.type(within(dialog).getByLabelText('Tên chủ tài khoản'), 'Nguyễn Văn An')
+
+    // Chưa tải ảnh minh chứng thì báo lỗi và không gửi API
+    await user.click(within(dialog).getByRole('button', { name: 'Gửi yêu cầu hoàn tiền' }))
+    expect(await within(dialog).findByText(/ít nhất 1 ảnh minh chứng/)).toBeInTheDocument()
+    expect(request).not.toHaveBeenCalled()
+
+    const file = new File(['img'], 'evidence.png', { type: 'image/png' })
+    const input = dialog.querySelector('input[type="file"]') as HTMLInputElement
+    await user.upload(input, file)
+    await user.click(within(dialog).getByRole('button', { name: 'Gửi yêu cầu hoàn tiền' }))
+
+    await waitFor(() =>
+      expect(request).toHaveBeenCalledWith('order-1', {
+        reason: 'Tranh bị rách',
+        bankBin: '970436',
+        bankAccountNumber: '0123456789',
+        bankAccountHolder: 'Nguyễn Văn An',
+        files: [file],
+      }),
+    )
   })
 
-  it('ban quản lý chỉ xác nhận hoàn tiền khi có mã giao dịch và xưởng đã nhận lại tranh', async () => {
+  it('ban quản lý xem ảnh minh chứng và chuyển yêu cầu hoàn tiền sang xưởng', async () => {
     signIn(UserRole.ADMIN)
+    vi.spyOn(ordersApi, 'refundImageUrl').mockResolvedValue('blob:evidence-1')
     vi.spyOn(ordersApi, 'byId').mockResolvedValue(
-      order({ status: 'DELIVERED', paymentStatus: 'PAID', refund: pendingRefund }),
+      order({ status: 'DELIVERED', paymentStatus: 'PAID', refund: baseRefund }),
+    )
+    const forward = vi.spyOn(ordersApi, 'forwardRefund').mockResolvedValue(
+      order({
+        status: 'DELIVERED',
+        paymentStatus: 'PAID',
+        refund: { ...baseRefund, status: 'AWAITING_WORKSHOP', forwardedAt: '2026-12-21T01:00:00Z' },
+      }),
+    )
+    const user = userEvent.setup()
+    renderAt('/admin/orders/order-1')
+
+    expect(await screen.findByText('0123456789')).toBeInTheDocument()
+    expect(await screen.findByAltText('Ảnh minh chứng của khách 1')).toHaveAttribute('src', 'blob:evidence-1')
+    await user.type(screen.getByLabelText('Ghi chú gửi xưởng (không bắt buộc)'), 'Hoàn sớm cho khách')
+    await user.click(screen.getByRole('button', { name: /Chấp nhận & chuyển xưởng hoàn tiền/ }))
+    await waitFor(() => expect(forward).toHaveBeenCalledWith('order-1', 'refund-1', 'Hoàn sớm cho khách'))
+  })
+
+  it('xưởng thấy tài khoản khách + VietQR và gửi thông tin giao dịch hoàn tiền lên ban quản lý', async () => {
+    signIn(UserRole.ARTISAN)
+    vi.spyOn(ordersApi, 'refundImageUrl').mockResolvedValue('blob:evidence-1')
+    vi.spyOn(ordersApi, 'byId').mockResolvedValue(
+      order({
+        status: 'DELIVERED',
+        paymentStatus: 'PAID',
+        refund: {
+          ...baseRefund,
+          status: 'AWAITING_WORKSHOP',
+          forwardedAt: '2026-12-21T01:00:00Z',
+          adminNote: 'Hoàn sớm cho khách',
+          transferContent: 'HOAN VC-1',
+          transferQr: 'data:image/png;base64,QR==',
+        },
+      }),
+    )
+    const submit = vi.spyOn(ordersApi, 'submitWorkshopRefund').mockResolvedValue(order())
+    const user = userEvent.setup()
+    renderAt('/artisan/orders/order-1')
+
+    expect(await screen.findByAltText('Mã VietQR hoàn tiền cho khách')).toBeInTheDocument()
+    expect(screen.getByText('HOAN VC-1')).toBeInTheDocument()
+    const sendBtn = screen.getByRole('button', { name: /Gửi thông tin giao dịch lên Ban quản lý/ })
+    expect(sendBtn).toBeDisabled()
+
+    await user.type(screen.getByLabelText('Mã giao dịch hoàn tiền'), 'FT-HOAN-1')
+    await user.type(screen.getByLabelText('Ghi chú giao dịch (không bắt buộc)'), 'Đã chuyển VCB')
+    await user.click(screen.getByLabelText('Xưởng đã nhận lại tranh từ khách'))
+    expect(sendBtn).toBeEnabled()
+    await user.click(sendBtn)
+
+    await waitFor(() =>
+      expect(submit).toHaveBeenCalledWith('order-1', 'refund-1', {
+        reference: 'FT-HOAN-1',
+        note: 'Đã chuyển VCB',
+        goodsReturned: true,
+        files: [],
+      }),
+    )
+  })
+
+  it('ban quản lý duyệt thông tin giao dịch xưởng gửi lên để hoàn tất hoàn tiền', async () => {
+    signIn(UserRole.ADMIN)
+    vi.spyOn(ordersApi, 'refundImageUrl').mockResolvedValue('blob:proof-1')
+    vi.spyOn(ordersApi, 'byId').mockResolvedValue(
+      order({
+        status: 'DELIVERED',
+        paymentStatus: 'PAID',
+        refund: {
+          ...baseRefund,
+          status: 'WORKSHOP_SUBMITTED',
+          forwardedAt: '2026-12-21T01:00:00Z',
+          workshopSubmittedAt: '2026-12-21T02:00:00Z',
+          workshopNote: 'Đã chuyển VCB',
+          reference: 'FT-HOAN-1',
+          goodsReturned: false,
+          proofImages: [{ id: 'pr-1', url: '/api/orders/order-1/refunds/refund-1/images/pr-1' }],
+        },
+      }),
     )
     const resolve = vi.spyOn(ordersApi, 'resolveRefund').mockResolvedValue(order())
     const user = userEvent.setup()
     renderAt('/admin/orders/order-1')
-    const done = await screen.findByRole('button', { name: 'Đã hoàn tiền' })
-    await user.type(screen.getByLabelText('Mã giao dịch hoàn tiền'), 'FT-HOAN-1')
+
+    expect(await screen.findByText('FT-HOAN-1')).toBeInTheDocument()
+    expect(await screen.findByAltText('Ảnh biên lai chuyển khoản của xưởng 1')).toHaveAttribute('src', 'blob:proof-1')
+    const done = screen.getByRole('button', { name: /Duyệt & hoàn tất hoàn tiền/ })
     expect(done).toBeDisabled()
-    await user.click(screen.getByLabelText('Xưởng đã nhận lại tranh'))
+    await user.click(screen.getByLabelText('Xác nhận xưởng đã nhận lại tranh'))
     await user.click(done)
     await waitFor(() =>
       expect(resolve).toHaveBeenCalledWith('order-1', 'refund-1', {

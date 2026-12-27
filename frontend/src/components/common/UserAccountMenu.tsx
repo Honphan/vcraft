@@ -48,6 +48,7 @@ function getMenuItems(role: UserRole): AccountLinkItem[] {
         { to: '/artisan/artworks', label: 'Tác phẩm của xưởng', icon: Image },
         { to: '/artisan/batches', label: 'Lô sản xuất & QR', icon: QrCode },
         { to: '/artisan/orders', label: 'Đơn bán lẻ', icon: ShoppingBag },
+        { to: '/artisan/refunds', label: 'Hoàn tiền', icon: Undo2 },
         { to: '/artisan/invitations', label: 'Yêu cầu báo giá sỉ', icon: ClipboardList },
       ]
     case UserRole.ADMIN:

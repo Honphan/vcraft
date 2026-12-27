@@ -12,9 +12,14 @@ import {
   Post,
   Query,
   Res,
+  UploadedFiles,
+  UseInterceptors,
 } from '@nestjs/common';
+import { FilesInterceptor } from '@nestjs/platform-express';
 import {
   ApiBearerAuth,
+  ApiBody,
+  ApiConsumes,
   ApiHeader,
   ApiTags,
   ApiOkResponse,
@@ -25,15 +30,29 @@ import {
 import type { Response } from 'express';
 import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
 import { Roles } from '../../common/decorators/roles.decorator.js';
+import { LimitRequests } from '../../common/guards/rate-limit.guard.js';
 import type { AuthUser } from '../../common/types/auth-user.js';
 import { CancelOrderDto } from './dto/cancel-order.dto.js';
 import { UserRole } from '../../generated/prisma/enums.js';
 import { CreateOrderDto } from './dto/create-order.dto.js';
 import { PreviewCartDto } from './dto/preview-cart.dto.js';
-import { ConfirmRefundDto, RefundReasonDto } from './dto/refund.dto.js';
+import {
+  ConfirmRefundDto,
+  ForwardRefundDto,
+  RefundReasonDto,
+  RequestRefundDto,
+  SubmitWorkshopRefundDto,
+} from './dto/refund.dto.js';
 import { OrdersService } from './orders.service.js';
 import { ConfirmPaymentDto } from './dto/confirm-payment.dto.js';
-import { ListOrdersQueryDto } from './dto/list-orders-query.dto.js';
+import {
+  ListOrdersQueryDto,
+  ListRefundOrdersQueryDto,
+} from './dto/list-orders-query.dto.js';
+import {
+  REFUND_IMAGE_LIMIT,
+  refundUploadOptions,
+} from '../../storage/upload.config.js';
 
 function noBody(body: unknown) {
   if (
@@ -68,6 +87,16 @@ export class OrdersController {
     @Query() query: ListOrdersQueryDto,
   ) {
     return this.orders.list(user, query);
+  }
+
+  @Get('artisan/orders/refunds')
+  @Roles(UserRole.ARTISAN)
+  @Header('Cache-Control', 'private, no-store')
+  workshopRefunds(
+    @CurrentUser('id') ownerId: string,
+    @Query() query: ListRefundOrdersQueryDto,
+  ) {
+    return this.orders.workshopRefunds(ownerId, query);
   }
 
   @Get('orders/:id')
@@ -139,6 +168,49 @@ export class OrdersController {
     return this.orders.advance(ownerId, id, 'deliver');
   }
 
+  @Post('artisan/orders/:id/refunds/:refundId/submit')
+  @Roles(UserRole.ARTISAN)
+  @HttpCode(HttpStatus.OK)
+  @LimitRequests('upload')
+  @ApiConsumes('multipart/form-data', 'application/json')
+  @ApiBody({
+    required: true,
+    description:
+      'Xưởng gửi mã giao dịch hoàn tiền, ghi chú, xác nhận nhận lại tranh và ảnh biên lai chuyển khoản (0–5 ảnh) lên Ban quản lý duyệt.',
+    schema: {
+      type: 'object',
+      required: ['reference'],
+      properties: {
+        reference: { type: 'string', minLength: 1, maxLength: 160 },
+        note: { type: 'string', maxLength: 500 },
+        goodsReturned: { type: 'boolean' },
+        images: {
+          type: 'array',
+          items: { type: 'string', format: 'binary' },
+          maxItems: REFUND_IMAGE_LIMIT,
+        },
+      },
+    },
+  })
+  @UseInterceptors(
+    FilesInterceptor('images', REFUND_IMAGE_LIMIT, refundUploadOptions),
+  )
+  submitWorkshopRefund(
+    @CurrentUser('id') ownerId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('refundId', ParseUUIDPipe) refundId: string,
+    @Body() dto: SubmitWorkshopRefundDto,
+    @UploadedFiles() files?: Express.Multer.File[],
+  ) {
+    return this.orders.submitWorkshopRefund(
+      ownerId,
+      id,
+      refundId,
+      dto,
+      files ?? [],
+    );
+  }
+
   @ApiServiceUnavailableResponse({
     description: 'Đã hết lượt thử, gửi lại cùng Idempotency-Key',
   })
@@ -187,12 +259,57 @@ export class OrdersController {
 
   @Post('orders/:id/refunds')
   @Roles(UserRole.BUYER, UserRole.ADMIN)
+  @LimitRequests('upload')
+  @ApiConsumes('multipart/form-data', 'application/json')
+  @ApiBody({
+    required: true,
+    description:
+      'Khách (hoặc BQL) gửi yêu cầu hoàn tiền kèm tài khoản ngân hàng nhận tiền và ảnh minh chứng (bắt buộc 1–5 ảnh với khách mua).',
+    schema: {
+      type: 'object',
+      required: [
+        'reason',
+        'bankBin',
+        'bankAccountNumber',
+        'bankAccountHolder',
+      ],
+      properties: {
+        reason: { type: 'string', minLength: 1, maxLength: 500 },
+        bankBin: { type: 'string', minLength: 6, maxLength: 6 },
+        bankAccountNumber: { type: 'string', minLength: 6, maxLength: 19 },
+        bankAccountHolder: { type: 'string', minLength: 2, maxLength: 100 },
+        images: {
+          type: 'array',
+          items: { type: 'string', format: 'binary' },
+          minItems: 1,
+          maxItems: REFUND_IMAGE_LIMIT,
+        },
+      },
+    },
+  })
+  @UseInterceptors(
+    FilesInterceptor('images', REFUND_IMAGE_LIMIT, refundUploadOptions),
+  )
   requestRefund(
     @CurrentUser() user: AuthUser,
     @Param('id', ParseUUIDPipe) id: string,
-    @Body() dto: RefundReasonDto,
+    @Body() dto: RequestRefundDto,
+    @UploadedFiles() files?: Express.Multer.File[],
   ) {
-    return this.orders.requestRefund(user, id, dto.reason);
+    return this.orders.requestRefund(user, id, dto, files ?? []);
+  }
+
+  @Get('orders/:id/refunds/:refundId/images/:imageId')
+  @Roles(UserRole.BUYER, UserRole.ARTISAN, UserRole.ADMIN)
+  @Header('Cache-Control', 'private, no-store')
+  @Header('X-Content-Type-Options', 'nosniff')
+  refundImage(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('refundId', ParseUUIDPipe) refundId: string,
+    @Param('imageId', ParseUUIDPipe) imageId: string,
+  ) {
+    return this.orders.refundImage(user, id, refundId, imageId);
   }
 
   @Get('admin/orders')
@@ -205,8 +322,45 @@ export class OrdersController {
   @Get('admin/orders/refunds')
   @Roles(UserRole.ADMIN)
   @Header('Cache-Control', 'private, no-store')
-  pendingRefunds(@Query() query: ListOrdersQueryDto) {
+  pendingRefunds(@Query() query: ListRefundOrdersQueryDto) {
     return this.orders.pendingRefunds(query);
+  }
+
+  @Post('admin/orders/:id/refunds/:refundId/forward')
+  @Roles(UserRole.ADMIN)
+  @HttpCode(HttpStatus.OK)
+  @ApiOkResponse({
+    description:
+      'Ban quản lý chấp nhận yêu cầu hoàn tiền và chuyển sang xưởng để thực hiện hoàn tiền.',
+  })
+  forwardRefund(
+    @CurrentUser('id') adminId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('refundId', ParseUUIDPipe) refundId: string,
+    @Body() dto: ForwardRefundDto,
+  ) {
+    return this.orders.forwardRefund(adminId, id, refundId, dto);
+  }
+
+  @Post('admin/orders/:id/refunds/:refundId/return-to-workshop')
+  @Roles(UserRole.ADMIN)
+  @HttpCode(HttpStatus.OK)
+  @ApiOkResponse({
+    description:
+      'Ban quản lý yêu cầu xưởng kiểm tra và gửi lại thông tin giao dịch hoàn tiền.',
+  })
+  returnRefundToWorkshop(
+    @CurrentUser('id') adminId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('refundId', ParseUUIDPipe) refundId: string,
+    @Body() dto: RefundReasonDto,
+  ) {
+    return this.orders.returnRefundToWorkshop(
+      adminId,
+      id,
+      refundId,
+      dto.reason,
+    );
   }
 
   @Post('admin/orders/:id/refunds/:refundId/confirm')
@@ -214,7 +368,7 @@ export class OrdersController {
   @HttpCode(HttpStatus.OK)
   @ApiOkResponse({
     description:
-      'Ghi nhận hoàn tiền đã đối soát, hủy đơn và trả tồn kho một lần.',
+      'Ban quản lý duyệt thông tin giao dịch hoàn tiền xưởng đã gửi, hủy đơn và trả tồn kho một lần.',
   })
   confirmRefund(
     @CurrentUser('id') adminId: string,
