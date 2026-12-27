@@ -13,6 +13,7 @@ import { ArtworksController } from '../src/modules/artworks/artworks.controller.
 import { ArtworksService } from '../src/modules/artworks/artworks.service.js';
 import { AuthController } from '../src/modules/auth/auth.controller.js';
 import { AuthService } from '../src/modules/auth/auth.service.js';
+import { MailService } from '../src/modules/auth/mail.service.js';
 import { JwtStrategy } from '../src/modules/auth/strategies/jwt.strategy.js';
 import { BidsController } from '../src/modules/bids/bids.controller.js';
 import { BidsService } from '../src/modules/bids/bids.service.js';
@@ -49,6 +50,16 @@ export async function ordersHttpApp(
         useValue: new ConfigService({
           security: securityConfig({}),
           jwt: { accessSecret: secret, refreshSecret: secret + '-refresh' },
+          mail: {
+            host: '',
+            port: 587,
+            secure: false,
+            user: '',
+            pass: '',
+            from: 'vCraft Test <no-reply@vcraft.vn>',
+            resetTtlMinutes: 15,
+            allowDevPreview: true,
+          },
         }),
       },
       {
@@ -56,6 +67,7 @@ export async function ordersHttpApp(
         useValue: new JwtService({ secret, signOptions: { expiresIn: '5m' } }),
       },
       JwtStrategy,
+      MailService,
       AuthService,
       WorkshopsService,
       RfqsService,
