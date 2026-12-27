@@ -172,14 +172,14 @@ export class OrdersController {
   @Roles(UserRole.ARTISAN)
   @HttpCode(HttpStatus.OK)
   @LimitRequests('upload')
-  @ApiConsumes('multipart/form-data', 'application/json')
+  @ApiConsumes('multipart/form-data')
   @ApiBody({
     required: true,
     description:
-      'Xưởng gửi mã giao dịch hoàn tiền, ghi chú, xác nhận nhận lại tranh và ảnh biên lai chuyển khoản (0–5 ảnh) lên Ban quản lý duyệt.',
+      'Xưởng gửi mã giao dịch hoàn tiền, ghi chú, xác nhận nhận lại tranh và ảnh biên lai chuyển khoản (1–5 ảnh) lên Ban quản lý duyệt.',
     schema: {
       type: 'object',
-      required: ['reference'],
+      required: ['reference', 'images'],
       properties: {
         reference: { type: 'string', minLength: 1, maxLength: 160 },
         note: { type: 'string', maxLength: 500 },
@@ -187,6 +187,7 @@ export class OrdersController {
         images: {
           type: 'array',
           items: { type: 'string', format: 'binary' },
+          minItems: 1,
           maxItems: REFUND_IMAGE_LIMIT,
         },
       },
@@ -267,12 +268,7 @@ export class OrdersController {
       'Khách (hoặc BQL) gửi yêu cầu hoàn tiền kèm tài khoản ngân hàng nhận tiền và ảnh minh chứng (bắt buộc 1–5 ảnh với khách mua).',
     schema: {
       type: 'object',
-      required: [
-        'reason',
-        'bankBin',
-        'bankAccountNumber',
-        'bankAccountHolder',
-      ],
+      required: ['reason', 'bankBin', 'bankAccountNumber', 'bankAccountHolder'],
       properties: {
         reason: { type: 'string', minLength: 1, maxLength: 500 },
         bankBin: { type: 'string', minLength: 6, maxLength: 6 },

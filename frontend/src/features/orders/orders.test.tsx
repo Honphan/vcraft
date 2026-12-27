@@ -572,6 +572,9 @@ describe('Trang chi tiết đơn', () => {
     await user.type(screen.getByLabelText('Mã giao dịch hoàn tiền'), 'FT-HOAN-1')
     await user.type(screen.getByLabelText('Ghi chú giao dịch (không bắt buộc)'), 'Đã chuyển VCB')
     await user.click(screen.getByLabelText('Xưởng đã nhận lại tranh từ khách'))
+    expect(sendBtn).toBeDisabled()
+    const file = new File(['proof'], 'proof.png', { type: 'image/png' })
+    await user.upload(document.querySelector('input[type="file"]') as HTMLInputElement, file)
     expect(sendBtn).toBeEnabled()
     await user.click(sendBtn)
 
@@ -580,7 +583,7 @@ describe('Trang chi tiết đơn', () => {
         reference: 'FT-HOAN-1',
         note: 'Đã chuyển VCB',
         goodsReturned: true,
-        files: [],
+        files: [file],
       }),
     )
   })

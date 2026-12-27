@@ -3083,6 +3083,10 @@ paths:
       responses:
         '200':
           description: Thành công
+          content:
+            application/json:
+              schema:
+                type: object
         '400':
           description: Tham số hoặc dữ liệu không hợp lệ
         '401':
@@ -3263,13 +3267,14 @@ paths:
         required: true
         description: >-
           Xưởng gửi mã giao dịch hoàn tiền, ghi chú, xác nhận nhận lại tranh và
-          ảnh biên lai chuyển khoản (0–5 ảnh) lên Ban quản lý duyệt.
+          ảnh biên lai chuyển khoản (1–5 ảnh) lên Ban quản lý duyệt.
         content:
           multipart/form-data:
             schema:
               type: object
               required:
                 - reference
+                - images
               properties:
                 reference:
                   type: string
@@ -3285,27 +3290,7 @@ paths:
                   items:
                     type: string
                     format: binary
-                  maxItems: 5
-          application/json:
-            schema:
-              type: object
-              required:
-                - reference
-              properties:
-                reference:
-                  type: string
-                  minLength: 1
-                  maxLength: 160
-                note:
-                  type: string
-                  maxLength: 500
-                goodsReturned:
-                  type: boolean
-                images:
-                  type: array
-                  items:
-                    type: string
-                    format: binary
+                  minItems: 1
                   maxItems: 5
       responses:
         '200':

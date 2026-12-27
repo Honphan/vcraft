@@ -53,11 +53,7 @@ const forwardRefund = (
   data: object = { note: 'Đề nghị xưởng hoàn tiền sớm' },
   token = c.auth.admin,
 ) =>
-  post(
-    'admin/orders/' + id + '/refunds/' + refundId + '/forward',
-    token,
-    data,
-  );
+  post('admin/orders/' + id + '/refunds/' + refundId + '/forward', token, data);
 const submitWorkshopRefund = (
   id: string,
   refundId: string,
@@ -306,16 +302,8 @@ it('luồng hoàn tiền 4 bước (khách -> BQL -> xưởng -> BQL duyệt), b
     transferQr: null,
     evidenceImages: [],
   });
-  await c
-    .api()
-    .get(evidenceUrl)
-    .set('Authorization', c.auth.owner)
-    .expect(404);
-  await c
-    .api()
-    .get(evidenceUrl)
-    .set('Authorization', c.auth.other)
-    .expect(404);
+  await c.api().get(evidenceUrl).set('Authorization', c.auth.owner).expect(404);
+  await c.api().get(evidenceUrl).set('Authorization', c.auth.other).expect(404);
   await c
     .api()
     .get(evidenceUrl)
@@ -430,7 +418,23 @@ it('luồng hoàn tiền 4 bước (khách -> BQL -> xưởng -> BQL duyệt), b
     .api()
     .get(firstProofUrl)
     .set('Authorization', c.auth.admin)
-    .expect(404);
+    .expect(200);
+  for (const token of [c.auth.owner, c.auth.buyer]) {
+    await c.api().get(firstProofUrl).set('Authorization', token).expect(404);
+  }
+  const audit = await c
+    .api()
+    .get('/api/orders/' + id)
+    .set('Authorization', c.auth.admin)
+    .expect(200);
+  expect(audit.body.refundHistory).toMatchObject([
+    {
+      reference: firstRef,
+      note: 'Đã chuyển qua VCB',
+      reason: 'Biên lai mờ, vui lòng chụp lại',
+      images: [{ url: firstProofUrl }],
+    },
+  ]);
 
   // Xưởng gửi lại giao dịch mới rõ nét.
   const finalRef = 'FT-FINAL-' + randomUUID();
@@ -491,9 +495,25 @@ it('luồng hoàn tiền 4 bước (khách -> BQL -> xưởng -> BQL duyệt), b
 it('Admin từ chối có lý do, không thể thao tác yêu cầu cũ hoặc dùng lại mã giao dịch hoàn tiền', async () => {
   const a = await bankOrder();
   const b = await bankOrder();
-  const original = (await requestRefund(a).expect(201)).body.refund.id;
+  const initial = (await requestRefund(a).expect(201)).body.refund;
+  const original = initial.id;
+  await forwardRefund(a, original).expect(200);
   await resolve(a, original, 'reject', { reason: '  ' }).expect(400);
   await resolve(a, original, 'reject', { reason: 'Cần kiểm tra' }).expect(200);
+  const rejected = await c
+    .api()
+    .get('/api/orders/' + a)
+    .set('Authorization', c.auth.owner)
+    .expect(200);
+  expect(rejected.body.refund).toMatchObject({
+    bank: null,
+    evidenceImages: [],
+  });
+  await c
+    .api()
+    .get(initial.evidenceImages[0].url)
+    .set('Authorization', c.auth.owner)
+    .expect(404);
   await artisan(a, 'process').expect(200);
 
   // Admin tạo yêu cầu hoàn tiền hộ khách (không bắt buộc ảnh) rồi chuyển xưởng.
@@ -503,17 +523,25 @@ it('Admin từ chối có lý do, không thể thao tác yêu cầu cũ hoặc d
   await forwardRefund(a, next).expect(200);
   const sharedRef = 'FT-SHARED-' + randomUUID();
   await submitWorkshopRefund(a, next, { reference: sharedRef }, false).expect(
-    200,
+    400,
   );
+  await submitWorkshopRefund(a, next, { reference: sharedRef }).expect(200);
   await resolve(a, original, 'confirm', confirmBody()).expect(409);
   await resolve(a, next, 'confirm', confirmBody()).expect(200);
 
   // Đơn khác không thể dùng lại cùng mã giao dịch hoàn tiền.
   const other = (await requestRefund(b).expect(201)).body.refund.id;
+  await c.db.orderRefund.update({
+    where: { id: other },
+    data: { bankBin: null, bankAccountNumber: null, bankAccountHolder: null },
+  });
+  await forwardRefund(b, other).expect(409);
+  await c.db.orderRefund.update({
+    where: { id: other },
+    data: { ...refundBank, bankAccountNumber: '0123456789' },
+  });
   await forwardRefund(b, other).expect(200);
-  await submitWorkshopRefund(b, other, { reference: sharedRef }, false).expect(
-    409,
-  );
+  await submitWorkshopRefund(b, other, { reference: sharedRef }).expect(409);
   expect(await c.stock()).toBe(9);
   expect(
     await c.db.orderRefund.findUnique({ where: { id: other } }),

@@ -542,14 +542,35 @@ model OrderRefund {
   workshopSubmitter User?              @relation("RefundWorkshopSubmitter", fields: [workshopSubmittedBy], references: [id], onDelete: Restrict)
   resolver          User?              @relation("RefundResolver", fields: [resolvedBy], references: [id], onDelete: Restrict)
   images            OrderRefundImage[]
+  returns           RefundReturn[]
 
   @@index([orderId, requestedAt])
   @@index([status, requestedAt])
   @@map("order_refunds")
 }
 
+/// Lịch sử biên lai bị trả lại, chỉ BQL được truy cập.
+model RefundReturn {
+  id String @id @default(uuid()) @db.Uuid
+  refundId String @map("refund_id") @db.Uuid
+  refund OrderRefund @relation(fields: [refundId], references: [id], onDelete: Restrict)
+  reference String @db.VarChar(160)
+  note String? @db.VarChar(500)
+  goodsReturned Boolean @map("goods_returned")
+  submittedBy String @map("submitted_by") @db.Uuid
+  submittedAt DateTime @map("submitted_at")
+  returnedBy String @map("returned_by") @db.Uuid
+  returnedAt DateTime @default(now()) @map("returned_at")
+  reason String @db.VarChar(500)
+  images OrderRefundImage[]
+  @@index([refundId, returnedAt])
+  @@map("refund_returns")
+}
+
 /// Ảnh minh chứng của khách và ảnh biên lai giao dịch hoàn tiền của xưởng (lưu kho riêng tư).
 model OrderRefundImage {
+  returnId String? @map("return_id") @db.Uuid
+  archivedBy RefundReturn? @relation(fields: [returnId], references: [id], onDelete: Restrict)
   id         String          @id @default(uuid()) @db.Uuid
   refundId   String          @map("refund_id") @db.Uuid
   kind       RefundImageKind

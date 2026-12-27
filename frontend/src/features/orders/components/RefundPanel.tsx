@@ -186,6 +186,7 @@ function AdminReviewRequest({ order, refund }: { order: Order; refund: OrderRefu
         {order.workshop.contactPhone && ` (${order.workshop.contactPhone})`} để xưởng hoàn trả{' '}
         <strong>{formatVnd(order.totalAmount)}</strong>.
       </p>
+      {!refund.bank && <p role="alert">Thiếu tài khoản nhận tiền. Hãy từ chối và yêu cầu khách gửi lại thông tin.</p>}
       <FormField id="admin-forward-note" label="Ghi chú gửi xưởng (không bắt buộc)">
         <Textarea
           id="admin-forward-note"
@@ -197,7 +198,7 @@ function AdminReviewRequest({ order, refund }: { order: Order; refund: OrderRefu
         />
       </FormField>
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" disabled={busy}>
+        <Button type="submit" disabled={busy || !refund.bank}>
           <Send className="size-4" aria-hidden="true" />
           {forward.isPending ? 'Đang chuyển…' : 'Chấp nhận & chuyển xưởng hoàn tiền'}
         </Button>
@@ -235,6 +236,7 @@ function WorkshopSubmitTransfer({ order, refund }: { order: Order; refund: Order
   })
 
   const onSubmit = handleSubmit(async (values) => {
+    if (!files.length) return
     try {
       await submit.mutateAsync({
         reference: values.reference,
@@ -279,7 +281,7 @@ function WorkshopSubmitTransfer({ order, refund }: { order: Order; refund: Order
       </FormField>
 
       <div className="space-y-1.5">
-        <p className="text-sm font-medium">Ảnh biên lai / minh chứng chuyển khoản (khuyến khích)</p>
+        <p className="text-sm font-medium">Ảnh biên lai / minh chứng chuyển khoản (bắt buộc)</p>
         <ImagePicker
           files={files}
           onChange={setFiles}
@@ -302,7 +304,7 @@ function WorkshopSubmitTransfer({ order, refund }: { order: Order; refund: Order
         </label>
       )}
 
-      <Button type="submit" disabled={submit.isPending || (needsReturn && !returned)}>
+      <Button type="submit" disabled={submit.isPending || !files.length || (needsReturn && !returned)}>
         <Send className="size-4" aria-hidden="true" />
         {submit.isPending ? 'Đang gửi…' : 'Gửi thông tin giao dịch lên Ban quản lý'}
       </Button>

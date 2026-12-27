@@ -174,7 +174,7 @@ Bảng này được sinh tự động từ code. Khi đổi API, chạy `npm ru
 | POST | `/api/artisan/orders/{id}/process` | ARTISAN | — | 200 |
 | POST | `/api/artisan/orders/{id}/ship` | ARTISAN | — | 200 |
 | POST | `/api/artisan/orders/{id}/deliver` | ARTISAN | — | 200 |
-| POST | `/api/artisan/orders/{id}/refunds/{refundId}/submit` | ARTISAN | reference | 200 |
+| POST | `/api/artisan/orders/{id}/refunds/{refundId}/submit` | ARTISAN | reference, images | 200 |
 | POST | `/api/orders` | BUYER | CreateOrderDto | 200, 201 |
 | POST | `/api/orders/preview` | BUYER | PreviewCartDto | 200 |
 | POST | `/api/orders/{id}/refunds` | BUYER, ADMIN | reason, bankBin, bankAccountNumber, bankAccountHolder | 201 |
