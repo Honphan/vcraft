@@ -32,7 +32,7 @@ function ArtisanBatchSelector({
   orderId: string
   item: OrderLineItem
 }) {
-  const batches = useMyBatches({ artworkId: item.artworkId, limit: 50 }, true)
+  const batches = useMyBatches({ artworkId: item.artworkId, status: 'COMPLETED', limit: 50 }, true)
   const assign = useAssignOrderItemBatch(orderId)
   const list = batches.data?.items ?? []
   const currentId = item.batch?.id ?? item.batchId ?? ''
@@ -56,7 +56,7 @@ function ArtisanBatchSelector({
         <span className="text-muted-foreground">Đang tải danh sách lô…</span>
       ) : list.length === 0 ? (
         <span className="text-muted-foreground">
-          Tác phẩm chưa có lô sản xuất.{' '}
+          Chưa có lô đã hoàn thành.{' '}
           <Link to="/artisan/batches" className="font-medium text-primary hover:underline">
             Tạo lô mới
           </Link>
@@ -72,7 +72,7 @@ function ArtisanBatchSelector({
         >
           <option value="">Chưa gắn lô</option>
           {list.map((b) => (
-            <option key={b.id} value={b.id}>
+            <option key={b.id} value={b.id} disabled={b.status !== 'COMPLETED'}>
               {b.batchCode} ({LABELS[b.status]}
               {b.publicVisible ? '' : ' · đang ẩn'})
             </option>

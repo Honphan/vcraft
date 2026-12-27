@@ -83,7 +83,38 @@ it('ORD-10 worker hủy đơn PENDING quá hạn và hoàn kho một lần', asy
   expect(await c.stock()).toBe(10);
 });
 
-it('tự gắn lô hoàn thành mới nhất khi đặt đơn, cấp QR công khai và cho xưởng đổi lô trước khi giao', async () => {
+it('không phân bổ vượt số lượng khi hai đơn cùng chọn một lô', async () => {
+  const batch = await c.db.productionBatch.create({
+    data: {
+      artworkId: c.artworkId,
+      batchCode: 'DH-2026-LIMIT',
+      quantity: 1,
+      status: 'COMPLETED',
+    },
+  });
+  const orders = [
+    await c.checkout().expect(201),
+    await c.checkout().expect(201),
+  ];
+  const results = await Promise.all(
+    orders.map(({ body }) =>
+      c
+        .api()
+        .patch(
+          '/api/artisan/orders/' +
+            body.id +
+            '/items/' +
+            body.items[0].id +
+            '/batch',
+        )
+        .set('Authorization', c.auth.owner)
+        .send({ batchId: batch.id }),
+    ),
+  );
+  expect(results.map((r) => r.status).sort()).toEqual([200, 409]);
+});
+
+it('không tự gắn lô khi đặt đơn, cấp QR công khai và cho xưởng đổi lô trước khi giao', async () => {
   const completed = await c.db.productionBatch.create({
     data: {
       artworkId: c.artworkId,
@@ -120,20 +151,10 @@ it('tự gắn lô hoàn thành mới nhất khi đặt đơn, cấp QR công kh
     .get('/api/public/trace/dh-2026-e2e-1/qr')
     .expect(200)
     .expect('Content-Type', /image\/png/);
-  await c
-    .api()
-    .get('/api/public/trace/DH-2026-E2E-OTHER/qr')
-    .expect(404);
+  await c.api().get('/api/public/trace/DH-2026-E2E-OTHER/qr').expect(404);
 
-  // Đặt mua: tự động gắn lô hoàn thành mới nhất và trả ảnh QR data URL trong chi tiết đơn
-  const created = await c.checkout().expect(201);
-  expect(created.body.items[0].batch).toMatchObject({
-    id: completed.id,
-    batchCode: 'DH-2026-E2E-1',
-    publicVisible: true,
-  });
-  expect(created.body.items[0].batch.qr).toMatch(/^data:image\/png;base64,/);
-
+  const created = await c.checkout(c.body(2)).expect(201);
+  expect(created.body.items[0]).toMatchObject({ batchId: null, batch: null });
   const orderId = created.body.id as string;
   const itemId = created.body.items[0].id as string;
 
@@ -152,6 +173,33 @@ it('tự gắn lô hoàn thành mới nhất khi đặt đơn, cấp QR công kh
     .expect(404);
 
   // Chủ xưởng đổi sang lô khác cùng tác phẩm thành công
+  const assign = (batchId: string | null) =>
+    c
+      .api()
+      .patch('/api/artisan/orders/' + orderId + '/items/' + itemId + '/batch')
+      .set('Authorization', c.auth.owner)
+      .send({ batchId });
+  await assign(secondBatch.id).expect(409);
+  await c.db.productionBatch.update({
+    where: { id: secondBatch.id },
+    data: { status: 'COMPLETED', publicVisible: false, quantity: 1 },
+  });
+  await assign(secondBatch.id).expect(409);
+  await c.db.productionBatch.update({
+    where: { id: secondBatch.id },
+    data: { quantity: 30 },
+  });
+  await assign(secondBatch.id).expect(200);
+  const detail = await c
+    .api()
+    .get('/api/orders/' + orderId)
+    .set('Authorization', c.auth.buyer)
+    .expect(200);
+  expect(detail.body.items[0]).toMatchObject({ batchId: null, batch: null });
+  await c.db.productionBatch.update({
+    where: { id: secondBatch.id },
+    data: { publicVisible: true },
+  });
   const reassigned = await c
     .api()
     .patch(`/api/artisan/orders/${orderId}/items/${itemId}/batch`)
@@ -165,9 +213,28 @@ it('tự gắn lô hoàn thành mới nhất khi đặt đơn, cấp QR công kh
   expect(reassigned.body.items[0].batch.qr).toMatch(/^data:image\/png;base64,/);
 
   // Khi đơn đã chuyển sang đang giao thì khoá, không đổi lô được nữa
-  await c.api().post(`/api/artisan/orders/${orderId}/confirm`).set('Authorization', c.auth.owner).expect(200);
-  await c.api().post(`/api/artisan/orders/${orderId}/process`).set('Authorization', c.auth.owner).expect(200);
-  await c.api().post(`/api/artisan/orders/${orderId}/ship`).set('Authorization', c.auth.owner).expect(200);
+  await c
+    .api()
+    .post(`/api/artisan/orders/${orderId}/confirm`)
+    .set('Authorization', c.auth.owner)
+    .expect(200);
+  await c
+    .api()
+    .post(`/api/artisan/orders/${orderId}/process`)
+    .set('Authorization', c.auth.owner)
+    .expect(200);
+  await assign(null).expect(200);
+  await c
+    .api()
+    .post('/api/artisan/orders/' + orderId + '/ship')
+    .set('Authorization', c.auth.owner)
+    .expect(409);
+  await assign(completed.id).expect(200);
+  await c
+    .api()
+    .post('/api/artisan/orders/' + orderId + '/ship')
+    .set('Authorization', c.auth.owner)
+    .expect(200);
   await c
     .api()
     .patch(`/api/artisan/orders/${orderId}/items/${itemId}/batch`)

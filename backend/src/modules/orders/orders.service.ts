@@ -190,7 +190,7 @@ export class OrdersService {
                 take: limit,
               });
         return paginate(
-          orders.map((order) => this.toResponse(order)),
+          orders.map((order) => this.toResponse(order, user.role)),
           total,
           page,
           limit,
@@ -212,12 +212,15 @@ export class OrdersService {
       include: orderInclude,
     });
     if (!order) throw new NotFoundException('Không tìm thấy đơn hàng');
-    return this.toResponseWithQr(order);
+    return this.toResponseWithQr(order, user.role);
   }
 
   /** Dùng khi vừa đặt xong và ở trang chi tiết. Danh sách không cần tạo ảnh QR cho từng đơn. */
-  private async toResponseWithQr(order: OrderWithItems) {
-    const response = this.toResponse(order);
+  private async toResponseWithQr(
+    order: OrderWithItems,
+    viewerRole: UserRole = UserRole.BUYER,
+  ) {
+    const response = this.toResponse(order, viewerRole);
     if (response.bankTransfer)
       response.bankTransfer.qr = await this.transferQr(response.bankTransfer);
     const frontendUrl =
@@ -259,23 +262,39 @@ export class OrdersService {
       )
         throw stateConflict();
 
-      const item = order.items.find((entry) => entry.id === itemId.toLowerCase());
+      const item = order.items.find(
+        (entry) => entry.id === itemId.toLowerCase(),
+      );
       if (!item)
         throw new NotFoundException('Không tìm thấy sản phẩm trong đơn hàng');
 
       if (dto.batchId !== null) {
+        // Mọi xưởng phải giữ khóa lô trước khi tính lại số lượng đã phân bổ.
+        await tx.$queryRaw`SELECT id FROM production_batches WHERE id=${dto.batchId}::uuid AND artwork_id=${item.artworkId}::uuid FOR UPDATE`;
         const batch = await tx.productionBatch.findFirst({
           where: {
             id: dto.batchId,
             artworkId: item.artworkId,
             artwork: { workshopId: order.workshopId },
           },
-          select: { id: true },
+          select: { id: true, status: true, quantity: true },
         });
         if (!batch)
           throw new BadRequestException(
             'Lô sản xuất không tồn tại hoặc không thuộc tác phẩm này của xưởng',
           );
+        if (batch.status !== BatchStatus.COMPLETED)
+          throw new ConflictException('Chỉ được gắn lô đã hoàn thành');
+        const assigned = await tx.orderItem.aggregate({
+          where: {
+            batchId: batch.id,
+            id: { not: item.id },
+            order: { status: { not: OrderStatus.CANCELLED } },
+          },
+          _sum: { quantity: true },
+        });
+        if ((assigned._sum.quantity ?? 0) + item.quantity > batch.quantity)
+          throw new ConflictException('Lô không còn đủ số lượng cho đơn hàng');
       }
 
       await tx.orderItem.update({
@@ -287,7 +306,7 @@ export class OrdersService {
         include: orderInclude,
       });
     });
-    return this.toResponseWithQr(updated);
+    return this.toResponseWithQr(updated, UserRole.ARTISAN);
   }
 
   private async lockOwned(
@@ -314,6 +333,25 @@ export class OrdersService {
         order.paymentStatus === PaymentStatus.REFUNDED
       )
         throw stateConflict();
+      if (action === 'ship') {
+        const missing = order.items.filter((item) => !item.batchId);
+        if (
+          missing.length &&
+          (await tx.productionBatch.findFirst({
+            where: { artworkId: { in: missing.map((item) => item.artworkId) } },
+            select: { id: true },
+          }))
+        )
+          throw new ConflictException(
+            'Cần chọn lô đã hoàn thành cho từng tranh có quản lý lô trước khi giao',
+          );
+        if (
+          order.items.some(
+            (item) => item.batch && item.batch.status !== BatchStatus.COMPLETED,
+          )
+        )
+          throw new ConflictException('Lô sản xuất chưa hoàn thành');
+      }
       if (
         action === 'confirm' &&
         order.paymentStatus === PaymentStatus.UNPAID &&
@@ -348,6 +386,7 @@ export class OrdersService {
           where: { id },
           include: orderInclude,
         }),
+        UserRole.ARTISAN,
       );
     });
   }
@@ -440,7 +479,7 @@ export class OrdersService {
     });
     if (result.fresh && result.order.paidAt)
       await this.receipts.finalize(result.order.id, result.order.paidAt);
-    return this.toResponse(result.order);
+    return this.toResponse(result.order, UserRole.ARTISAN);
   }
 
   async preview({ items }: PreviewCartDto) {
@@ -968,16 +1007,6 @@ export class OrdersService {
       throw new NotFoundException('Không tìm thấy tác phẩm');
     const artworks = await tx.artwork.findMany({
       where: { id: { in: ids } },
-      include: {
-        batches: {
-          where: { publicVisible: true },
-          select: { id: true, status: true, completedAt: true, createdAt: true },
-          orderBy: [
-            { completedAt: { sort: 'desc', nulls: 'last' } },
-            { createdAt: 'desc' },
-          ],
-        },
-      },
     });
     const byId = new Map(artworks.map((artwork) => [artwork.id, artwork]));
     let subtotal = new Prisma.Decimal(0);
@@ -1030,20 +1059,10 @@ export class OrdersService {
           message: 'Tác phẩm không còn đủ tồn kho',
         });
       }
-      const batches = (
-        artwork as typeof artwork & {
-          batches?: { id: string; status: BatchStatus }[];
-        }
-      ).batches;
-      const defaultBatch =
-        batches?.find((b) => b.status === BatchStatus.COMPLETED) ??
-        batches?.[0] ??
-        null;
       await tx.orderItem.create({
         data: {
           orderId: order.id,
           artworkId: artwork.id,
-          ...(defaultBatch && { batchId: defaultBatch.id }),
           quantity: item.quantity,
           unitPrice,
           lineTotal,
@@ -1117,7 +1136,10 @@ export class OrdersService {
     };
   }
 
-  private toResponse(order: OrderWithItems) {
+  private toResponse(
+    order: OrderWithItems,
+    viewerRole: UserRole = UserRole.BUYER,
+  ) {
     const refund = order.refunds?.[0];
     return {
       id: order.id,
@@ -1166,17 +1188,22 @@ export class OrdersService {
         orderId: item.orderId,
         artworkId: item.artworkId,
         artwork: item.artwork,
-        batchId: item.batchId ?? null,
-        batch: item.batch
-          ? {
-              id: item.batch.id,
-              batchCode: item.batch.batchCode,
-              status: item.batch.status,
-              completedAt: item.batch.completedAt,
-              publicVisible: item.batch.publicVisible,
-              qr: null as string | null,
-            }
-          : null,
+        batchId:
+          viewerRole === UserRole.BUYER && !item.batch?.publicVisible
+            ? null
+            : (item.batchId ?? null),
+        batch:
+          item.batch &&
+          (viewerRole !== UserRole.BUYER || item.batch.publicVisible)
+            ? {
+                id: item.batch.id,
+                batchCode: item.batch.batchCode,
+                status: item.batch.status,
+                completedAt: item.batch.completedAt,
+                publicVisible: item.batch.publicVisible,
+                qr: null as string | null,
+              }
+            : null,
         quantity: item.quantity,
         unitPrice: item.unitPrice.toFixed(2),
         lineTotal: item.lineTotal.toFixed(2),
