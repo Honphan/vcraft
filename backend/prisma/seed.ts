@@ -23,6 +23,8 @@ import {
   OLD_STORIES,
   SEED_WORKSHOPS,
   SITE_IMAGES_URL,
+  STEP_IMAGES,
+  WOODBLOCK_IMAGES,
   type SeedArtwork,
 } from './seed-workshops.js';
 
@@ -191,6 +193,29 @@ async function seedFirstAdmin() {
   return true;
 }
 
+/**
+ * Ảnh minh họa cho nhật ký lô mẫu. Khác ảnh nghệ nhân tải lên (riêng tư, đọc qua API), đây là ảnh
+ * dùng chung đã công khai nên lưu thẳng URL. Lô đã có ảnh thì giữ nguyên.
+ */
+async function seedStepImages(batchCode: string, batchIndex: number) {
+  const steps = await prisma.productionStep.findMany({
+    where: { batch: { batchCode } },
+    select: { id: true, kind: true, _count: { select: { images: true } } },
+  });
+  if (steps.some((step) => step._count.images)) return;
+  await prisma.productionStepImage.createMany({
+    data: steps.flatMap(({ id, kind }) => {
+      const images = STEP_IMAGES[kind];
+      if (!images) return [];
+      return {
+        ...images[batchIndex % images.length],
+        stepId: id,
+        cloudinaryPublicId: `seed/batches/${batchCode}/${id}`,
+      };
+    }),
+  });
+}
+
 async function main() {
   const hasAdmin = await seedFirstAdmin();
   if (isPublicDeployment(process.env) && process.env.SEED_DEMO !== 'true') {
@@ -296,14 +321,21 @@ async function main() {
       cloudinaryPublicId: `seed/workshops/${w.slug}/${sortOrder + 1}`,
       sortOrder,
     }));
-    // Ảnh mẫu đổi chỗ lưu thì DB đã seed đổi theo; ảnh xưởng đã xóa thì không tạo lại
+    // Ảnh mẫu đổi chỗ lưu thì DB đã seed đổi theo
     for (const { cloudinaryPublicId, url, alt } of images)
       await prisma.workshopImage.updateMany({
         where: { cloudinaryPublicId, url: { not: url } },
         data: { url, alt },
       });
-    if (!(await prisma.workshopImage.count({ where: { workshopId: workshop.id } })))
-      await prisma.workshopImage.createMany({ data: images });
+    // Thêm ảnh mẫu còn thiếu, trừ khi xưởng đã tự tải ảnh lên
+    const ownImages = await prisma.workshopImage.count({
+      where: {
+        workshopId: workshop.id,
+        NOT: { cloudinaryPublicId: { startsWith: `seed/workshops/${w.slug}/` } },
+      },
+    });
+    if (!ownImages)
+      await prisma.workshopImage.createMany({ data: images, skipDuplicates: true });
   }
 
   if (!(await prisma.workshopCertificate.count()))
@@ -357,15 +389,20 @@ async function main() {
   }
 
   const artworks = [
-    ...SEED_ARTWORKS.map((item) => ({ ...item, saleEnabled: true })),
+    ...SEED_ARTWORKS.map((item) => ({
+      ...item,
+      images: WOODBLOCK_IMAGES[item.slug],
+      saleEnabled: true,
+    })),
     ...workshops.flatMap((w, workshopIndex) =>
-      (w.artworks ?? []).map((item) => ({
+      w.artworks.map((item) => ({
         ...item,
         workshopIndex,
-        saleEnabled: false,
+        saleEnabled: !w.displayOnly,
       })),
     ),
   ];
+  let batchIndex = 0;
   for (const item of artworks) {
     const workshopId = workshopIds[item.workshopIndex];
     // Ảnh bìa từng nằm trong frontend/public/images, nay ở Cloudinary
@@ -392,6 +429,25 @@ async function main() {
         firstPublishedAt: new Date(),
       },
     });
+
+    // Trang chi tiết chỉ hiện album khi album có ảnh, nên ảnh bìa phải đứng đầu.
+    // Xưởng đã tự thêm ảnh hoặc đổi ảnh bìa thì giữ nguyên.
+    if (
+      item.images &&
+      artwork.coverUrl === item.coverUrl &&
+      !(await prisma.artworkImage.count({ where: { artworkId: artwork.id } }))
+    )
+      await prisma.artworkImage.createMany({
+        data: [{ url: item.coverUrl, alt: item.title }, ...item.images].map(
+          ({ url, alt }, sortOrder) => ({
+            artworkId: artwork.id,
+            url,
+            alt,
+            cloudinaryPublicId: `seed/artworks/${item.slug}/${sortOrder + 1}`,
+            sortOrder,
+          }),
+        ),
+      });
 
     if (item.batchCode) {
       const existingBatch = await prisma.productionBatch.findUnique({
@@ -449,6 +505,7 @@ async function main() {
           },
         });
       }
+      await seedStepImages(item.batchCode, batchIndex++);
     }
   }
 

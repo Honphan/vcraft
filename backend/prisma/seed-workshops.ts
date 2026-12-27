@@ -9,6 +9,7 @@
  * ảnh. Phần lớn là ảnh báo và trang du lịch, bản quyền thuộc nơi đăng: xin phép trước khi dùng ngoài
  * phạm vi học tập. Không dùng ảnh mà nguồn ghi tên nghệ nhân thật.
  */
+import { StepKind } from '../src/generated/prisma/enums.js';
 import workshops from './data/workshops-v2.json' with { type: 'json' };
 
 /** Ảnh mẫu trên Cloudinary, thư mục vcraft. DB chỉ lưu URL. */
@@ -25,6 +26,13 @@ export interface SeedArtwork {
   displayPrice: number;
   coverUrl: string;
   batchCode?: string;
+  /** Ảnh xem thêm trong album, đứng sau ảnh bìa */
+  images?: SeedImage[];
+}
+
+export interface SeedImage {
+  url: string;
+  alt: string;
 }
 
 interface SeedWorkshop {
@@ -43,12 +51,53 @@ interface SeedWorkshop {
   longitude: number;
   visitingEnabled: boolean;
   visitingHours: string | null;
-  /** Tranh của xưởng trưng bày: không mở bán vì không ai xử lý đơn. Bốn xưởng đầu khai trong seed.ts */
-  artworks?: SeedArtwork[];
+  /** Xưởng `displayOnly` không mở bán vì không ai xử lý đơn. 11 tranh đầu của bốn xưởng đầu nằm trong seed.ts */
+  artworks: SeedArtwork[];
 }
 
 /** Giữ thứ tự bốn xưởng đầu: SEED_ARTWORKS trong seed.ts trỏ tới chúng theo vị trí. */
 export const SEED_WORKSHOPS: SeedWorkshop[] = workshops;
+
+const craft = (name: string, alt: string): SeedImage => ({
+  url: `${SITE_IMAGES_URL}seed/craft/${name}.webp`,
+  alt,
+});
+
+/** Ảnh ván khắc cho các tranh khai trong seed.ts, tra theo slug. */
+export const WOODBLOCK_IMAGES: Record<string, SeedImage[]> = {
+  'dam-cuoi-chuot': [
+    craft('van-dam-cuoi-chuot', 'Bốn ván khắc in tranh Đám cưới chuột: vàng, đỏ, xanh và nét đen'),
+    craft('dung-cu-in', 'Ván nét, bìa màu, chổi và xơ mướp dùng để in Đám cưới chuột'),
+  ],
+  'lon-dan-am-duong': [
+    craft('van-lon-dan', 'Năm ván khắc màu và tờ tranh Lợn đàn in ra từ đó'),
+  ],
+  'vinh-hoa': [craft('in-vinh-hoa', 'Thợ in chồng màu tranh Vinh Hoa, bên các bát màu')],
+  'danh-ghen': [craft('van-danh-ghen', 'Ván khắc nét của tranh Đánh ghen')],
+  'dau-vat': [craft('van-dau-vat', 'Bộ ván khắc màu và ván nét của tranh Đấu vật')],
+};
+
+/** Ảnh minh họa cho nhật ký lô mẫu. Các lô lần lượt dùng từng ảnh trong danh sách. */
+export const STEP_IMAGES: Partial<Record<StepKind, SeedImage[]>> = {
+  [StepKind.PAPER_COATING]: [
+    craft('quet-diep', 'Quét hồ điệp lên giấy dó bằng chổi lá thông (ảnh minh họa)'),
+    craft('gia-vo-diep', 'Giã vỏ điệp thành bột (ảnh minh họa)'),
+    craft('quet-ho-diep', 'Phủ điệp từng tờ giấy ngoài sân (ảnh minh họa)'),
+  ],
+  [StepKind.COLOR_PREPARATION]: [
+    craft('pha-mau', 'Pha màu trong chum, bên các bát màu tự nhiên (ảnh minh họa)'),
+  ],
+  [StepKind.PRINTING]: [
+    craft('in-chong-ban', 'Thợ in chồng từng lớp màu (ảnh minh họa)'),
+  ],
+  [StepKind.DRYING]: [
+    craft('phoi-tranh', 'Tranh phơi trên sào tre (ảnh minh họa)'),
+    craft('phoi-le-tri', 'Tranh Lễ Trí in dở, hong khô trước khi in nét đen (ảnh minh họa: RG72, CC BY-SA 4.0)'),
+  ],
+  [StepKind.FINISHING]: [
+    craft('kiem-tra', 'Hai người xem lại nét trên tờ tranh dài (ảnh minh họa)'),
+  ],
+};
 
 /** Câu giới thiệu của các bản seed cũ, để nhận ra xưởng chưa tự sửa câu chuyện. */
 export const OLD_STORIES: Record<string, string[]> = {
