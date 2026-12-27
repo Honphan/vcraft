@@ -89,7 +89,7 @@ export function OrderItemBatchSection({ order, item, scope }: OrderItemBatchSect
     scope === 'workshop' &&
     BATCH_EDITABLE_STATUSES.includes(order.status) &&
     order.paymentStatus !== PaymentStatus.REFUNDED &&
-    order.refund?.status !== 'PENDING'
+    (!order.refund || !!order.refund.resolvedAt)
 
   const batch = item.batch ?? null
 
