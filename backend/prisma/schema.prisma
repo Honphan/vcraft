@@ -324,8 +324,9 @@ model ProductionBatch {
   updatedAt     DateTime    @updatedAt @map("updated_at")
 
   /// Restrict: mã QR đã in phải luôn mở được, nên không xóa tranh đã có lô.
-  artwork Artwork          @relation(fields: [artworkId], references: [id], onDelete: Restrict)
-  steps   ProductionStep[]
+  artwork    Artwork          @relation(fields: [artworkId], references: [id], onDelete: Restrict)
+  steps      ProductionStep[]
+  orderItems OrderItem[]
 
   @@index([artworkId])
   @@map("production_batches")
@@ -518,14 +519,17 @@ model OrderItem {
   id        String  @id @default(uuid()) @db.Uuid
   orderId   String  @map("order_id") @db.Uuid
   artworkId String  @map("artwork_id") @db.Uuid
+  batchId   String? @map("batch_id") @db.Uuid
   quantity  Int
   unitPrice Decimal @map("unit_price") @db.Decimal(14, 2)
   lineTotal Decimal @map("line_total") @db.Decimal(14, 2)
 
-  order   Order   @relation(fields: [orderId], references: [id], onDelete: Restrict)
-  artwork Artwork @relation(fields: [artworkId], references: [id], onDelete: Restrict)
+  order   Order            @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  artwork Artwork          @relation(fields: [artworkId], references: [id], onDelete: Restrict)
+  batch   ProductionBatch? @relation(fields: [batchId], references: [id], onDelete: Restrict)
 
   @@unique([orderId, artworkId])
   @@index([artworkId])
+  @@index([batchId])
   @@map("order_items")
 }

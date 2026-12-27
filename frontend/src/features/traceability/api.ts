@@ -21,12 +21,22 @@ export interface CreateStepInput {
   occurredAt: string
 }
 
-export type BatchListParams = Pick<PaginationParams, 'page' | 'limit'> & { status?: BatchStatus }
+export type BatchListParams = Pick<PaginationParams, 'page' | 'limit'> & {
+  status?: BatchStatus
+  artworkId?: string
+}
 
 export const traceabilityApi = {
   /** Public — trang quét QR */
   trace: (batchCode: string) =>
     api.get<TraceData>(`/public/trace/${encodeURIComponent(batchCode)}`).then((r) => r.data),
+  /** Ảnh QR công khai (PNG) — trả về object URL để xem popup hoặc tải về */
+  publicQrObjectUrl: async (batchCode: string) => {
+    const res = await api.get<Blob>(`/public/trace/${encodeURIComponent(batchCode)}/qr`, {
+      responseType: 'blob',
+    })
+    return URL.createObjectURL(res.data)
+  },
 
   // Artisan
   mine: (params: BatchListParams) =>

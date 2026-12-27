@@ -215,6 +215,16 @@ export interface OrderAllocation {
   status: AllocationStatus
 }
 
+export interface OrderItemBatch {
+  id: string
+  batchCode: string
+  status: BatchStatus
+  completedAt: string | null
+  publicVisible: boolean
+  /** Ảnh QR truy xuất dạng data URL, chỉ có ở trang chi tiết khi lô đang bật công khai */
+  qr: string | null
+}
+
 /** Đơn mua lẻ, mỗi đơn thuộc một xưởng. Tiền là chuỗi hai số lẻ. */
 export interface Order {
   id: string
@@ -266,6 +276,8 @@ export interface Order {
     id: string
     artworkId: string
     artwork: Pick<Artwork, 'title' | 'slug'>
+    batchId?: string | null
+    batch?: OrderItemBatch | null
     quantity: number
     unitPrice: string
     lineTotal: string

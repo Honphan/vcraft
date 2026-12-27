@@ -9,6 +9,7 @@ import {
   HttpStatus,
   Param,
   ParseUUIDPipe,
+  Patch,
   Post,
   Query,
   Res,
@@ -27,6 +28,7 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
 import { Roles } from '../../common/decorators/roles.decorator.js';
 import type { AuthUser } from '../../common/types/auth-user.js';
 import { CancelOrderDto } from './dto/cancel-order.dto.js';
+import { AssignOrderItemBatchDto } from './dto/assign-item-batch.dto.js';
 import { UserRole } from '../../generated/prisma/enums.js';
 import { CreateOrderDto } from './dto/create-order.dto.js';
 import { PreviewCartDto } from './dto/preview-cart.dto.js';
@@ -137,6 +139,17 @@ export class OrdersController {
   ) {
     noBody(body);
     return this.orders.advance(ownerId, id, 'deliver');
+  }
+
+  @Patch('artisan/orders/:id/items/:itemId/batch')
+  @Roles(UserRole.ARTISAN)
+  assignItemBatch(
+    @CurrentUser('id') ownerId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('itemId', ParseUUIDPipe) itemId: string,
+    @Body() dto: AssignOrderItemBatchDto,
+  ) {
+    return this.orders.assignItemBatch(ownerId, id, itemId, dto);
   }
 
   @ApiServiceUnavailableResponse({

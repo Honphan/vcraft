@@ -13,14 +13,19 @@ export const batchKeys = {
   mine: ['batches', 'mine'] as const,
   detail: (id: string) => ['batches', 'detail', id] as const,
   qr: (id: string) => ['batches', 'qr', id] as const,
+  publicQr: (code: string) => ['trace', 'qr', code] as const,
   trace: (code: string) => ['trace', code] as const,
 }
 
 export const useTrace = (batchCode: string) =>
   useQuery({ queryKey: batchKeys.trace(batchCode), queryFn: () => traceabilityApi.trace(batchCode) })
 
-export const useMyBatches = (params: BatchListParams = {}) =>
-  useQuery({ queryKey: [...batchKeys.mine, params], queryFn: () => traceabilityApi.mine(params) })
+export const useMyBatches = (params: BatchListParams = {}, enabled = true) =>
+  useQuery({
+    queryKey: [...batchKeys.mine, params],
+    queryFn: () => traceabilityApi.mine(params),
+    enabled,
+  })
 
 export const useBatch = (id: string) =>
   useQuery({ queryKey: batchKeys.detail(id), queryFn: () => traceabilityApi.byId(id) })
@@ -30,6 +35,24 @@ export function useBatchQr(id: string) {
   const query = useQuery({
     queryKey: batchKeys.qr(id),
     queryFn: () => traceabilityApi.qrObjectUrl(id),
+    staleTime: Infinity,
+    gcTime: 0,
+  })
+  useEffect(() => {
+    const url = query.data
+    return () => {
+      if (url) URL.revokeObjectURL(url)
+    }
+  }, [query.data])
+  return query
+}
+
+/** Tải ảnh QR công khai theo mã lô khi người dùng mở popup, tự thu hồi object URL. */
+export function usePublicBatchQr(batchCode: string, enabled: boolean) {
+  const query = useQuery({
+    queryKey: batchKeys.publicQr(batchCode),
+    queryFn: () => traceabilityApi.publicQrObjectUrl(batchCode),
+    enabled: enabled && Boolean(batchCode),
     staleTime: Infinity,
     gcTime: 0,
   })

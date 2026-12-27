@@ -7,17 +7,21 @@ import {
   InternalServerErrorException,
   Logger,
   NotFoundException,
+  Optional,
   ServiceUnavailableException,
   ValidationPipe,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import type { CartItemDto, PreviewCartDto } from './dto/preview-cart.dto.js';
 import type { ConfirmRefundDto, RefundReasonDto } from './dto/refund.dto.js';
+import type { AssignOrderItemBatchDto } from './dto/assign-item-batch.dto.js';
 import { createHash, randomInt } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
 import QRCode from 'qrcode';
 import { Prisma } from '../../generated/prisma/client.js';
 import {
   ArtworkStatus,
+  BatchStatus,
   OrderStatus,
   PaymentMethod,
   PaymentStatus,
@@ -26,6 +30,7 @@ import {
   WorkshopApproval,
 } from '../../generated/prisma/enums.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
+import { buildTraceQrDataUrl } from '../production-batches/qr.service.js';
 import { CreateOrderDto } from './dto/create-order.dto.js';
 import { CancelOrderDto } from './dto/cancel-order.dto.js';
 import { ConfirmPaymentDto } from './dto/confirm-payment.dto.js';
@@ -103,7 +108,18 @@ const orderInclude = {
   },
   items: {
     orderBy: { artworkId: 'asc' },
-    include: { artwork: { select: { title: true, slug: true } } },
+    include: {
+      artwork: { select: { title: true, slug: true } },
+      batch: {
+        select: {
+          id: true,
+          batchCode: true,
+          status: true,
+          completedAt: true,
+          publicVisible: true,
+        },
+      },
+    },
   },
 } satisfies Prisma.OrderInclude;
 type OrderWithItems = Prisma.OrderGetPayload<{ include: typeof orderInclude }>;
@@ -139,6 +155,7 @@ export class OrdersService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly receipts: PaymentReceipts = new PaymentReceipts(),
+    @Optional() private readonly config?: ConfigService,
   ) {}
 
   async list(user: AuthUser, { page, limit, status }: ListOrdersQueryDto) {
@@ -203,7 +220,74 @@ export class OrdersService {
     const response = this.toResponse(order);
     if (response.bankTransfer)
       response.bankTransfer.qr = await this.transferQr(response.bankTransfer);
+    const frontendUrl =
+      this.config?.get<string>('frontendUrl') ??
+      process.env.FRONTEND_URL ??
+      'http://localhost:5173';
+    for (const item of response.items) {
+      if (item.batch?.publicVisible) {
+        item.batch.qr = await buildTraceQrDataUrl(
+          frontendUrl,
+          item.batch.batchCode,
+        );
+      }
+    }
     return response;
+  }
+
+  /**
+   * Xưởng gắn hoặc đổi lô sản xuất cụ thể cho một tranh trong đơn trước khi giao hàng.
+   * Sau khi đơn đã chuyển sang SHIPPING / DELIVERED / CANCELLED thì khoá để giữ minh bạch truy xuất.
+   */
+  async assignItemBatch(
+    ownerId: string,
+    orderId: string,
+    itemId: string,
+    dto: AssignOrderItemBatchDto,
+  ) {
+    const editableStatuses: OrderStatus[] = [
+      OrderStatus.PENDING,
+      OrderStatus.CONFIRMED,
+      OrderStatus.PROCESSING,
+    ];
+    const updated = await this.mutateOrder(async (tx) => {
+      const order = await this.lockOwned(tx, ownerId, orderId);
+      if (
+        !editableStatuses.includes(order.status) ||
+        (order.refunds?.[0] && !order.refunds[0].resolvedAt) ||
+        order.paymentStatus === PaymentStatus.REFUNDED
+      )
+        throw stateConflict();
+
+      const item = order.items.find((entry) => entry.id === itemId.toLowerCase());
+      if (!item)
+        throw new NotFoundException('Không tìm thấy sản phẩm trong đơn hàng');
+
+      if (dto.batchId !== null) {
+        const batch = await tx.productionBatch.findFirst({
+          where: {
+            id: dto.batchId,
+            artworkId: item.artworkId,
+            artwork: { workshopId: order.workshopId },
+          },
+          select: { id: true },
+        });
+        if (!batch)
+          throw new BadRequestException(
+            'Lô sản xuất không tồn tại hoặc không thuộc tác phẩm này của xưởng',
+          );
+      }
+
+      await tx.orderItem.update({
+        where: { id: item.id },
+        data: { batchId: dto.batchId },
+      });
+      return tx.order.findUniqueOrThrow({
+        where: { id: orderId },
+        include: orderInclude,
+      });
+    });
+    return this.toResponseWithQr(updated);
   }
 
   private async lockOwned(
@@ -882,7 +966,19 @@ export class OrdersService {
     `);
     if (locked.length !== ids.length)
       throw new NotFoundException('Không tìm thấy tác phẩm');
-    const artworks = await tx.artwork.findMany({ where: { id: { in: ids } } });
+    const artworks = await tx.artwork.findMany({
+      where: { id: { in: ids } },
+      include: {
+        batches: {
+          where: { publicVisible: true },
+          select: { id: true, status: true, completedAt: true, createdAt: true },
+          orderBy: [
+            { completedAt: { sort: 'desc', nulls: 'last' } },
+            { createdAt: 'desc' },
+          ],
+        },
+      },
+    });
     const byId = new Map(artworks.map((artwork) => [artwork.id, artwork]));
     let subtotal = new Prisma.Decimal(0);
 
@@ -934,10 +1030,20 @@ export class OrdersService {
           message: 'Tác phẩm không còn đủ tồn kho',
         });
       }
+      const batches = (
+        artwork as typeof artwork & {
+          batches?: { id: string; status: BatchStatus }[];
+        }
+      ).batches;
+      const defaultBatch =
+        batches?.find((b) => b.status === BatchStatus.COMPLETED) ??
+        batches?.[0] ??
+        null;
       await tx.orderItem.create({
         data: {
           orderId: order.id,
           artworkId: artwork.id,
+          ...(defaultBatch && { batchId: defaultBatch.id }),
           quantity: item.quantity,
           unitPrice,
           lineTotal,
@@ -1060,6 +1166,17 @@ export class OrdersService {
         orderId: item.orderId,
         artworkId: item.artworkId,
         artwork: item.artwork,
+        batchId: item.batchId ?? null,
+        batch: item.batch
+          ? {
+              id: item.batch.id,
+              batchCode: item.batch.batchCode,
+              status: item.batch.status,
+              completedAt: item.batch.completedAt,
+              publicVisible: item.batch.publicVisible,
+              qr: null as string | null,
+            }
+          : null,
         quantity: item.quantity,
         unitPrice: item.unitPrice.toFixed(2),
         lineTotal: item.lineTotal.toFixed(2),

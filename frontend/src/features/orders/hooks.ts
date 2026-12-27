@@ -87,6 +87,11 @@ export const useConfirmPayment = (id: string) =>
     ordersApi.confirmPayment(id, input),
   )
 
+export const useAssignOrderItemBatch = (orderId: string) =>
+  useOrderMutation((input: { itemId: string; batchId: string | null }) =>
+    ordersApi.assignItemBatch(orderId, input.itemId, input.batchId),
+  )
+
 export const useRequestRefund = (id: string) =>
   useOrderMutation((reason: string) => ordersApi.requestRefund(id, reason))
 

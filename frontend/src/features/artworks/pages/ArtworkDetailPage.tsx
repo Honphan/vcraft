@@ -3,11 +3,13 @@ import { Link, useParams } from 'react-router-dom'
 import { ArrowLeft, Minus, Plus, QrCode, Send, ShoppingBag } from 'lucide-react'
 import { showAddToCartToast } from '@/components/common/cartToast'
 import { ImageGallery } from '@/components/common/ImageGallery'
+import { StatusBadge } from '@/components/common/StatusBadge'
 import { Button } from '@/components/ui/button'
 import { PageError } from '@/components/common/PageMessage'
 import { ARCHIVAL_META } from '@/data/editorial'
 import { useArtwork } from '@/features/artworks/hooks'
 import { getStock } from '@/features/artworks/stock'
+import { BatchQrDialog } from '@/features/traceability/components/BatchQrDialog'
 import { usePageTitle } from '@/hooks/usePageTitle'
 import { formatVnd } from '@/lib/format'
 import { useCartStore } from '@/stores/cart.store'
@@ -224,16 +226,37 @@ function ArtworkDetailContent({ slug }: { slug: string }) {
               {artwork.batches && artwork.batches.length > 0 && (
                 <div className="mt-5 border-t border-border pt-4">
                   <h2 className="text-sm font-semibold text-foreground">Truy xuất theo lô in</h2>
-                  <div className="mt-2.5 flex flex-wrap gap-2">
+                  <ul className="mt-2.5 space-y-2">
                     {artwork.batches.map((b) => (
-                      <Button key={b.batchCode} asChild variant="outline" size="sm">
-                        <Link to={`/trace/${b.batchCode}`}>
-                          <QrCode className="size-3.5 text-primary" aria-hidden="true" />
-                          {b.batchCode}
-                        </Link>
-                      </Button>
+                      <li
+                        key={b.batchCode}
+                        className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-frame-border bg-paper-card/70 px-3 py-2"
+                      >
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Link
+                            to={`/trace/${encodeURIComponent(b.batchCode)}`}
+                            translate="no"
+                            className="inline-flex items-center gap-1.5 font-mono text-sm font-semibold text-foreground hover:text-primary hover:underline"
+                          >
+                            <QrCode className="size-3.5 text-primary" aria-hidden="true" />
+                            {b.batchCode}
+                          </Link>
+                          <StatusBadge status={b.status} />
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          <BatchQrDialog
+                            batchCode={b.batchCode}
+                            artworkTitle={artwork.title}
+                            status={b.status}
+                            completedAt={b.completedAt}
+                          />
+                          <Button asChild variant="outline" size="sm">
+                            <Link to={`/trace/${encodeURIComponent(b.batchCode)}`}>Xem nhật ký</Link>
+                          </Button>
+                        </div>
+                      </li>
                     ))}
-                  </div>
+                  </ul>
                 </div>
               )}
             </section>
