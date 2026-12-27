@@ -66,7 +66,9 @@ api.interceptors.response.use(
   (res) => res,
   async (error: AxiosError) => {
     const original = error.config as SessionRequest | undefined
-    const isAuthCall = /^\/auth\/(login|register|logout|me)$/.test(original?.url ?? '')
+    const isAuthCall = /^\/auth\/(login|register|logout|me|forgot-password|reset-password)$/.test(
+      original?.url ?? '',
+    )
     if (error.response?.status !== 401 || !original || original._retry || isAuthCall) {
       return Promise.reject(error)
     }

@@ -85,6 +85,8 @@ Bảng này được sinh tự động từ code. Khi đổi API, chạy `npm ru
 | POST | `/api/auth/login` | Công khai | LoginDto | 200 |
 | POST | `/api/auth/refresh` | Cookie | — | 200 |
 | POST | `/api/auth/logout` | Cookie | — | 204 |
+| POST | `/api/auth/forgot-password` | Công khai | ForgotPasswordDto | 200 |
+| POST | `/api/auth/reset-password` | Công khai | ResetPasswordDto | 200 |
 | POST | `/api/auth/change-password` | JWT | ChangePasswordDto | 200 |
 | GET | `/api/auth/me` | JWT | — | 200 |
 | GET | `/api/admin/users` | ADMIN | — | 200 |

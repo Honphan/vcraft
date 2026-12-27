@@ -81,7 +81,19 @@ export default function LoginPage() {
           />
         </AuthField>
 
-        <AuthField id="password" label="Mật khẩu" error={errors.password?.message}>
+        <AuthField
+          id="password"
+          label="Mật khẩu"
+          labelAction={
+            <Link
+              to={`/forgot-password${redirectQuery}`}
+              className="text-xs font-medium text-primary hover:underline"
+            >
+              Quên mật khẩu?
+            </Link>
+          }
+          error={errors.password?.message}
+        >
           <PasswordInput
             id="password"
             autoComplete="current-password"

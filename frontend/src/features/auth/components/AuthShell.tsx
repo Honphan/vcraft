@@ -7,7 +7,7 @@ import { cn } from '@/lib/utils'
 import { siteImage } from '@/lib/siteImage'
 
 interface AuthShellProps {
-  mode: 'login' | 'register'
+  mode: 'login' | 'register' | 'recovery'
   title: string
   subtitle: string
   redirectParam?: string | null
@@ -151,17 +151,21 @@ export function AuthShell({
 interface AuthFieldProps {
   id: string
   label: string
+  labelAction?: React.ReactNode
   error?: string
   hint?: string
   children: React.ReactNode
 }
 
-export function AuthField({ id, label, error, hint, children }: AuthFieldProps) {
+export function AuthField({ id, label, labelAction, error, hint, children }: AuthFieldProps) {
   return (
     <div className="grid gap-1.5">
-      <Label htmlFor={id} className="text-xs font-semibold text-foreground">
-        {label}
-      </Label>
+      <div className="flex items-center justify-between gap-2">
+        <Label htmlFor={id} className="text-xs font-semibold text-foreground">
+          {label}
+        </Label>
+        {labelAction}
+      </div>
       {children}
       <div className="min-h-[18px]">
         {error ? (

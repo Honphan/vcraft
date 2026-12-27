@@ -66,6 +66,8 @@ export const router = createBrowserRouter([
       { path: 'news/:slug', lazy: page(() => import('@/features/news/pages/NewsDetailPage')) },
       { path: 'login', lazy: page(() => import('@/features/auth/pages/LoginPage')) },
       { path: 'register', lazy: page(() => import('@/features/auth/pages/RegisterPage')) },
+      { path: 'forgot-password', lazy: page(() => import('@/features/auth/pages/ForgotPasswordPage')) },
+      { path: 'reset-password', lazy: page(() => import('@/features/auth/pages/ResetPasswordPage')) },
       {
         path: 'account/password',
         element: <RequireRole roles={Object.values(UserRole)} />,

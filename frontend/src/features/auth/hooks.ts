@@ -47,6 +47,14 @@ export function useRegister() {
   return useMutation({ mutationFn: authApi.register })
 }
 
+export function useForgotPassword() {
+  return useMutation({ mutationFn: (body: Parameters<typeof authApi.forgotPassword>[0]) => authApi.forgotPassword(body) })
+}
+
+export function useResetPassword() {
+  return useMutation({ mutationFn: (body: Parameters<typeof authApi.resetPassword>[0]) => authApi.resetPassword(body) })
+}
+
 export function useChangePassword() {
   const setSession = useAuthStore((s) => s.setSession)
   return useMutation({

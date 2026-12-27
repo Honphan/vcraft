@@ -6,6 +6,8 @@ import {
   IsOptional,
   IsString,
   IsUrl,
+  Max,
+  Min,
   MinLength,
   validateSync,
 } from 'class-validator';
@@ -65,16 +67,53 @@ class EnvironmentVariables {
   @IsOptional()
   @IsString()
   CLOUDINARY_FOLDER?: string;
+
+  @IsOptional()
+  @IsString()
+  SMTP_HOST?: string;
+
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(65535)
+  SMTP_PORT?: number;
+
+  @IsOptional()
+  @IsIn(['true', 'false'])
+  SMTP_SECURE?: string;
+
+  @IsOptional()
+  @IsString()
+  SMTP_USER?: string;
+
+  @IsOptional()
+  @IsString()
+  SMTP_PASS?: string;
+
+  @IsOptional()
+  @IsString()
+  MAIL_FROM?: string;
+
+  @IsOptional()
+  @IsInt()
+  @Min(5)
+  @Max(120)
+  PASSWORD_RESET_TTL_MINUTES?: number;
 }
 
 /** Dừng app ngay khi khởi động nếu .env thiếu hoặc sai. */
 export function validateEnv(config: Record<string, unknown>) {
+  const emptyAsUndefined = (v: unknown) => (v === '' ? undefined : v);
   const validated = plainToInstance(
     EnvironmentVariables,
     {
       ...config,
-      STORAGE_DRIVER:
-        config.STORAGE_DRIVER === '' ? undefined : config.STORAGE_DRIVER,
+      STORAGE_DRIVER: emptyAsUndefined(config.STORAGE_DRIVER),
+      SMTP_PORT: emptyAsUndefined(config.SMTP_PORT),
+      SMTP_SECURE: emptyAsUndefined(config.SMTP_SECURE),
+      PASSWORD_RESET_TTL_MINUTES: emptyAsUndefined(
+        config.PASSWORD_RESET_TTL_MINUTES,
+      ),
     },
     {
       enableImplicitConversion: true,

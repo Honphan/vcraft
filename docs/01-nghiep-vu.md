@@ -67,6 +67,5 @@ Các bước của đơn lẻ và đơn sỉ nằm ở [06. Đơn hàng và báo
 
 ## Chưa làm
 
-- Quên mật khẩu qua email. Hiện tại BQL cấp tài khoản mới, hoặc người dùng tự đổi khi còn nhớ mật khẩu cũ.
 - Cổng thanh toán. Khách chuyển thẳng vào tài khoản của xưởng, xưởng tự đối soát và xác nhận bằng tay.
 - Chạy nhiều bản backend cùng lúc, vì bộ đếm giới hạn tần suất nằm trong bộ nhớ của từng bản.

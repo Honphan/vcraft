@@ -70,7 +70,7 @@ export const PROCESS_STEPS = [
   {
     num: '05',
     title: 'Hong nắng giàn tre & gắn mã QR lô in',
-    subtitle: 'Truy xuất công khai tại /trace/:batchCode',
+    subtitle: 'Truy xuất nguồn gốc công khai qua mã QR',
     desc: 'Tranh hong gió nhẹ trên giàn tre sân gạch đến khi phẳng đều, nghệ nhân nghiệm thu số lượng đạt chuẩn, đóng dấu triện và công bố mã QR lô in.',
     img: siteImage('craft/step-drying.webp'),
     caption: 'Giàn tre phơi giấy điệp và tranh mới in trong nắng sớm sân gạch Song Hồ.',

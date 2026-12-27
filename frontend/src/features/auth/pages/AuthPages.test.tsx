@@ -6,8 +6,10 @@ import { useAuthStore } from '@/stores/auth.store'
 import { UserRole, UserStatus } from '@/types/enums'
 import { authApi } from '../api'
 import ChangePasswordPage from './ChangePasswordPage'
+import ForgotPasswordPage from './ForgotPasswordPage'
 import LoginPage from './LoginPage'
 import RegisterPage from './RegisterPage'
+import ResetPasswordPage from './ResetPasswordPage'
 
 function renderAuthRouter(initialEntry: string) {
   const qc = new QueryClient({
@@ -18,6 +20,8 @@ function renderAuthRouter(initialEntry: string) {
       { path: '/', element: <p>Trang chủ công khai</p> },
       { path: '/login', element: <LoginPage /> },
       { path: '/register', element: <RegisterPage /> },
+      { path: '/forgot-password', element: <ForgotPasswordPage /> },
+      { path: '/reset-password', element: <ResetPasswordPage /> },
       { path: '/account/password', element: <ChangePasswordPage /> },
       { path: '/buyer/rfqs/new', element: <p>Tạo RFQ mới</p> },
       { path: '/artisan', element: <p>Cổng nghệ nhân</p> },
@@ -237,4 +241,65 @@ it('tài khoản dùng mật khẩu tạm phải đổi mật khẩu ngay sau kh
   await waitFor(() => expect(router.state.location.pathname).toBe('/artisan'))
   useAuthStore.setState({ user: null, accessToken: null })
   vi.restoreAllMocks()
+})
+
+describe('Quên mật khẩu & Đặt lại mật khẩu', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it('đi từ trang Đăng nhập sang Quên mật khẩu, gửi email và mở liên kết đặt lại ở chế độ chạy thử', async () => {
+    const forgotSpy = vi.spyOn(authApi, 'forgotPassword').mockResolvedValue({
+      message: 'Nếu email tồn tại trong hệ thống, chúng tôi đã gửi hướng dẫn đặt lại mật khẩu.',
+      previewUrl: `${window.location.origin}/reset-password?token=demo-reset-token-123456`,
+    })
+    const resetSpy = vi.spyOn(authApi, 'resetPassword').mockResolvedValue({
+      message: 'Đặt lại mật khẩu thành công. Bạn có thể đăng nhập bằng mật khẩu mới.',
+    })
+
+    const { router } = renderAuthRouter('/login')
+    fireEvent.click(screen.getByRole('link', { name: 'Quên mật khẩu?' }))
+    expect(router.state.location.pathname).toBe('/forgot-password')
+
+    fireEvent.change(screen.getByLabelText('Email tài khoản'), {
+      target: { value: 'buyer@vcraft.vn' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Gửi liên kết đặt lại mật khẩu' }))
+
+    await waitFor(() => {
+      expect(forgotSpy).toHaveBeenCalledWith({ email: 'buyer@vcraft.vn' })
+    })
+    const previewLink = await screen.findByRole('link', { name: 'Mở trang đặt lại mật khẩu' })
+    fireEvent.click(previewLink)
+
+    expect(router.state.location.pathname).toBe('/reset-password')
+    expect(router.state.location.search).toBe('?token=demo-reset-token-123456')
+
+    fireEvent.change(screen.getByLabelText('Mật khẩu mới'), { target: { value: 'MatKhauMoi@123' } })
+    fireEvent.change(screen.getByLabelText('Nhập lại mật khẩu mới'), {
+      target: { value: 'MatKhauMoi@123' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Xác nhận đặt lại mật khẩu' }))
+
+    await waitFor(() => {
+      expect(resetSpy).toHaveBeenCalledWith({
+        token: 'demo-reset-token-123456',
+        newPassword: 'MatKhauMoi@123',
+      })
+    })
+    expect(await screen.findByRole('link', { name: 'Đăng nhập bằng mật khẩu mới' })).toHaveAttribute(
+      'href',
+      '/login',
+    )
+  })
+
+  it('báo lỗi rõ ràng khi trang Đặt lại mật khẩu thiếu token', () => {
+    renderAuthRouter('/reset-password')
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Thiếu mã đặt lại mật khẩu')
+    expect(screen.getByRole('link', { name: 'Yêu cầu liên kết mới' })).toHaveAttribute(
+      'href',
+      '/forgot-password',
+    )
+  })
 })

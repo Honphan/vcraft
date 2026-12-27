@@ -55,7 +55,9 @@ export function PublicLayout() {
   const location = useLocation()
   const routeKey = `${location.pathname}${location.search}`
   const isHomePage = location.pathname === '/'
-  const hideFooter = location.pathname === '/login' || location.pathname === '/register'
+  const hideFooter = ['/login', '/register', '/forgot-password', '/reset-password'].includes(
+    location.pathname,
+  )
   const loginHref =
     !isHomePage && !hideFooter ? `/login?redirect=${encodeURIComponent(routeKey)}` : '/login'
   const drawerRef = React.useRef<HTMLDialogElement>(null)

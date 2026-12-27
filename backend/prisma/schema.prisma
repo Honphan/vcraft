@@ -141,8 +141,9 @@ model User {
   createdAt          DateTime   @default(now()) @map("created_at")
   updatedAt          DateTime   @updatedAt @map("updated_at")
 
-  sessions          AuthSession[]
-  newsPosts         NewsPost[]
+  sessions            AuthSession[]
+  passwordResetTokens PasswordResetToken[]
+  newsPosts           NewsPost[]
   ownedWorkshop     Workshop?     @relation("WorkshopOwner")
   approvedWorkshops Workshop[]    @relation("WorkshopApprover")
   rfqs              Rfq[]
@@ -168,6 +169,22 @@ model AuthSession {
 
   @@index([userId])
   @@map("auth_sessions")
+}
+
+/// Token đặt lại mật khẩu dùng một lần, chỉ lưu HMAC-SHA256 trong DB.
+model PasswordResetToken {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  tokenHash String    @unique @map("token_hash") @db.VarChar(128)
+  expiresAt DateTime  @map("expires_at")
+  usedAt    DateTime? @map("used_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("password_reset_tokens")
 }
 
 model NewsPost {

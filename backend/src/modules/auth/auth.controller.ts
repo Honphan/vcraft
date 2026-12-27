@@ -27,8 +27,10 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
 import { Public } from '../../common/decorators/public.decorator.js';
 import { AuthService } from './auth.service.js';
 import { ChangePasswordDto } from './dto/change-password.dto.js';
+import { ForgotPasswordDto } from './dto/forgot-password.dto.js';
 import { LoginDto } from './dto/login.dto.js';
 import { RegisterDto } from './dto/register.dto.js';
+import { ResetPasswordDto } from './dto/reset-password.dto.js';
 
 @ApiTags('auth')
 @Controller('auth')
@@ -110,6 +112,24 @@ export class AuthController {
     const token = this.readCookie(req);
     if (token) await this.auth.logout(token);
     res.clearCookie('vcraft_refresh', this.security.cookie);
+  }
+
+  @Public()
+  @Post('forgot-password')
+  @LimitRequests('password')
+  @Header('Cache-Control', 'no-store')
+  @HttpCode(HttpStatus.OK)
+  forgotPassword(@Body() dto: ForgotPasswordDto) {
+    return this.auth.forgotPassword(dto);
+  }
+
+  @Public()
+  @Post('reset-password')
+  @LimitRequests('password')
+  @Header('Cache-Control', 'no-store')
+  @HttpCode(HttpStatus.OK)
+  resetPassword(@Body() dto: ResetPasswordDto) {
+    return this.auth.resetPassword(dto);
   }
 
   @ApiBearerAuth()

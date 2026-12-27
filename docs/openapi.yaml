@@ -105,6 +105,44 @@ paths:
         - session: []
       tags:
         - auth
+  /api/auth/forgot-password:
+    post:
+      operationId: AuthController_forgotPassword
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ForgotPasswordDto'
+      responses:
+        '200':
+          description: Thành công
+        '400':
+          description: Tham số hoặc dữ liệu không hợp lệ
+        '429':
+          description: Quá nhiều yêu cầu. Thử lại sau số giây trong Retry-After.
+      tags:
+        - auth
+  /api/auth/reset-password:
+    post:
+      operationId: AuthController_resetPassword
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResetPasswordDto'
+      responses:
+        '200':
+          description: Thành công
+        '400':
+          description: Tham số hoặc dữ liệu không hợp lệ
+        '429':
+          description: Quá nhiều yêu cầu. Thử lại sau số giây trong Retry-After.
+      tags:
+        - auth
   /api/auth/change-password:
     post:
       operationId: AuthController_changePassword
@@ -3627,6 +3665,32 @@ components:
       required:
         - email
         - password
+      additionalProperties: false
+    ForgotPasswordDto:
+      type: object
+      properties:
+        email:
+          type: string
+          maxLength: 255
+          format: email
+          example: buyer@vcraft.vn
+      required:
+        - email
+      additionalProperties: false
+    ResetPasswordDto:
+      type: object
+      properties:
+        token:
+          type: string
+          minLength: 16
+          maxLength: 256
+          description: Mã đặt lại mật khẩu nhận qua email
+        newPassword:
+          type: string
+          minLength: 8
+      required:
+        - token
+        - newPassword
       additionalProperties: false
     ChangePasswordDto:
       type: object
