@@ -129,6 +129,8 @@ export function validateEnv(config: Record<string, unknown>) {
       .join('\n  ');
     throw new Error(`Biến môi trường không hợp lệ:\n  ${details}`);
   }
+  if (config.NODE_ENV === 'production' && !validated.SMTP_HOST?.trim())
+    throw new Error('Production cần cấu hình SMTP_HOST để khôi phục mật khẩu');
   if (isPublicDeployment(config)) {
     const secrets = [validated.JWT_ACCESS_SECRET, validated.JWT_REFRESH_SECRET];
     if (secrets.some((s) => /change-me/i.test(s)) || secrets[0] === secrets[1])

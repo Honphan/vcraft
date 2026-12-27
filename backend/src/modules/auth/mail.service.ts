@@ -11,7 +11,7 @@ export interface PasswordResetMailPayload {
 }
 
 export interface MailSendResult {
-  delivered: 'smtp' | 'dev-preview' | 'log';
+  delivered: 'smtp' | 'dev-preview';
   previewUrl?: string;
 }
 
@@ -24,11 +24,7 @@ function escapeHtml(text: string): string {
     .replace(/'/g, '&#39;');
 }
 
-/**
- * Gửi email khôi phục mật khẩu qua SMTP khi đã cấu hình `SMTP_HOST`.
- * Khi chạy cục bộ/demo chưa đặt SMTP, ghi liên kết vào log và trả `previewUrl`
- * (chỉ khi không phải tên miền triển khai công khai).
- */
+/** Chỉ cho xem thử liên kết khi bật rõ ràng trong môi trường phát triển. */
 @Injectable()
 export class MailService {
   private readonly logger = new Logger(MailService.name);
@@ -65,13 +61,10 @@ export class MailService {
     const { to, fullName, resetUrl, ttlMinutes } = payload;
 
     if (!this.transporter) {
-      this.logger.log(
-        `[Password Reset] Chưa cấu hình SMTP. Liên kết đặt lại mật khẩu cho ${to} (hiệu lực ${ttlMinutes} phút): ${resetUrl}`,
-      );
       if (this.mailConfig.allowDevPreview) {
         return { delivered: 'dev-preview', previewUrl: resetUrl };
       }
-      return { delivered: 'log' };
+      throw new Error('SMTP chưa được cấu hình');
     }
 
     const safeName = escapeHtml(fullName);

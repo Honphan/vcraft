@@ -3,6 +3,7 @@ import type { UserRole } from '../../generated/prisma/enums.js';
 /** Payload trong access token. */
 export interface JwtPayload {
   sub: string;
+  tokenVersion: number;
   email: string;
   role: UserRole;
 }

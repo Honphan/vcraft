@@ -4,7 +4,6 @@ import {
   ForbiddenException,
   Injectable,
   Logger,
-  ServiceUnavailableException,
   UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -33,10 +32,10 @@ export interface AuthTokens {
 }
 
 /** Dữ liệu user an toàn để trả về client (không có passwordHash). */
-export type PublicUser = Omit<User, 'passwordHash'>;
+export type PublicUser = Omit<User, 'passwordHash' | 'tokenVersion'>;
 
 export function toPublicUser(user: User): PublicUser {
-  const { passwordHash: _omit, ...rest } = user;
+  const { passwordHash: _omit, tokenVersion: _version, ...rest } = user;
   return rest;
 }
 
@@ -103,7 +102,15 @@ export class AuthService {
     await this.prisma.authSession.deleteMany({
       where: { userId: user.id, expiresAt: { lt: new Date() } },
     });
-    const tokens = await this.issueTokens(user, dto.deviceLabel);
+    const tokens = await this.prisma.$transaction(async (tx) => {
+      // Không cấp phiên mới nếu mật khẩu đã đổi khi đang xác minh đăng nhập.
+      const locked = await tx.$queryRaw<{ id: string }[]>`
+        SELECT id FROM users WHERE id = ${user.id}::uuid
+          AND token_version = ${user.tokenVersion} FOR UPDATE`;
+      if (!locked.length)
+        throw new UnauthorizedException('Vui lòng đăng nhập lại');
+      return this.issueTokens(user, dto.deviceLabel, tx);
+    });
     return { ...tokens, user: toPublicUser(user) };
   }
 
@@ -124,10 +131,18 @@ export class AuthService {
     return this.prisma.$transaction(async (tx) => {
       const { count } = await tx.user.updateMany({
         where: { id: userId, passwordHash: user.passwordHash },
-        data: { passwordHash, mustChangePassword: false },
+        data: {
+          passwordHash,
+          mustChangePassword: false,
+          tokenVersion: { increment: 1 },
+        },
       });
       if (!count)
         throw new ConflictException('Mật khẩu vừa được đổi ở nơi khác');
+      await tx.passwordResetToken.updateMany({
+        where: { userId, usedAt: null },
+        data: { usedAt: new Date() },
+      });
       await tx.authSession.updateMany({
         where: { userId, revokedAt: null },
         data: { revokedAt: new Date() },
@@ -200,6 +215,20 @@ export class AuthService {
   async forgotPassword(
     dto: ForgotPasswordDto,
   ): Promise<{ message: string; previewUrl?: string }> {
+    const config = this.config.get<AppConfig['mail']>('mail');
+    if (config?.allowDevPreview && !config.host) return this.deliverReset(dto);
+    // Tách cả truy vấn và SMTP khỏi thời gian phản hồi HTTP.
+    if (config?.host) {
+      setImmediate(() => {
+        void this.deliverReset(dto).catch(() =>
+          this.logger.error('Không thể tạo yêu cầu khôi phục mật khẩu'),
+        );
+      });
+    }
+    return { message: FORGOT_PASSWORD_GENERIC_MESSAGE };
+  }
+
+  private async deliverReset(dto: ForgotPasswordDto) {
     const email = dto.email.trim().toLowerCase();
     const user = await this.prisma.user.findUnique({ where: { email } });
     if (!user || user.status === UserStatus.LOCKED) {
@@ -214,6 +243,10 @@ export class AuthService {
     const expiresAt = new Date(now.getTime() + ttlMinutes * 60_000);
 
     const record = await this.prisma.$transaction(async (tx) => {
+      const locked = await tx.$queryRaw<{ id: string }[]>`
+        SELECT id FROM users WHERE id = ${user.id}::uuid
+          AND token_version = ${user.tokenVersion} FOR UPDATE`;
+      if (!locked.length) return null;
       // Thu hồi các liên kết cũ chưa dùng và dọn bản ghi đã hết hạn của người này.
       await tx.passwordResetToken.deleteMany({
         where: { userId: user.id, expiresAt: { lt: now } },
@@ -228,6 +261,7 @@ export class AuthService {
       });
     });
 
+    if (!record) return { message: FORGOT_PASSWORD_GENERIC_MESSAGE };
     const frontendUrl = (
       this.config.get<string>('frontendUrl') ?? 'http://localhost:5173'
     ).replace(/\/+$/, '');
@@ -244,16 +278,12 @@ export class AuthService {
         message: FORGOT_PASSWORD_GENERIC_MESSAGE,
         ...(sent.previewUrl ? { previewUrl: sent.previewUrl } : {}),
       };
-    } catch (error) {
-      this.logger.error(
-        `Gửi email đặt lại mật khẩu thất bại cho ${user.email}: ${String(error)}`,
-      );
+    } catch {
+      this.logger.error('Không gửi được thư khôi phục mật khẩu');
       await this.prisma.passwordResetToken
         .delete({ where: { id: record.id } })
         .catch(() => undefined);
-      throw new ServiceUnavailableException(
-        'Hiện chưa gửi được email đặt lại mật khẩu, vui lòng thử lại sau',
-      );
+      return { message: FORGOT_PASSWORD_GENERIC_MESSAGE };
     }
   }
 
@@ -278,6 +308,7 @@ export class AuthService {
       if (record.user.status === UserStatus.LOCKED) {
         throw new ForbiddenException('Tài khoản đã bị khoá');
       }
+      await tx.$queryRaw`SELECT id FROM users WHERE id = ${record.userId}::uuid FOR UPDATE`;
       // Đánh dấu đã dùng một cách nguyên tử để chặn hai request dùng chung một token.
       const { count } = await tx.passwordResetToken.updateMany({
         where: { id: record.id, usedAt: null, expiresAt: { gt: now } },
@@ -291,7 +322,11 @@ export class AuthService {
 
       await tx.user.update({
         where: { id: record.userId },
-        data: { passwordHash, mustChangePassword: false },
+        data: {
+          passwordHash,
+          mustChangePassword: false,
+          tokenVersion: { increment: 1 },
+        },
       });
       await tx.passwordResetToken.updateMany({
         where: { userId: record.userId, usedAt: null },
@@ -323,6 +358,7 @@ export class AuthService {
   ): Promise<AuthTokens> {
     const payload: JwtPayload = {
       sub: user.id,
+      tokenVersion: user.tokenVersion,
       email: user.email,
       role: user.role,
     };

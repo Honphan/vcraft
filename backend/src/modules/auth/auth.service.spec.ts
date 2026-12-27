@@ -1,8 +1,4 @@
-import {
-  BadRequestException,
-  ForbiddenException,
-  ServiceUnavailableException,
-} from '@nestjs/common';
+import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import type { ConfigService } from '@nestjs/config';
 import type { JwtService } from '@nestjs/jwt';
 import { createHmac } from 'node:crypto';
@@ -65,6 +61,7 @@ describe('AuthService — quên & đặt lại mật khẩu', () => {
 
   it('băm token bằng HMAC-SHA256 tách miền, vô hiệu hoá token cũ và gửi liên kết đặt lại', async () => {
     const tx = {
+      $queryRaw: vi.fn().mockResolvedValue([{ id: 'u-1' }]),
       passwordResetToken: {
         deleteMany: vi.fn().mockResolvedValue({ count: 0 }),
         updateMany: vi.fn().mockResolvedValue({ count: 1 }),
@@ -128,8 +125,9 @@ describe('AuthService — quên & đặt lại mật khẩu', () => {
     );
   });
 
-  it('xoá bản ghi token và báo 503 nếu gửi email SMTP thất bại', async () => {
+  it('xoá bản ghi token và giữ phản hồi chung nếu gửi email SMTP thất bại', async () => {
     const tx = {
+      $queryRaw: vi.fn().mockResolvedValue([{ id: 'u-1' }]),
       passwordResetToken: {
         deleteMany: vi.fn().mockResolvedValue({ count: 0 }),
         updateMany: vi.fn().mockResolvedValue({ count: 0 }),
@@ -152,7 +150,9 @@ describe('AuthService — quên & đặt lại mật khẩu', () => {
     const service = new AuthService(
       prisma as unknown as PrismaService,
       {} as JwtService,
-      createConfig(),
+      createConfig({
+        mail: { host: 'smtp.example.com', allowDevPreview: false },
+      }),
       {
         sendPasswordReset: vi
           .fn()
@@ -162,12 +162,14 @@ describe('AuthService — quên & đặt lại mật khẩu', () => {
 
     await expect(
       service.forgotPassword({ email: 'buyer@vcraft.vn' }),
-    ).rejects.toBeInstanceOf(ServiceUnavailableException);
+    ).resolves.toEqual({ message: FORGOT_PASSWORD_GENERIC_MESSAGE });
+    await vi.waitFor(() => expect(deleteToken).toHaveBeenCalled());
     expect(deleteToken).toHaveBeenCalledWith({ where: { id: 'tok-fail' } });
   });
 
   it('đặt lại mật khẩu thành công: tiêu thụ token nguyên tử, tắt mustChangePassword và thu hồi mọi phiên', async () => {
     const tx = {
+      $queryRaw: vi.fn().mockResolvedValue([{ id: 'u-1' }]),
       passwordResetToken: {
         findUnique: vi.fn().mockResolvedValue({
           id: 'tok-ok',
@@ -219,6 +221,7 @@ describe('AuthService — quên & đặt lại mật khẩu', () => {
   it('từ chối token hết hạn, đã dùng, bị tranh chấp đồng thời hoặc tài khoản bị khoá', async () => {
     const makeService = (record: unknown, updateCount = 1) => {
       const tx = {
+        $queryRaw: vi.fn().mockResolvedValue([{ id: 'u-1' }]),
         passwordResetToken: {
           findUnique: vi.fn().mockResolvedValue(record),
           updateMany: vi.fn().mockResolvedValue({ count: updateCount }),
@@ -242,9 +245,9 @@ describe('AuthService — quên & đặt lại mật khẩu', () => {
     };
 
     // Không tồn tại
-    await expect(makeService(null).resetPassword(payload)).rejects.toBeInstanceOf(
-      BadRequestException,
-    );
+    await expect(
+      makeService(null).resetPassword(payload),
+    ).rejects.toBeInstanceOf(BadRequestException);
     // Hết hạn
     await expect(
       makeService({

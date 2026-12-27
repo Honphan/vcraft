@@ -1,4 +1,4 @@
-import { isPublicDeployment, securityConfig } from './security.js';
+import { securityConfig } from './security.js';
 /**
  * Gom biến môi trường thành object có kiểu, đọc qua ConfigService:
  *   config.get('jwt.accessSecret', { infer: true })
@@ -62,7 +62,10 @@ export const configuration = () => {
           ? `vCraft Đông Hồ <${smtpUser}>`
           : 'vCraft Đông Hồ <no-reply@vcraft.vn>'),
       resetTtlMinutes,
-      allowDevPreview: !isPublicDeployment(process.env),
+      allowDevPreview:
+        (process.env.NODE_ENV === 'development' ||
+          process.env.NODE_ENV === 'test') &&
+        process.env.PASSWORD_RESET_PREVIEW === 'true',
     },
     frontendUrl: process.env.FRONTEND_URL ?? 'http://localhost:5173',
   };

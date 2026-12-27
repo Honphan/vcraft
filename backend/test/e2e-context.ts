@@ -146,7 +146,8 @@ export function useApi(env: Record<string, string> = {}) {
         data: { role, email, fullName: name, passwordHash: 'unused' },
       });
       auth[name] =
-        'Bearer ' + app.get(JwtService).sign({ sub: id, role, email });
+        'Bearer ' +
+        app.get(JwtService).sign({ sub: id, role, email, tokenVersion: 0 });
       if (name === 'buyer') buyerId = id;
       if (name === 'owner') ownerId = id;
       if (role === 'ARTISAN') {

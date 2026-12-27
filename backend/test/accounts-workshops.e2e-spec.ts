@@ -2,7 +2,11 @@ import { randomUUID } from 'node:crypto';
 import sharp from 'sharp';
 import { hashPassword } from '../src/common/utils/password.util.js';
 import { useApi } from './e2e-context.js';
-const c = useApi({ RATE_LOGIN: '100' });
+const c = useApi({
+  RATE_LOGIN: '100',
+  PASSWORD_RESET_PREVIEW: 'true',
+  SMTP_HOST: '',
+});
 
 const as = (
   token: string,
@@ -69,6 +73,36 @@ it('tài khoản dùng mật khẩu tạm phải đổi trước khi làm việc
   await refresh(first.headers['set-cookie']).expect(401);
   await refresh(changed.headers['set-cookie']).expect(200);
   await login('Mat-khau-cu-1').expect(401);
+});
+
+it('đổi và đặt lại mật khẩu thu hồi JWT cũ và liên kết trước đó', async () => {
+  const { email, login } = await account();
+  const first = await login('Mat-khau-cu-1').expect(200);
+  const old = 'Bearer ' + first.body.accessToken;
+  const link = async () => {
+    const res = await c
+      .api()
+      .post('/api/auth/forgot-password')
+      .send({ email })
+      .expect(200);
+    return new URL(res.body.previewUrl).searchParams.get('token');
+  };
+  const reset = (token: string | null) =>
+    c
+      .api()
+      .post('/api/auth/reset-password')
+      .send({ token, newPassword: 'Mat-khau-moi-2' });
+  const stale = await link();
+  const changed = await as(old, 'post', '/auth/change-password')
+    .send({
+      currentPassword: 'Mat-khau-cu-1',
+      newPassword: 'Mat-khau-moi-1',
+    })
+    .expect(200);
+  await as(old, 'get', '/auth/me').expect(401);
+  await reset(stale).expect(400);
+  await reset(await link()).expect(200);
+  await as('Bearer ' + changed.body.accessToken, 'get', '/auth/me').expect(401);
 });
 
 it('đăng nhập dọn phiên đã hết hạn của chính người đó', async () => {

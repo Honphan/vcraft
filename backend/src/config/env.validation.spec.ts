@@ -4,6 +4,7 @@ import { validateEnv } from './env.validation.js';
 describe('validateEnv khi triển khai thật', () => {
   const sample = {
     NODE_ENV: 'production',
+    SMTP_HOST: 'smtp.example.com',
     DATABASE_URL: 'postgresql://localhost/test',
     JWT_ACCESS_SECRET: 'dev-access-secret-change-me-when-deploying',
     JWT_REFRESH_SECRET: 'dev-refresh-secret-change-me-when-deploying',
@@ -12,6 +13,16 @@ describe('validateEnv khi triển khai thật', () => {
     JWT_ACCESS_SECRET: 'a'.repeat(40),
     JWT_REFRESH_SECRET: 'b'.repeat(40),
   };
+
+  it('yêu cầu SMTP khi production dùng localhost', () => {
+    expect(() =>
+      validateEnv({
+        ...sample,
+        SMTP_HOST: '',
+        CORS_ORIGIN: 'http://localhost:8080',
+      }),
+    ).toThrow('SMTP_HOST');
+  });
 
   it('cho chạy thử trên localhost với secret mẫu', () => {
     expect(() =>

@@ -26,13 +26,19 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       where: { id: payload.sub },
       select: {
         id: true,
+        tokenVersion: true,
         email: true,
         role: true,
         status: true,
         mustChangePassword: true,
       },
     });
-    if (!user || user.status === 'LOCKED' || user.role !== payload.role)
+    if (
+      !user ||
+      user.tokenVersion !== payload.tokenVersion ||
+      user.status === 'LOCKED' ||
+      user.role !== payload.role
+    )
       throw new UnauthorizedException('Phiên đăng nhập không còn hợp lệ');
     return {
       id: user.id,
