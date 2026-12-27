@@ -120,6 +120,7 @@ try {
 }
 
 process.env.NODE_ENV = 'production';
+process.env.SMTP_HOST = 'smtp.example.invalid';
 const prod = await NestFactory.create(AppModule, {
   logger: false,
   abortOnError: false,
