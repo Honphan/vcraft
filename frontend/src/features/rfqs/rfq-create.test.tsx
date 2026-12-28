@@ -61,6 +61,29 @@ describe('Tạo yêu cầu báo giá', () => {
     expect(createRfq.mock.calls[0][0]).toMatchObject({ artworkId: ARTWORK_ID, quantity: 5 })
   })
 
+  it('không hiển thị số bản mặc định hay nút chọn thêm tranh khi báo giá sỉ cho 1 bức tranh', async () => {
+    artworksQuery.current = {
+      data: {
+        items: [
+          {
+            id: ARTWORK_ID,
+            slug: 'khang-tho',
+            title: 'Khang Thọ – Bát thanh chúc Tam đa',
+            displayPrice: '400000',
+            workshop: { id: 'ws-1', slug: 'ws-1', name: 'Nhà tranh Vương Đình Khoa' },
+          },
+        ],
+      },
+    }
+    render(page(`/buyer/rfqs/new?artworkId=${ARTWORK_ID}`))
+
+    expect(await screen.findByRole('heading', { name: 'Đã chọn 1 mẫu tranh' })).toBeInTheDocument()
+    expect(screen.queryByText(/100 bản/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/× 100/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /Chọn thêm tranh/ })).not.toBeInTheDocument()
+    expect(screen.getByLabelText('Mô tả chi tiết')).not.toHaveValue(expect.stringContaining('100 bản'))
+  })
+
   it('tách mỗi mẫu tranh thành một yêu cầu bằng một lần gọi API', async () => {
     const user = userEvent.setup()
     const second = ARTWORK_ID.replace('3f0c', '4f0c')

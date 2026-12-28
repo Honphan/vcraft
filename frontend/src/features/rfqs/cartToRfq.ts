@@ -47,12 +47,17 @@ export function parseCartRfqItems(params: URLSearchParams): CartItem[] {
   return []
 }
 
-function formatCartLine(entry: ResolvedCartItem, index: number): string {
+function formatCartLine(
+  entry: ResolvedCartItem,
+  index: number,
+  includeQuantity = true,
+): string {
   const workshopPart = entry.artwork.workshop?.name ? ` (${entry.artwork.workshop.name})` : ''
+  const quantityPart = includeQuantity ? ` × ${entry.quantity} bản` : ''
   const pricePart = entry.artwork.displayPrice
     ? ` — đơn giá tham khảo ${formatVnd(entry.artwork.displayPrice)}/bản`
     : ''
-  return `${index + 1}. ${entry.artwork.title}${workshopPart} × ${entry.quantity} bản${pricePart}`
+  return `${index + 1}. ${entry.artwork.title}${workshopPart}${quantityPart}${pricePart}`
 }
 
 export function buildCombinedRfqDraft(resolved: ResolvedCartItem[]): {
@@ -70,7 +75,7 @@ export function buildCombinedRfqDraft(resolved: ResolvedCartItem[]): {
     const only = resolved[0]
     return {
       title: `Yêu cầu báo giá in sỉ: ${only.artwork.title}`,
-      description: `Mẫu tranh từ giỏ chọn: ${formatCartLine(only, 0)}`,
+      description: `Mẫu tranh từ giỏ chọn: ${formatCartLine(only, 0, false)}`,
       quantity: Math.max(1, only.quantity),
       artworkId: isUuid(only.artwork.id) ? only.artwork.id : undefined,
     }
