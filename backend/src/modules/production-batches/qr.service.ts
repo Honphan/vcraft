@@ -2,6 +2,22 @@ import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import QRCode from 'qrcode';
 
+export function buildTraceUrl(frontendUrl: string, batchCode: string): string {
+  const base = frontendUrl.replace(/\/+$/, '');
+  return `${base}/trace/${encodeURIComponent(batchCode)}`;
+}
+
+export function buildTraceQrDataUrl(
+  frontendUrl: string,
+  batchCode: string,
+): Promise<string> {
+  return QRCode.toDataURL(buildTraceUrl(frontendUrl, batchCode), {
+    width: 360,
+    margin: 2,
+    errorCorrectionLevel: 'M',
+  });
+}
+
 /**
  * Sinh mã QR cho lô sản phẩm. QR chứa URL trang truy xuất trên frontend:
  *   {FRONTEND_URL}/trace/{batchCode}
@@ -12,8 +28,10 @@ export class QrService {
   constructor(private readonly config: ConfigService) {}
 
   traceUrl(batchCode: string): string {
-    const base = this.config.get<string>('frontendUrl') ?? '';
-    return `${base}/trace/${encodeURIComponent(batchCode)}`;
+    return buildTraceUrl(
+      this.config.get<string>('frontendUrl') ?? '',
+      batchCode,
+    );
   }
 
   toPng(batchCode: string): Promise<Buffer> {
@@ -26,6 +44,9 @@ export class QrService {
   }
 
   toDataUrl(batchCode: string): Promise<string> {
-    return QRCode.toDataURL(this.traceUrl(batchCode), { width: 512, margin: 2 });
+    return buildTraceQrDataUrl(
+      this.config.get<string>('frontendUrl') ?? '',
+      batchCode,
+    );
   }
 }

@@ -1,6 +1,6 @@
 # Cơ sở dữ liệu
 
-PostgreSQL 16, truy cập qua Prisma. Có **18 bảng**, định nghĩa trong [`schema.prisma`](../backend/prisma/schema.prisma).
+PostgreSQL 16, truy cập qua Prisma. Có **20 bảng**, định nghĩa trong [`schema.prisma`](../backend/prisma/schema.prisma).
 
 ## Sơ đồ
 
@@ -103,7 +103,11 @@ erDiagram
   workshops ||--o{ orders : "bán"
   orders ||--|{ order_items : "gồm"
   artworks ||--o{ order_items : ""
+  production_batches |o--o{ order_items : "xuất từ lô"
   orders ||--o{ order_refunds : "hoàn tiền"
+  order_refunds ||--o{ order_refund_images : "ảnh"
+  order_refunds ||--o{ refund_returns : "bị trả lại"
+  refund_returns |o--o{ order_refund_images : "biên lai cũ"
 
   orders {
     string order_code UK
@@ -115,15 +119,27 @@ erDiagram
     datetime expires_at
   }
   order_items {
+    uuid batch_id FK
     int quantity
     decimal unit_price
     decimal line_total
   }
   order_refunds {
+    enum status
     string reason
+    string bank_account_number
     decimal amount
     string reference UK
     datetime resolved_at
+  }
+  order_refund_images {
+    enum kind
+    string storage_key UK
+  }
+  refund_returns {
+    string reference
+    string reason
+    datetime returned_at
   }
 ```
 
@@ -147,8 +163,10 @@ erDiagram
 | | `bids` | Báo giá của xưởng |
 | | `order_allocations` | Phần việc giao cho từng xưởng |
 | Đơn lẻ | `orders` | Đơn mua của một khách tại một xưởng |
-| | `order_items` | Tranh trong đơn, giữ giá lúc đặt |
-| | `order_refunds` | Yêu cầu và kết quả hoàn tiền |
+| | `order_items` | Tranh trong đơn, giữ giá lúc đặt và lô sản xuất xưởng xuất hàng |
+| | `order_refunds` | Yêu cầu hoàn tiền, bước đang xử lý, tài khoản nhận tiền của khách và kết quả |
+| | `order_refund_images` | Ảnh minh chứng của khách và biên lai của xưởng, lưu ở kho riêng tư |
+| | `refund_returns` | Các lần BQL trả biên lai lại cho xưởng, chỉ BQL xem được |
 
 `order_allocations` thuộc đơn sỉ, còn `orders` là đơn lẻ. Hai luồng này không liên quan tới nhau.
 
@@ -160,7 +178,9 @@ Database tự chặn các trường hợp sau, kể cả khi code có lỗi:
 - Mỗi nghệ nhân một xưởng. Mỗi xưởng một báo giá cho mỗi RFQ.
 - Tài khoản nhận tiền của xưởng phải đủ ngân hàng, số tài khoản và tên chủ, hoặc trống cả ba.
 - Một mã giao dịch chỉ xác nhận được một đơn.
-- Mỗi đơn chỉ có một yêu cầu hoàn tiền đang chờ.
+- Mỗi đơn chỉ có một yêu cầu hoàn tiền đang chờ. Mỗi bước hoàn tiền phải có đủ người xử lý và thời gian tương ứng.
+- Tài khoản nhận tiền hoàn của khách phải đủ ngân hàng, số tài khoản và tên chủ, hoặc trống cả ba.
+- Không xóa được lô sản xuất đã gắn với đơn hàng.
 - Cùng khách và cùng `Idempotency-Key` chỉ tạo được một đơn.
 - Không xóa được tranh đã có lô sản xuất hoặc đơn hàng.
 

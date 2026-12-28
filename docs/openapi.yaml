@@ -1325,6 +1325,12 @@ paths:
               - PLANNED
               - IN_PROGRESS
               - COMPLETED
+        - name: artworkId
+          required: false
+          in: query
+          schema:
+            format: uuid
+            type: string
       responses:
         '200':
           description: Thành công
@@ -1652,6 +1658,32 @@ paths:
           description: Tham số hoặc dữ liệu không hợp lệ
         '404':
           description: Không tìm thấy tài nguyên trong phạm vi được phép
+      tags:
+        - public / trace
+  /api/public/trace/{batchCode}/qr:
+    get:
+      operationId: TraceController_qrCode
+      parameters:
+        - name: batchCode
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Nội dung ảnh
+          content:
+            image/png:
+              schema:
+                type: string
+                format: binary
+        '400':
+          description: Tham số hoặc dữ liệu không hợp lệ
+        '404':
+          description: Không tìm thấy tài nguyên trong phạm vi được phép
+      summary: >-
+        Ảnh PNG mã QR công khai của lô để khách xem và quét trực tiếp từ trang
+        sản phẩm hoặc đơn hàng.
       tags:
         - public / trace
   /api/v1/trace/images/{imageId}:
@@ -3013,6 +3045,64 @@ paths:
         - orders
       x-roles:
         - ARTISAN
+  /api/artisan/orders/refunds:
+    get:
+      operationId: OrdersController_workshopRefunds
+      parameters:
+        - name: page
+          required: false
+          in: query
+          schema:
+            minimum: 1
+            maximum: 1000000
+            default: 1
+            type: integer
+        - name: limit
+          required: false
+          in: query
+          schema:
+            minimum: 1
+            maximum: 100
+            default: 12
+            type: integer
+        - name: status
+          required: false
+          in: query
+          schema:
+            type: string
+            enum:
+              - PENDING
+              - CONFIRMED
+              - PROCESSING
+              - SHIPPING
+              - DELIVERED
+              - CANCELLED
+        - name: refundStatus
+          required: false
+          in: query
+          schema:
+            type: string
+            enum:
+              - PENDING_ADMIN
+              - AWAITING_WORKSHOP
+              - WORKSHOP_SUBMITTED
+              - REFUNDED
+              - REJECTED
+      responses:
+        '200':
+          description: Thành công
+        '400':
+          description: Tham số hoặc dữ liệu không hợp lệ
+        '401':
+          description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
+        '403':
+          description: Không có quyền, hoặc cần đổi mật khẩu tạm trước
+      security:
+        - bearer: []
+      tags:
+        - orders
+      x-roles:
+        - ARTISAN
   /api/orders/{id}:
     get:
       operationId: OrdersController_detail
@@ -3025,6 +3115,10 @@ paths:
       responses:
         '200':
           description: Thành công
+          content:
+            application/json:
+              schema:
+                type: object
         '400':
           description: Tham số hoặc dữ liệu không hợp lệ
         '401':
@@ -3187,6 +3281,109 @@ paths:
         - orders
       x-roles:
         - ARTISAN
+  /api/artisan/orders/{id}/items/{itemId}/batch:
+    patch:
+      operationId: OrdersController_assignItemBatch
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+        - name: itemId
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AssignOrderItemBatchDto'
+      responses:
+        '200':
+          description: Thành công
+        '400':
+          description: Tham số hoặc dữ liệu không hợp lệ
+        '401':
+          description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
+        '403':
+          description: Không có quyền, hoặc cần đổi mật khẩu tạm trước
+        '404':
+          description: Không tìm thấy tài nguyên trong phạm vi được phép
+        '409':
+          description: Xung đột trạng thái hoặc dữ liệu
+      security:
+        - bearer: []
+      tags:
+        - orders
+      x-roles:
+        - ARTISAN
+  /api/artisan/orders/{id}/refunds/{refundId}/submit:
+    post:
+      operationId: OrdersController_submitWorkshopRefund
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+        - name: refundId
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        description: >-
+          Xưởng gửi mã giao dịch hoàn tiền, ghi chú, xác nhận nhận lại tranh và
+          ảnh biên lai chuyển khoản (1–5 ảnh) lên Ban quản lý duyệt.
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - reference
+                - images
+              properties:
+                reference:
+                  type: string
+                  minLength: 1
+                  maxLength: 160
+                note:
+                  type: string
+                  maxLength: 500
+                goodsReturned:
+                  type: boolean
+                images:
+                  type: array
+                  items:
+                    type: string
+                    format: binary
+                  minItems: 1
+                  maxItems: 5
+      responses:
+        '200':
+          description: Thành công
+        '400':
+          description: Tham số hoặc dữ liệu không hợp lệ
+        '401':
+          description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
+        '403':
+          description: Không có quyền, hoặc cần đổi mật khẩu tạm trước
+        '404':
+          description: Không tìm thấy tài nguyên trong phạm vi được phép
+        '409':
+          description: Xung đột trạng thái hoặc dữ liệu
+        '429':
+          description: Quá nhiều yêu cầu. Thử lại sau số giây trong Retry-After.
+      security:
+        - bearer: []
+      tags:
+        - orders
+      x-roles:
+        - ARTISAN
   /api/orders:
     post:
       operationId: OrdersController_create
@@ -3269,10 +3466,74 @@ paths:
             type: string
       requestBody:
         required: true
+        description: >-
+          Khách (hoặc BQL) gửi yêu cầu hoàn tiền kèm tài khoản ngân hàng nhận
+          tiền và ảnh minh chứng (bắt buộc 1–5 ảnh với khách mua).
         content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - reason
+                - bankBin
+                - bankAccountNumber
+                - bankAccountHolder
+              properties:
+                reason:
+                  type: string
+                  minLength: 1
+                  maxLength: 500
+                bankBin:
+                  type: string
+                  minLength: 6
+                  maxLength: 6
+                bankAccountNumber:
+                  type: string
+                  minLength: 6
+                  maxLength: 19
+                bankAccountHolder:
+                  type: string
+                  minLength: 2
+                  maxLength: 100
+                images:
+                  type: array
+                  items:
+                    type: string
+                    format: binary
+                  minItems: 1
+                  maxItems: 5
           application/json:
             schema:
-              $ref: '#/components/schemas/RefundReasonDto'
+              type: object
+              required:
+                - reason
+                - bankBin
+                - bankAccountNumber
+                - bankAccountHolder
+              properties:
+                reason:
+                  type: string
+                  minLength: 1
+                  maxLength: 500
+                bankBin:
+                  type: string
+                  minLength: 6
+                  maxLength: 6
+                bankAccountNumber:
+                  type: string
+                  minLength: 6
+                  maxLength: 19
+                bankAccountHolder:
+                  type: string
+                  minLength: 2
+                  maxLength: 100
+                images:
+                  type: array
+                  items:
+                    type: string
+                    format: binary
+                  minItems: 1
+                  maxItems: 5
       responses:
         '201':
           description: Đã tạo
@@ -3286,12 +3547,61 @@ paths:
           description: Không tìm thấy tài nguyên trong phạm vi được phép
         '409':
           description: Xung đột trạng thái hoặc dữ liệu
+        '429':
+          description: Quá nhiều yêu cầu. Thử lại sau số giây trong Retry-After.
       security:
         - bearer: []
       tags:
         - orders
       x-roles:
         - BUYER
+        - ADMIN
+  /api/orders/{id}/refunds/{refundId}/images/{imageId}:
+    get:
+      operationId: OrdersController_refundImage
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+        - name: refundId
+          required: true
+          in: path
+          schema:
+            type: string
+        - name: imageId
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Nội dung ảnh
+          content:
+            image/webp:
+              schema:
+                type: string
+                format: binary
+        '400':
+          description: Tham số hoặc dữ liệu không hợp lệ
+        '401':
+          description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
+        '403':
+          description: Không có quyền, hoặc cần đổi mật khẩu tạm trước
+        '404':
+          description: Không tìm thấy tài nguyên trong phạm vi được phép
+        '502':
+          description: Không đọc được ảnh từ Cloudinary
+        '503':
+          description: Chưa cấu hình kho ảnh riêng tư
+      security:
+        - bearer: []
+      tags:
+        - orders
+      x-roles:
+        - BUYER
+        - ARTISAN
         - ADMIN
   /api/admin/orders:
     get:
@@ -3372,6 +3682,17 @@ paths:
               - SHIPPING
               - DELIVERED
               - CANCELLED
+        - name: refundStatus
+          required: false
+          in: query
+          schema:
+            type: string
+            enum:
+              - PENDING_ADMIN
+              - AWAITING_WORKSHOP
+              - WORKSHOP_SUBMITTED
+              - REFUNDED
+              - REJECTED
       responses:
         '200':
           description: Thành công
@@ -3381,6 +3702,88 @@ paths:
           description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
         '403':
           description: Không có quyền, hoặc cần đổi mật khẩu tạm trước
+      security:
+        - bearer: []
+      tags:
+        - orders
+      x-roles:
+        - ADMIN
+  /api/admin/orders/{id}/refunds/{refundId}/forward:
+    post:
+      operationId: OrdersController_forwardRefund
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+        - name: refundId
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ForwardRefundDto'
+      responses:
+        '200':
+          description: >-
+            Ban quản lý chấp nhận yêu cầu hoàn tiền và chuyển sang xưởng để thực
+            hiện hoàn tiền.
+        '400':
+          description: Tham số hoặc dữ liệu không hợp lệ
+        '401':
+          description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
+        '403':
+          description: Không có quyền, hoặc cần đổi mật khẩu tạm trước
+        '404':
+          description: Không tìm thấy tài nguyên trong phạm vi được phép
+        '409':
+          description: Xung đột trạng thái hoặc dữ liệu
+      security:
+        - bearer: []
+      tags:
+        - orders
+      x-roles:
+        - ADMIN
+  /api/admin/orders/{id}/refunds/{refundId}/return-to-workshop:
+    post:
+      operationId: OrdersController_returnRefundToWorkshop
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+        - name: refundId
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefundReasonDto'
+      responses:
+        '200':
+          description: >-
+            Ban quản lý yêu cầu xưởng kiểm tra và gửi lại thông tin giao dịch
+            hoàn tiền.
+        '400':
+          description: Tham số hoặc dữ liệu không hợp lệ
+        '401':
+          description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
+        '403':
+          description: Không có quyền, hoặc cần đổi mật khẩu tạm trước
+        '404':
+          description: Không tìm thấy tài nguyên trong phạm vi được phép
+        '409':
+          description: Xung đột trạng thái hoặc dữ liệu
       security:
         - bearer: []
       tags:
@@ -3409,7 +3812,9 @@ paths:
               $ref: '#/components/schemas/ConfirmRefundDto'
       responses:
         '200':
-          description: Ghi nhận hoàn tiền đã đối soát, hủy đơn và trả tồn kho một lần.
+          description: >-
+            Ban quản lý duyệt thông tin giao dịch hoàn tiền xưởng đã gửi, hủy
+            đơn và trả tồn kho một lần.
         '400':
           description: Tham số hoặc dữ liệu không hợp lệ
         '401':
@@ -4307,6 +4712,19 @@ components:
       required:
         - receivedAmount
       additionalProperties: false
+    AssignOrderItemBatchDto:
+      type: object
+      properties:
+        batchId:
+          type: string
+          nullable: true
+          format: uuid
+          description: >-
+            ID lô sản xuất thuộc cùng tác phẩm, hoặc null để bỏ gắn lô trước khi
+            giao hàng
+      required:
+        - batchId
+      additionalProperties: false
     CreateOrderItemDto:
       type: object
       properties:
@@ -4384,6 +4802,14 @@ components:
       required:
         - items
       additionalProperties: false
+    ForwardRefundDto:
+      type: object
+      properties:
+        note:
+          type: string
+          minLength: 1
+          maxLength: 500
+      additionalProperties: false
     RefundReasonDto:
       type: object
       properties:
@@ -4402,13 +4828,15 @@ components:
           pattern: ^(0|[1-9][0-9]{0,11})\.[0-9]{2}$
         reference:
           type: string
+          description: >-
+            Mặc định giữ mã giao dịch xưởng đã gửi; BQL có thể xác nhận lại nếu
+            cần.
           minLength: 1
           maxLength: 160
         goodsReturned:
           type: boolean
       required:
         - refundedAmount
-        - reference
       additionalProperties: false
     CancelOrderDto:
       type: object

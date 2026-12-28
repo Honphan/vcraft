@@ -139,11 +139,24 @@ export class ProductionBatchesController {
 @Public()
 @Controller('public/trace')
 export class TraceController {
-  constructor(private readonly batches: ProductionBatchesService) {}
+  constructor(
+    private readonly batches: ProductionBatchesService,
+    private readonly qr: QrService,
+  ) {}
 
   @Get(':batchCode')
   trace(@Param('batchCode') batchCode: string) {
     return this.batches.traceByCode(batchCode);
+  }
+
+  /** Ảnh PNG mã QR công khai của lô để khách xem và quét trực tiếp từ trang sản phẩm hoặc đơn hàng. */
+  @Get(':batchCode/qr')
+  @ApiProduces('image/png')
+  @Header('Content-Type', 'image/png')
+  @Header('Cache-Control', 'public, max-age=3600')
+  async qrCode(@Param('batchCode') batchCode: string) {
+    const batch = await this.batches.requirePublicBatch(batchCode);
+    return new StreamableFile(await this.qr.toPng(batch.batchCode));
   }
 }
 

@@ -54,6 +54,15 @@ Mỗi xưởng khai một tài khoản nhận tiền trong **Hồ sơ xưởng**
 
 Xưởng phải nhập đúng tổng tiền. Mỗi mã giao dịch chỉ dùng được cho một đơn.
 
+### Gắn lô sản xuất
+
+Xưởng chọn lô xuất hàng cho từng tranh trong đơn, để khách xem được mã QR truy xuất của đúng lô đó.
+
+- Chỉ gắn được lô **đã hoàn thành** của chính tranh đó và còn đủ số lượng. Mỗi dòng hàng gắn một lô.
+- Tranh đã có lô sản xuất thì phải gắn lô trước khi giao. Tranh chưa có lô nào vẫn giao bình thường.
+- Đổi được lô tới khi giao hàng, trừ lúc đang chờ hoàn tiền.
+- Khách chỉ thấy lô khi xưởng đã công khai.
+
 ### Tự động hủy
 
 | Trường hợp | Hủy sau |
@@ -75,12 +84,19 @@ Chỉ hủy được đơn **chưa thanh toán**. Đơn đã trả tiền phải
 
 ### Hoàn tiền
 
-1. Khách hoặc BQL gửi yêu cầu kèm lý do. Đơn tạm dừng cho tới khi có kết quả.
-2. BQL xem xét. Tiền nằm ở xưởng, nên nếu đồng ý thì BQL yêu cầu xưởng chuyển trả khách ngoài hệ thống.
-3. BQL nhập số tiền và mã giao dịch để xác nhận. Nếu hàng đã gửi đi, phải xác nhận đã nhận lại hàng.
-4. Đơn chuyển sang đã hủy, hàng về kho.
+| Bước | Trạng thái sau đó |
+|---|---|
+| 1. Khách gửi lý do, tài khoản nhận tiền và 1 đến 5 ảnh minh chứng. BQL cũng tạo được yêu cầu, không bắt buộc ảnh | `PENDING_ADMIN` |
+| 2. BQL đồng ý và chuyển yêu cầu sang xưởng | `AWAITING_WORKSHOP` |
+| 3. Xưởng chuyển trả khách, gửi mã giao dịch và 1 đến 5 ảnh biên lai. Nếu hàng đã gửi đi, phải xác nhận đã nhận lại | `WORKSHOP_SUBMITTED` |
+| 4. BQL đối chiếu và duyệt. Đơn chuyển sang đã hủy, hàng về kho | `REFUNDED` |
 
-BQL có thể từ chối và ghi lý do. Chỉ hỗ trợ hoàn toàn bộ, gồm cả phí giao.
+- Đơn tạm dừng từ bước 1 cho tới khi có kết quả.
+- Tiền nằm ở xưởng nên xưởng tự chuyển khoản, hệ thống chỉ tạo mã VietQR để quét.
+- BQL từ chối được ở bước 2, hoặc khi xưởng chưa gửi biên lai, và phải ghi lý do (`REJECTED`).
+- Biên lai chưa đúng thì BQL trả lại cho xưởng gửi lại. Lần gửi cũ được lưu trong `refund_returns`.
+- Yêu cầu không có tài khoản nhận tiền (tạo trước khi có luồng này) thì BQL từ chối để khách gửi lại.
+- Chỉ hỗ trợ hoàn toàn bộ, gồm cả phí giao.
 
 ## Mua sỉ
 

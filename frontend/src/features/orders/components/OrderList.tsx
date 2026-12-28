@@ -4,11 +4,34 @@ import { QueryState } from '@/components/common/QueryState'
 import { StatusBadge } from '@/components/common/StatusBadge'
 import { Button } from '@/components/ui/button'
 import { formatDateTime, formatVnd } from '@/lib/format'
-import { ORDER_STATUS_LABELS, OrderStatus, PAYMENT_METHOD_LABELS, PAYMENT_STATUS_LABELS } from '@/types/enums'
-import type { OrderListScope } from '../api'
+import {
+  ORDER_STATUS_LABELS,
+  OrderStatus,
+  PAYMENT_METHOD_LABELS,
+  PAYMENT_STATUS_LABELS,
+  REFUND_STATUS_LABELS,
+  RefundStatus,
+} from '@/types/enums'
+import { isRefundActive, type OrderListScope } from '../api'
 import { useOrders } from '../hooks'
 
 const PAGE_SIZE = 20
+
+const ADMIN_REFUND_FILTERS: (RefundStatus | undefined)[] = [
+  undefined,
+  RefundStatus.PENDING_ADMIN,
+  RefundStatus.AWAITING_WORKSHOP,
+  RefundStatus.WORKSHOP_SUBMITTED,
+  RefundStatus.REFUNDED,
+  RefundStatus.REJECTED,
+]
+
+const WORKSHOP_REFUND_FILTERS: (RefundStatus | undefined)[] = [
+  undefined,
+  RefundStatus.AWAITING_WORKSHOP,
+  RefundStatus.WORKSHOP_SUBMITTED,
+  RefundStatus.REFUNDED,
+]
 
 interface OrderListProps {
   scope: OrderListScope
@@ -19,38 +42,62 @@ interface OrderListProps {
 
 export function OrderList({ scope, basePath, empty }: OrderListProps) {
   const [params, setParams] = useSearchParams()
+  const isRefundQueue = scope === 'refunds' || scope === 'workshopRefunds'
   const page = Math.max(1, Math.trunc(Number(params.get('page'))) || 1)
-  const status = Object.values(OrderStatus).find((s) => s === params.get('status'))
-  const orders = useOrders(scope, { page, limit: PAGE_SIZE, status })
+  const status = !isRefundQueue
+    ? Object.values(OrderStatus).find((s) => s === params.get('status'))
+    : undefined
+  const refundStatus = isRefundQueue
+    ? Object.values(RefundStatus).find((s) => s === params.get('refundStatus'))
+    : undefined
+  const orders = useOrders(scope, { page, limit: PAGE_SIZE, status, refundStatus })
 
-  function setParam(name: 'page' | 'status', value: string | null) {
+  function setParam(name: 'page' | 'status' | 'refundStatus', value: string | null) {
     const next = new URLSearchParams(params)
-    if (name === 'status') next.delete('page')
+    if (name !== 'page') next.delete('page')
     if (value) next.set(name, value)
     else next.delete(name)
     setParams(next)
   }
 
+  const refundFilters = scope === 'workshopRefunds' ? WORKSHOP_REFUND_FILTERS : ADMIN_REFUND_FILTERS
+
   return (
     <div className="space-y-4">
-      <div role="group" aria-label="Lọc theo trạng thái" className="flex flex-wrap gap-2">
-        {[undefined, ...Object.values(OrderStatus)].map((s) => (
-          <Button
-            key={s ?? 'ALL'}
-            size="sm"
-            variant={s === status ? 'default' : 'outline'}
-            aria-pressed={s === status}
-            onClick={() => setParam('status', s ?? null)}
-          >
-            {s ? ORDER_STATUS_LABELS[s] : 'Tất cả'}
-          </Button>
-        ))}
-      </div>
+      {isRefundQueue ? (
+        <div role="group" aria-label="Lọc theo trạng thái hoàn tiền" className="flex flex-wrap gap-2">
+          {refundFilters.map((rs) => (
+            <Button
+              key={rs ?? 'ACTIVE'}
+              size="sm"
+              variant={rs === refundStatus ? 'default' : 'outline'}
+              aria-pressed={rs === refundStatus}
+              onClick={() => setParam('refundStatus', rs ?? null)}
+            >
+              {rs ? REFUND_STATUS_LABELS[rs] : 'Đang xử lý'}
+            </Button>
+          ))}
+        </div>
+      ) : (
+        <div role="group" aria-label="Lọc theo trạng thái" className="flex flex-wrap gap-2">
+          {[undefined, ...Object.values(OrderStatus)].map((s) => (
+            <Button
+              key={s ?? 'ALL'}
+              size="sm"
+              variant={s === status ? 'default' : 'outline'}
+              aria-pressed={s === status}
+              onClick={() => setParam('status', s ?? null)}
+            >
+              {s ? ORDER_STATUS_LABELS[s] : 'Tất cả'}
+            </Button>
+          ))}
+        </div>
+      )}
 
       <QueryState
         query={orders}
         isEmpty={(d) => d.items.length === 0}
-        empty={status || page > 1 ? 'Không có đơn nào ở mục này' : empty}
+        empty={status || refundStatus || page > 1 ? 'Không có đơn nào ở mục này' : empty}
       >
         {(data) => (
           <>
@@ -68,8 +115,15 @@ export function OrderList({ scope, basePath, empty }: OrderListProps) {
                       {(scope === 'admin' || scope === 'refunds') && (
                         <p className="text-sm">Xưởng: {o.workshop.name}</p>
                       )}
-                      {scope === 'refunds' && o.refund && (
-                        <p className="text-sm">Lý do hoàn tiền: {o.refund.reason}</p>
+                      {isRefundQueue && o.refund && (
+                        <>
+                          <p className="text-sm">Lý do hoàn tiền: {o.refund.reason}</p>
+                          {o.refund.reference && (
+                            <p className="text-xs text-muted-foreground">
+                              Mã giao dịch hoàn tiền: <span className="font-mono">{o.refund.reference}</span>
+                            </p>
+                          )}
+                        </>
                       )}
                       <p className="text-sm text-muted-foreground">
                         {o.items.map((i) => `${i.artwork.title} × ${i.quantity}`).join(', ')}
@@ -82,7 +136,18 @@ export function OrderList({ scope, basePath, empty }: OrderListProps) {
                         {PAYMENT_METHOD_LABELS[o.paymentMethod]} · {PAYMENT_STATUS_LABELS[o.paymentStatus]}
                       </p>
                     </div>
-                    <StatusBadge status={o.status} label={ORDER_STATUS_LABELS[o.status]} />
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {isRefundQueue && o.refund ? (
+                        <StatusBadge status={o.refund.status} label={REFUND_STATUS_LABELS[o.refund.status]} />
+                      ) : (
+                        <>
+                          <StatusBadge status={o.status} label={ORDER_STATUS_LABELS[o.status]} />
+                          {isRefundActive(o.refund) && o.refund && (
+                            <StatusBadge status={o.refund.status} label={REFUND_STATUS_LABELS[o.refund.status]} />
+                          )}
+                        </>
+                      )}
+                    </div>
                   </Link>
                 </li>
               ))}

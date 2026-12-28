@@ -54,7 +54,7 @@ try {
   assert.equal(
     operations.filter((op) => op.requestBody?.content['multipart/form-data'])
       .length,
-    8,
+    10,
   );
   assert.deepEqual(
     body.paths['/api/batches/{id}/steps/{stepId}/images'].post['x-roles'],
@@ -64,6 +64,8 @@ try {
     ['/api/artworks/{id}/images', 10],
     ['/api/workshops/me/images', 10],
     ['/api/batches/{id}/steps/{stepId}/images', 6],
+    ['/api/orders/{id}/refunds', 5],
+    ['/api/artisan/orders/{id}/refunds/{refundId}/submit', 5],
   ]) {
     const form =
       body.paths[path].post.requestBody.content['multipart/form-data'];

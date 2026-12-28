@@ -8,7 +8,7 @@ import { getErrorMessage } from '@/lib/api-client'
 import { formatVnd } from '@/lib/format'
 import type { Order } from '@/types/api'
 import { OrderStatus, PaymentMethod, PaymentStatus } from '@/types/enums'
-import type { OrderAction, OrderScope } from '../api'
+import { isRefundActive, type OrderAction, type OrderScope } from '../api'
 import { useAdvanceOrder, useCancelOrder, useConfirmPayment } from '../hooks'
 
 const NEXT_STEP: Partial<Record<OrderStatus, { action: OrderAction; label: string; done: string }>> = {
@@ -36,7 +36,7 @@ export function OrderActions({ order, scope }: { order: Order; scope: OrderScope
   const busy = advance.isPending || cancel.isPending || pay.isPending
 
   // Đang chờ hoàn tiền thì backend tạm dừng mọi thao tác trên đơn
-  if (order.refund?.status === 'PENDING') return null
+  if (isRefundActive(order.refund)) return null
 
   const isShop = scope === 'workshop'
   const mustExplain = scope === 'admin'

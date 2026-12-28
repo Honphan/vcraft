@@ -8,6 +8,7 @@ const VARIANT: Record<string, 'default' | 'secondary' | 'destructive' | 'outline
   COMPLETED: 'default',
   DELIVERED: 'default',
   ACCEPTED: 'default',
+  REFUNDED: 'default',
   REJECTED: 'destructive',
   LOCKED: 'destructive',
   CANCELLED: 'destructive',

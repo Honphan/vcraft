@@ -30,9 +30,10 @@ Bảng dưới tóm tắt quyền. "Của mình" nghĩa là chỉ trên dữ li�
 | Chỉnh tồn kho | | | Của mình | ✓ |
 | Đặt mua lẻ | | ✓ | | |
 | Xem đơn lẻ | | Của mình | Của mình | ✓ |
-| Xác nhận đơn, giao hàng, xác nhận đã nhận tiền | | | Của mình | |
+| Xác nhận đơn, gắn lô sản xuất, giao hàng, xác nhận đã nhận tiền | | | Của mình | |
 | Yêu cầu hoàn tiền | | Của mình | | ✓ |
-| Duyệt hoàn tiền | | | | ✓ |
+| Duyệt, chuyển xưởng và hoàn tất hoàn tiền | | | | ✓ |
+| Gửi biên lai hoàn tiền | | | Khi BQL đã chuyển | |
 | Tạo, sửa, gửi RFQ | | Của mình | | |
 | Mời thêm xưởng | | | | ✓ |
 | Chào giá | | | Khi được mời | |
@@ -52,8 +53,10 @@ Quyền của từng API nằm trong [danh sách API](04-api.md#danh-sách-api).
 | Gửi thừa trường, ví dụ tự đặt `role` | Từ chối trường không khai báo trong DTO. Đăng ký không nhận vai trò `ADMIN` |
 | Dò mật khẩu, spam | Giới hạn số lần đăng nhập, đăng ký, tải ảnh và tạo RFQ trong mỗi phút |
 | File giả ảnh | Đọc nội dung thật của file, giới hạn dung lượng và kích thước, luôn mã hóa lại |
-| Lộ ảnh riêng tư | Ảnh công đoạn và ảnh RFQ nằm ngoài thư mục công khai, chỉ đọc qua API |
+| Lộ ảnh riêng tư | Ảnh công đoạn, ảnh RFQ và ảnh hoàn tiền nằm ngoài thư mục công khai, chỉ đọc qua API |
 | Lộ liên hệ và tài khoản của xưởng | `PrismaService` ẩn sẵn các cột này. Số điện thoại chỉ trả cho khách có đơn hoặc đã chọn báo giá, tài khoản chỉ hiện khi đơn chuyển khoản đang chờ tiền |
+| Lộ tài khoản nhận tiền hoàn của khách | Xưởng chỉ thấy khi BQL đã chuyển yêu cầu và đang chờ xưởng trả tiền |
+| Lộ lô sản xuất đang ẩn | Khách chỉ thấy lô gắn với đơn khi xưởng đã công khai lô đó |
 | Lộ thông tin khách mua sỉ | Xưởng chỉ thấy tên và email của khách sau khi khách chọn báo giá của mình |
 | Lộ thông tin qua lỗi | Lỗi 500 chỉ trả `requestId`. Log không ghi nội dung request hay token |
 | Triển khai với secret mẫu | Trên tên miền thật, ứng dụng từ chối khởi động |

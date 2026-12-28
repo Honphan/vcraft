@@ -18,6 +18,7 @@ import {
 import type { OrderScope } from '../api'
 import { BankTransferCard } from '../components/BankTransferCard'
 import { OrderActions } from '../components/OrderActions'
+import { OrderItemBatchSection } from '../components/OrderItemBatchSection'
 import { RefundPanel } from '../components/RefundPanel'
 import { useOrder } from '../hooks'
 
@@ -94,16 +95,19 @@ export default function OrderDetailPage() {
               <CardContent className="text-sm">
                 <ul className="divide-y">
                   {o.items.map((i) => (
-                    <li key={i.id} className="flex justify-between gap-4 py-2">
-                      <span>
-                        <Link to={`/artworks/${i.artwork.slug}`} className="font-medium hover:text-primary">
-                          {i.artwork.title}
-                        </Link>
-                        <span className="block text-muted-foreground">
-                          {formatVnd(i.unitPrice)} × {i.quantity}
+                    <li key={i.id} className="py-3 first:pt-0 last:pb-0">
+                      <div className="flex justify-between gap-4">
+                        <span>
+                          <Link to={`/artworks/${i.artwork.slug}`} className="font-medium hover:text-primary">
+                            {i.artwork.title}
+                          </Link>
+                          <span className="block text-muted-foreground">
+                            {formatVnd(i.unitPrice)} × {i.quantity}
+                          </span>
                         </span>
-                      </span>
-                      <span className="tabular-nums">{formatVnd(i.lineTotal)}</span>
+                        <span className="tabular-nums">{formatVnd(i.lineTotal)}</span>
+                      </div>
+                      <OrderItemBatchSection order={o} item={i} scope={scope} />
                     </li>
                   ))}
                 </ul>

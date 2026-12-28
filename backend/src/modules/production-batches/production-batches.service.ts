@@ -76,6 +76,15 @@ export class ProductionBatchesService {
     return this.images.streamPrivate(image.cloudinaryPublicId);
   }
 
+  async requirePublicBatch(batchCode: string) {
+    const batch = await this.prisma.productionBatch.findFirst({
+      where: { batchCode: batchCode.trim().toUpperCase(), ...publicBatch },
+      select: { id: true, batchCode: true },
+    });
+    if (!batch) throw new NotFoundException('Không tìm thấy lô sản phẩm');
+    return batch;
+  }
+
   async traceByCode(batchCode: string) {
     const batch = await this.prisma.productionBatch.findFirst({
       // Mã lô chỉ gồm chữ hoa; khách gõ tay thường viết thường.
@@ -111,11 +120,12 @@ export class ProductionBatchesService {
 
   async listMine(
     ownerId: string,
-    { page, limit, status }: ListBatchesQueryDto,
+    { page, limit, status, artworkId }: ListBatchesQueryDto,
   ) {
     const workshop = await this.workshops.requireOwnWorkshop(ownerId);
     const where: Prisma.ProductionBatchWhereInput = {
       status,
+      ...(artworkId && { artworkId }),
       artwork: { workshopId: workshop.id },
     };
     const [items, total] = await this.prisma.$transaction([
