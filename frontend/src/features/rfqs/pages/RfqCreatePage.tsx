@@ -172,6 +172,7 @@ export default function RfqCreatePage() {
   })
 
   const missingCount = artworksQuery.isSuccess ? requestedItems.length - resolvedItems.length : 0
+  const isSingleItem = resolvedItems.length === 1
   const isSplitMode = resolvedItems.length > 1 && submitMode === 'split'
   const totalSamples = resolvedItems.reduce(
     (sum, { artwork, quantity }) =>
@@ -204,11 +205,14 @@ export default function RfqCreatePage() {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="flex items-center gap-2 font-serif text-base font-semibold text-foreground">
               <PackageCheck className="size-4 text-primary" aria-hidden="true" />
-              Đã chọn {resolvedItems.length} mẫu tranh ({totalSamples.toLocaleString('vi-VN')} bản)
+              Đã chọn {resolvedItems.length} mẫu tranh
+              {!isSingleItem && ` (${totalSamples.toLocaleString('vi-VN')} bản)`}
             </h2>
-            <Link to="/artworks" className="text-xs font-medium text-primary hover:underline">
-              + Chọn thêm tranh
-            </Link>
+            {!isSingleItem && (
+              <Link to="/artworks" className="text-xs font-medium text-primary hover:underline">
+                + Chọn thêm tranh
+              </Link>
+            )}
           </div>
 
           <ul className="mt-3 divide-y divide-border/70 text-sm">
@@ -233,11 +237,11 @@ export default function RfqCreatePage() {
                     value={splitQuantity(artwork.id, quantity)}
                     onChange={(e) => setSplitQuantities((prev) => ({ ...prev, [artwork.id]: e.target.value }))}
                   />
-                ) : (
+                ) : !isSingleItem ? (
                   <span className="shrink-0 font-mono text-xs font-semibold text-primary tabular-nums">
                     × {quantity}
                   </span>
-                )}
+                ) : null}
               </li>
             ))}
           </ul>

@@ -65,12 +65,14 @@ describe('cartToRfq', () => {
     expect(draft.description).toContain('× 8 bản')
   })
 
-  it('giữ artworkId khi chỉ có 1 mẫu tranh hợp lệ', () => {
+  it('giữ artworkId khi chỉ có 1 mẫu tranh hợp lệ và không gắn cứng số bản vào mô tả', () => {
     const draft = buildCombinedRfqDraft([
-      { artwork: fakeArtwork(UUID_1, 'Đám cưới chuột'), quantity: 3 },
+      { artwork: fakeArtwork(UUID_1, 'Đám cưới chuột'), quantity: 100 },
     ])
     expect(draft.artworkId).toBe(UUID_1)
-    expect(draft.quantity).toBe(3)
+    expect(draft.quantity).toBe(100)
+    expect(draft.description).toContain('1. Đám cưới chuột (Xưởng Nguyễn Đăng) — đơn giá tham khảo')
+    expect(draft.description).not.toContain('× 100 bản')
   })
 
   it('tách mỗi mẫu tranh thành 1 RFQ riêng kèm thông tin giao hàng chung', () => {
