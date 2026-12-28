@@ -51,6 +51,10 @@ export class ListBatchesQueryDto extends PickType(PaginationQueryDto, [
   @IsOptional()
   @IsEnum(BatchStatus)
   status?: BatchStatus;
+
+  @IsOptional()
+  @IsUUID()
+  artworkId?: string;
 }
 
 export class UpdateBatchDto {

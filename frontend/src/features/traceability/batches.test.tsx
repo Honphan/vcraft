@@ -1,7 +1,8 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 import { artworksApi } from '@/features/artworks/api'
+import ArtworkDetailPage from '@/features/artworks/pages/ArtworkDetailPage'
 import type { Artwork, ProductionBatch, ProductionStep } from '@/types/api'
 import { ArtworkStatus, BatchStatus, StepKind } from '@/types/enums'
 import { traceabilityApi } from './api'
@@ -65,6 +66,7 @@ function renderBatchesApp(initialEntry: string) {
       { path: '/artisan/batches', element: <BatchListPage /> },
       { path: '/artisan/batches/:id', element: <BatchDetailPage /> },
       { path: '/artisan/artworks/new', element: <p>New Artwork Page</p> },
+      { path: '/artworks/:slug', element: <ArtworkDetailPage /> },
       { path: '/trace/:batchCode', element: <p>Public Trace Page</p> },
     ],
     { initialEntries: [initialEntry] },
@@ -308,5 +310,37 @@ describe('Lô sản xuất & Nhật ký công đoạn (Artisan)', () => {
     expect(await screen.findByText('Tối đa 6 ảnh mỗi lần')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Tải lên/i })).not.toBeInTheDocument()
     expect(uploadSpy).not.toHaveBeenCalled()
+  })
+
+  it('trang chi tiết sản phẩm có nút Xem QR bên cạnh từng mã lô và mở popup hiển thị QR thực tế', async () => {
+    vi.spyOn(artworksApi, 'bySlug').mockResolvedValue({
+      ...mockArtwork,
+      batches: [
+        { batchCode: 'DH-2026-001', status: BatchStatus.COMPLETED, completedAt: '2026-10-20T00:00:00Z' },
+      ],
+    })
+    const qrSpy = vi.spyOn(traceabilityApi, 'publicQrObjectUrl').mockResolvedValue('blob:public-qr-001')
+
+    renderBatchesApp('/artworks/dam-cuoi-chuot')
+
+    const openQrBtn = await screen.findByRole('button', { name: 'Xem mã QR lô DH-2026-001' })
+    expect(qrSpy).not.toHaveBeenCalled()
+
+    fireEvent.click(openQrBtn)
+    await waitFor(() => expect(qrSpy).toHaveBeenCalledWith('DH-2026-001'))
+
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByAltText('Mã QR truy xuất lô DH-2026-001')).toHaveAttribute(
+      'src',
+      'blob:public-qr-001',
+    )
+    expect(within(dialog).getByRole('link', { name: /Tải QR/i })).toHaveAttribute(
+      'download',
+      'qr-DH-2026-001.png',
+    )
+    expect(within(dialog).getByRole('link', { name: /Mở trang truy xuất/i })).toHaveAttribute(
+      'href',
+      '/trace/DH-2026-001',
+    )
   })
 })

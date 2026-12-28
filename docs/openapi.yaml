@@ -1325,6 +1325,12 @@ paths:
               - PLANNED
               - IN_PROGRESS
               - COMPLETED
+        - name: artworkId
+          required: false
+          in: query
+          schema:
+            format: uuid
+            type: string
       responses:
         '200':
           description: Thành công
@@ -1652,6 +1658,32 @@ paths:
           description: Tham số hoặc dữ liệu không hợp lệ
         '404':
           description: Không tìm thấy tài nguyên trong phạm vi được phép
+      tags:
+        - public / trace
+  /api/public/trace/{batchCode}/qr:
+    get:
+      operationId: TraceController_qrCode
+      parameters:
+        - name: batchCode
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Nội dung ảnh
+          content:
+            image/png:
+              schema:
+                type: string
+                format: binary
+        '400':
+          description: Tham số hoặc dữ liệu không hợp lệ
+        '404':
+          description: Không tìm thấy tài nguyên trong phạm vi được phép
+      summary: >-
+        Ảnh PNG mã QR công khai của lô để khách xem và quét trực tiếp từ trang
+        sản phẩm hoặc đơn hàng.
       tags:
         - public / trace
   /api/v1/trace/images/{imageId}:
@@ -3187,6 +3219,45 @@ paths:
         - orders
       x-roles:
         - ARTISAN
+  /api/artisan/orders/{id}/items/{itemId}/batch:
+    patch:
+      operationId: OrdersController_assignItemBatch
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+        - name: itemId
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AssignOrderItemBatchDto'
+      responses:
+        '200':
+          description: Thành công
+        '400':
+          description: Tham số hoặc dữ liệu không hợp lệ
+        '401':
+          description: Thiếu JWT, phiên hết hạn, tài khoản bị khóa hoặc đã đổi vai trò
+        '403':
+          description: Không có quyền, hoặc cần đổi mật khẩu tạm trước
+        '404':
+          description: Không tìm thấy tài nguyên trong phạm vi được phép
+        '409':
+          description: Xung đột trạng thái hoặc dữ liệu
+      security:
+        - bearer: []
+      tags:
+        - orders
+      x-roles:
+        - ARTISAN
   /api/orders:
     post:
       operationId: OrdersController_create
@@ -4306,6 +4377,19 @@ components:
           maxLength: 160
       required:
         - receivedAmount
+      additionalProperties: false
+    AssignOrderItemBatchDto:
+      type: object
+      properties:
+        batchId:
+          type: string
+          nullable: true
+          format: uuid
+          description: >-
+            ID lô sản xuất thuộc cùng tác phẩm, hoặc null để bỏ gắn lô trước khi
+            giao hàng
+      required:
+        - batchId
       additionalProperties: false
     CreateOrderItemDto:
       type: object

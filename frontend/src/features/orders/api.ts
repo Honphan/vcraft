@@ -62,6 +62,8 @@ export const ordersApi = {
     api.post<Order>(`/artisan/orders/${id}/${action}`).then((r) => r.data),
   confirmPayment: (id: string, body: { receivedAmount: string; reference?: string }) =>
     api.post<Order>(`/artisan/orders/${id}/payment`, body).then((r) => r.data),
+  assignItemBatch: (orderId: string, itemId: string, batchId: string | null) =>
+    api.patch<Order>(`/artisan/orders/${orderId}/items/${itemId}/batch`, { batchId }).then((r) => r.data),
   requestRefund: (id: string, reason: string) =>
     api.post<Order>(`/orders/${id}/refunds`, { reason }).then((r) => r.data),
   /** Có `reason` là từ chối, ngược lại là đã hoàn tiền */

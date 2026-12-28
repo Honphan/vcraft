@@ -5,6 +5,7 @@ import { AxiosError, type AxiosResponse } from 'axios'
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 import { CartDrawer } from '@/components/common/CartDrawer'
 import { artworksApi } from '@/features/artworks/api'
+import { traceabilityApi } from '@/features/traceability/api'
 import { useAuthStore } from '@/stores/auth.store'
 import { useCartStore } from '@/stores/cart.store'
 import type { Artwork, Order } from '@/types/api'
@@ -434,6 +435,10 @@ describe('Trang chi tiết đơn', () => {
 
   it('xưởng xác nhận đơn chuyển khoản bằng một bước ghi nhận tiền kèm mã giao dịch', async () => {
     signIn(UserRole.ARTISAN)
+    vi.spyOn(traceabilityApi, 'mine').mockResolvedValue({
+      items: [],
+      meta: { page: 1, limit: 50, total: 0, totalPages: 1 },
+    })
     vi.spyOn(ordersApi, 'byId').mockResolvedValue(
       order({ paymentMethod: 'BANK_TRANSFER', bankTransfer: transferInfo }),
     )
@@ -454,6 +459,10 @@ describe('Trang chi tiết đơn', () => {
 
   it('báo lỗi và tải lại đơn khi trạng thái vừa bị đổi', async () => {
     signIn(UserRole.ARTISAN)
+    vi.spyOn(traceabilityApi, 'mine').mockResolvedValue({
+      items: [],
+      meta: { page: 1, limit: 50, total: 0, totalPages: 1 },
+    })
     const byId = vi.spyOn(ordersApi, 'byId').mockResolvedValue(order())
     vi.spyOn(ordersApi, 'advance').mockRejectedValue(httpError(409, { message: 'Trạng thái đơn không phù hợp' }))
     const user = userEvent.setup()
@@ -506,5 +515,82 @@ describe('Trang chi tiết đơn', () => {
         goodsReturned: true,
       }),
     )
+  })
+
+  it('khách thấy đúng mã lô và ảnh QR của tranh đã mua, bấm mở popup xem QR lớn', async () => {
+    vi.spyOn(ordersApi, 'byId').mockResolvedValue(
+      order({
+        items: [
+          {
+            id: 'i1',
+            artworkId: A,
+            artwork: { title: 'Gà Đại Cát', slug: 'ga-dai-cat' },
+            batchId: 'batch-1',
+            batch: {
+              id: 'batch-1',
+              batchCode: 'DH-2026-003',
+              status: 'COMPLETED',
+              completedAt: '2026-10-20T00:00:00Z',
+              publicVisible: true,
+              qr: 'data:image/png;base64,QRDATA==',
+            },
+            quantity: 1,
+            unitPrice: '390000.00',
+            lineTotal: '390000.00',
+          },
+        ],
+      }),
+    )
+    const user = userEvent.setup()
+    renderAt('/buyer/orders/order-1')
+
+    expect(await screen.findByText('DH-2026-003')).toBeInTheDocument()
+    expect(screen.getByAltText('Mã QR lô DH-2026-003 của Gà Đại Cát')).toHaveAttribute(
+      'src',
+      'data:image/png;base64,QRDATA==',
+    )
+    expect(screen.getByRole('link', { name: /Xem nhật ký nguồn gốc/i })).toHaveAttribute(
+      'href',
+      '/trace/DH-2026-003',
+    )
+
+    await user.click(screen.getByRole('button', { name: 'Xem mã QR lô DH-2026-003' }))
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByAltText('Mã QR truy xuất lô DH-2026-003')).toHaveAttribute(
+      'src',
+      'data:image/png;base64,QRDATA==',
+    )
+    expect(within(dialog).getByRole('link', { name: /Mở trang truy xuất/i })).toHaveAttribute(
+      'href',
+      '/trace/DH-2026-003',
+    )
+  })
+
+  it('nghệ nhân chọn và gắn lô sản xuất cho tranh trong đơn khi đơn chưa giao', async () => {
+    signIn(UserRole.ARTISAN)
+    vi.spyOn(ordersApi, 'byId').mockResolvedValue(order())
+    vi.spyOn(traceabilityApi, 'mine').mockResolvedValue({
+      items: [
+        {
+          id: 'batch-99',
+          artworkId: A,
+          batchCode: 'DH-2026-099',
+          quantity: 50,
+          status: 'COMPLETED',
+          startedAt: null,
+          completedAt: '2026-10-20T00:00:00Z',
+          publicVisible: true,
+          createdAt: '2026-10-01T00:00:00Z',
+        },
+      ],
+      meta: { page: 1, limit: 50, total: 1, totalPages: 1 },
+    })
+    const assign = vi.spyOn(ordersApi, 'assignItemBatch').mockResolvedValue(order())
+    const user = userEvent.setup()
+    renderAt('/artisan/orders/order-1')
+
+    const select = await screen.findByLabelText('Chọn lô sản xuất cho Gà')
+    await user.selectOptions(select, 'batch-99')
+    await waitFor(() => expect(assign).toHaveBeenCalledWith('order-1', 'i1', 'batch-99'))
   })
 })
