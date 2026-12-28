@@ -25,7 +25,7 @@ vcraft/
 ├─ docker-compose.yml   PostgreSQL 16 cho môi trường dev
 ├─ docs/                tài liệu, đề bài, openapi.yaml
 ├─ backend/             API NestJS, prefix /api, Swagger ở /api/docs
-│  ├─ prisma/           schema.prisma (18 bảng), migrations/, seed.ts
+│  ├─ prisma/           schema.prisma (20 bảng), migrations/, seed.ts
 │  └─ src/
 │     ├─ config/        đọc và validate .env
 │     ├─ common/        decorators, guards, filters, dto, utils dùng chung
