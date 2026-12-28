@@ -13,7 +13,13 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { CartItemDto, PreviewCartDto } from './dto/preview-cart.dto.js';
-import type { ConfirmRefundDto, RefundReasonDto } from './dto/refund.dto.js';
+import type {
+  ConfirmRefundDto,
+  ForwardRefundDto,
+  RefundReasonDto,
+  RequestRefundDto,
+  SubmitWorkshopRefundDto,
+} from './dto/refund.dto.js';
 import type { AssignOrderItemBatchDto } from './dto/assign-item-batch.dto.js';
 import { createHash, randomInt } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -25,12 +31,16 @@ import {
   OrderStatus,
   PaymentMethod,
   PaymentStatus,
+  RefundImageKind,
+  RefundStatus,
   UserRole,
   UserStatus,
   WorkshopApproval,
 } from '../../generated/prisma/enums.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { buildTraceQrDataUrl } from '../production-batches/qr.service.js';
+import { ImageProcessingService } from '../../storage/image-processing.service.js';
+import { REFUND_IMAGE_LIMIT } from '../../storage/upload.config.js';
 import { CreateOrderDto } from './dto/create-order.dto.js';
 import { CancelOrderDto } from './dto/cancel-order.dto.js';
 import { ConfirmPaymentDto } from './dto/confirm-payment.dto.js';
@@ -46,7 +56,10 @@ import { bankAccountOf } from '../workshops/banks.js';
 import type { AuthUser } from '../../common/types/auth-user.js';
 import { openWorkshop } from '../../common/utils/open-workshop.js';
 import { paginate } from '../../common/dto/paginated-response.js';
-import type { ListOrdersQueryDto } from './dto/list-orders-query.dto.js';
+import type {
+  ListOrdersQueryDto,
+  ListRefundOrdersQueryDto,
+} from './dto/list-orders-query.dto.js';
 
 const transitions = {
   confirm: ['PENDING', 'CONFIRMED'],
@@ -95,6 +108,13 @@ const orderInclude = {
       { requestedAt: 'desc' },
     ],
     take: 1,
+    include: {
+      images: {
+        where: { returnId: null },
+        orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
+        select: { id: true, kind: true, sortOrder: true },
+      },
+    },
   },
   workshop: {
     select: {
@@ -155,6 +175,7 @@ export class OrdersService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly receipts: PaymentReceipts = new PaymentReceipts(),
+    @Optional() private readonly images?: ImageProcessingService,
     @Optional() private readonly config?: ConfigService,
   ) {}
 
@@ -212,7 +233,31 @@ export class OrdersService {
       include: orderInclude,
     });
     if (!order) throw new NotFoundException('Không tìm thấy đơn hàng');
-    return this.toResponseWithQr(order, user.role);
+    const result = await this.toResponseWithQr(order, user.role);
+    if (user.role !== UserRole.ADMIN) return result;
+    const refundHistory = await this.prisma.refundReturn.findMany({
+      where: { refund: { orderId: id } },
+      orderBy: { returnedAt: 'desc' },
+      include: {
+        images: { select: { id: true }, orderBy: { sortOrder: 'asc' } },
+      },
+    });
+    return {
+      ...result,
+      refundHistory: refundHistory.map(({ images, ...entry }) => ({
+        ...entry,
+        images: images.map((image) => ({
+          id: image.id,
+          url:
+            '/api/orders/' +
+            id +
+            '/refunds/' +
+            entry.refundId +
+            '/images/' +
+            image.id,
+        })),
+      })),
+    };
   }
 
   /** Dùng khi vừa đặt xong và ở trang chi tiết. Danh sách không cần tạo ảnh QR cho từng đơn. */
@@ -235,6 +280,12 @@ export class OrdersService {
         );
       }
     }
+    if (response.refund?.transferContent && response.refund.bank)
+      response.refund.transferQr = await this.transferQr({
+        bank: response.refund.bank,
+        amount: response.totalAmount,
+        content: response.refund.transferContent,
+      });
     return response;
   }
 
@@ -668,7 +719,7 @@ export class OrdersService {
       reason,
     );
     if (!order) throw new NotFoundException('Không tìm thấy đơn hàng');
-    return this.toResponse(order);
+    return this.toResponse(order, user.role);
   }
 
   // Chỉ worker nội bộ được gọi nhánh hết hạn, không lấy actor từ request body.
@@ -745,11 +796,28 @@ export class OrdersService {
     }
   }
 
-  async pendingRefunds({ page, limit, status }: ListOrdersQueryDto) {
+  async pendingRefunds({
+    page,
+    limit,
+    status,
+    refundStatus,
+  }: ListRefundOrdersQueryDto) {
+    const isResolvedFilter =
+      refundStatus === RefundStatus.REFUNDED ||
+      refundStatus === RefundStatus.REJECTED;
     const where: Prisma.OrderWhereInput = {
       status,
-      paymentStatus: 'PAID',
-      refunds: { some: { resolvedAt: null } },
+      ...(isResolvedFilter
+        ? { refunds: { some: { status: refundStatus } } }
+        : {
+            paymentStatus: 'PAID',
+            refunds: {
+              some: {
+                resolvedAt: null,
+                ...(refundStatus && { status: refundStatus }),
+              },
+            },
+          }),
     };
     const [total, orders] = await this.prisma.$transaction(
       [
@@ -765,10 +833,120 @@ export class OrdersService {
       { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
     );
     return paginate(
-      orders.map((order) => this.toResponse(order)),
+      orders.map((order) => this.toResponse(order, UserRole.ADMIN)),
       total,
       page,
       limit,
+    );
+  }
+
+  async workshopRefunds(
+    ownerId: string,
+    { page, limit, status, refundStatus }: ListRefundOrdersQueryDto,
+  ) {
+    return this.prisma.$transaction(
+      async (tx) => {
+        const workshop = await tx.workshop.findUnique({
+          where: { ownerId },
+          select: { id: true },
+        });
+        if (!workshop) throw new NotFoundException('Bạn chưa tạo hồ sơ xưởng');
+        if (refundStatus === RefundStatus.PENDING_ADMIN)
+          return paginate([], 0, page, limit);
+
+        const isResolvedFilter =
+          refundStatus === RefundStatus.REFUNDED ||
+          refundStatus === RefundStatus.REJECTED;
+        const where: Prisma.OrderWhereInput = {
+          workshopId: workshop.id,
+          status,
+          ...(isResolvedFilter
+            ? {
+                refunds: {
+                  some: {
+                    forwardedAt: { not: null },
+                    status: refundStatus,
+                  },
+                },
+              }
+            : {
+                paymentStatus: 'PAID',
+                refunds: {
+                  some: {
+                    resolvedAt: null,
+                    status: refundStatus ?? {
+                      in: [
+                        RefundStatus.AWAITING_WORKSHOP,
+                        RefundStatus.WORKSHOP_SUBMITTED,
+                      ],
+                    },
+                  },
+                },
+              }),
+        };
+
+        const total = await tx.order.count({ where });
+        const skip = (page - 1) * limit;
+        const orders =
+          skip >= total
+            ? []
+            : await tx.order.findMany({
+                where,
+                include: orderInclude,
+                orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+                skip,
+                take: limit,
+              });
+        return paginate(
+          orders.map((order) => this.toResponse(order, UserRole.ARTISAN)),
+          total,
+          page,
+          limit,
+        );
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
+    );
+  }
+
+  private async validateRefundFiles(files: Express.Multer.File[]) {
+    if (!files.length) return [];
+    if (files.length > REFUND_IMAGE_LIMIT)
+      throw new BadRequestException(`Tối đa ${REFUND_IMAGE_LIMIT} ảnh mỗi lần`);
+    if (!this.images)
+      throw new ServiceUnavailableException('Chưa cấu hình kho ảnh riêng tư');
+    return Promise.all(
+      files.map((file) => this.images!.validateRefundImage(file)),
+    );
+  }
+
+  private async storeRefundBuffers(
+    buffers: Buffer[],
+    orderId: string,
+    folder: 'evidence' | 'proof',
+  ) {
+    if (!buffers.length) return [];
+    if (!this.images)
+      throw new ServiceUnavailableException('Chưa cấu hình kho ảnh riêng tư');
+    const keys: string[] = [];
+    try {
+      for (const buffer of buffers) {
+        const stored = await this.images.storePrivate(
+          buffer,
+          `refunds/${orderId}/${folder}`,
+        );
+        keys.push(stored.publicId ?? stored.key);
+      }
+      return keys;
+    } catch (error) {
+      await this.cleanupPrivateKeys(keys);
+      throw error;
+    }
+  }
+
+  private async cleanupPrivateKeys(keys: string[]) {
+    if (!keys.length || !this.images) return;
+    await Promise.allSettled(
+      keys.map((key) => this.images!.removeReference(key)),
     );
   }
 
@@ -793,22 +971,275 @@ export class OrdersService {
     return order;
   }
 
-  async requestRefund(user: AuthUser, id: string, reason: string) {
-    if (user.role !== 'BUYER' && user.role !== 'ADMIN')
+  async requestRefund(
+    user: AuthUser,
+    id: string,
+    dto: RequestRefundDto,
+    files: Express.Multer.File[] = [],
+  ) {
+    if (user.role !== UserRole.BUYER && user.role !== UserRole.ADMIN)
       throw new ForbiddenException();
-    return this.mutateOrder(async (tx) => {
-      const order = await this.lockPaidOrder(
-        tx,
-        id,
-        user.role === 'BUYER' ? user.id : undefined,
-      );
-      if (order.refunds[0] && !order.refunds[0].resolvedAt)
-        throw stateConflict();
-      const refund = await tx.orderRefund.create({
-        data: { orderId: id, requestedBy: user.id, reason },
-      });
-      return this.toResponse({ ...order, refunds: [refund] });
+
+    // Kiểm tra quyền và trạng thái đơn trước để tránh lộ thông tin hay ghi file rác khi 404/409.
+    const preview = await this.prisma.order.findFirst({
+      where: { id, ...(user.role === UserRole.BUYER && { buyerId: user.id }) },
+      include: orderInclude,
     });
+    if (!preview) throw new NotFoundException('Không tìm thấy đơn hàng');
+    if (
+      preview.paymentStatus !== PaymentStatus.PAID ||
+      preview.status === OrderStatus.CANCELLED ||
+      (preview.refunds[0] && !preview.refunds[0].resolvedAt)
+    )
+      throw stateConflict();
+
+    if (user.role === UserRole.BUYER && files.length < 1)
+      throw new BadRequestException(
+        'Vui lòng tải lên ít nhất 1 ảnh minh chứng',
+      );
+    const buffers = await this.validateRefundFiles(files);
+
+    const storedKeys = await this.storeRefundBuffers(buffers, id, 'evidence');
+    try {
+      const updated = await this.mutateOrder(async (tx) => {
+        const order = await this.lockPaidOrder(
+          tx,
+          id,
+          user.role === UserRole.BUYER ? user.id : undefined,
+        );
+        if (order.refunds[0] && !order.refunds[0].resolvedAt)
+          throw stateConflict();
+        const refund = await tx.orderRefund.create({
+          data: {
+            orderId: id,
+            status: RefundStatus.PENDING_ADMIN,
+            requestedBy: user.id,
+            reason: dto.reason,
+            bankBin: dto.bankBin,
+            bankAccountNumber: dto.bankAccountNumber,
+            bankAccountHolder: dto.bankAccountHolder,
+            ...(storedKeys.length > 0 && {
+              images: {
+                create: storedKeys.map((storageKey, sortOrder) => ({
+                  kind: RefundImageKind.BUYER_EVIDENCE,
+                  storageKey,
+                  sortOrder,
+                })),
+              },
+            }),
+          },
+          include: {
+            images: {
+              orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
+              select: { id: true, kind: true, sortOrder: true },
+            },
+          },
+        });
+        return { ...order, refunds: [refund] };
+      });
+      return this.toResponseWithQr(updated, user.role);
+    } catch (error) {
+      await this.cleanupPrivateKeys(storedKeys);
+      throw error;
+    }
+  }
+
+  /** Ban quản lý chấp nhận yêu cầu hoàn tiền và chuyển sang xưởng thực hiện. */
+  async forwardRefund(
+    adminId: string,
+    id: string,
+    refundId: string,
+    dto: ForwardRefundDto,
+  ) {
+    const updated = await this.mutateOrder(async (tx) => {
+      const order = await this.lockPaidOrder(tx, id);
+      const current = order.refunds[0];
+      if (
+        !current ||
+        current.id !== refundId.toLowerCase() ||
+        current.status !== RefundStatus.PENDING_ADMIN
+      )
+        throw stateConflict();
+      if (!bankAccountOf(current))
+        throw new ConflictException(
+          'Thiếu tài khoản nhận tiền. Hãy từ chối và yêu cầu khách gửi lại thông tin.',
+        );
+      await tx.orderRefund.update({
+        where: { id: current.id },
+        data: {
+          status: RefundStatus.AWAITING_WORKSHOP,
+          forwardedBy: adminId,
+          forwardedAt: new Date(),
+          adminNote: dto.note ?? null,
+        },
+      });
+      return tx.order.findUniqueOrThrow({
+        where: { id },
+        include: orderInclude,
+      });
+    });
+    return this.toResponseWithQr(updated, UserRole.ADMIN);
+  }
+
+  /** Xưởng hoàn tiền xong và gửi thông tin giao dịch (+ ảnh biên lai) lên lại BQL duyệt. */
+  async submitWorkshopRefund(
+    ownerId: string,
+    id: string,
+    refundId: string,
+    dto: SubmitWorkshopRefundDto,
+    files: Express.Multer.File[] = [],
+  ) {
+    // Kiểm tra sơ bộ trước khi ghi ảnh.
+    const preview = await this.prisma.order.findFirst({
+      where: { id, workshop: { ownerId } },
+      include: orderInclude,
+    });
+    if (!preview) throw new NotFoundException('Không tìm thấy đơn hàng');
+    const previewRefund = preview.refunds[0];
+    if (
+      preview.paymentStatus !== PaymentStatus.PAID ||
+      preview.status === OrderStatus.CANCELLED ||
+      !previewRefund ||
+      previewRefund.id !== refundId.toLowerCase() ||
+      previewRefund.status !== RefundStatus.AWAITING_WORKSHOP
+    )
+      throw stateConflict();
+    if (
+      (preview.status === OrderStatus.SHIPPING ||
+        preview.status === OrderStatus.DELIVERED) &&
+      dto.goodsReturned !== true
+    )
+      throw new BadRequestException(
+        'Cần xác nhận xưởng đã nhận lại tranh trước khi gửi thông tin hoàn tiền',
+      );
+
+    if (!files.length)
+      throw new BadRequestException(
+        'Cần ít nhất một ảnh biên lai chuyển khoản',
+      );
+    const buffers = await this.validateRefundFiles(files);
+    const storedKeys = await this.storeRefundBuffers(buffers, id, 'proof');
+    try {
+      const updated = await this.mutateOrder(async (tx) => {
+        const order = await this.lockOwned(tx, ownerId, id);
+        const current = order.refunds[0];
+        if (
+          order.paymentStatus !== PaymentStatus.PAID ||
+          order.status === OrderStatus.CANCELLED ||
+          !current ||
+          current.id !== refundId.toLowerCase() ||
+          current.status !== RefundStatus.AWAITING_WORKSHOP
+        )
+          throw stateConflict();
+        if (
+          (order.status === OrderStatus.SHIPPING ||
+            order.status === OrderStatus.DELIVERED) &&
+          dto.goodsReturned !== true
+        )
+          throw new BadRequestException(
+            'Cần xác nhận xưởng đã nhận lại tranh trước khi gửi thông tin hoàn tiền',
+          );
+        try {
+          await tx.orderRefund.update({
+            where: { id: current.id },
+            data: {
+              status: RefundStatus.WORKSHOP_SUBMITTED,
+              workshopSubmittedBy: ownerId,
+              workshopSubmittedAt: new Date(),
+              reference: dto.reference,
+              workshopNote: dto.note ?? null,
+              goodsReturned: dto.goodsReturned === true,
+              ...(storedKeys.length > 0 && {
+                images: {
+                  create: storedKeys.map((storageKey, sortOrder) => ({
+                    kind: RefundImageKind.WORKSHOP_PROOF,
+                    storageKey,
+                    sortOrder,
+                  })),
+                },
+              }),
+            },
+          });
+        } catch (error) {
+          if (
+            error instanceof Prisma.PrismaClientKnownRequestError &&
+            error.code === 'P2002'
+          )
+            throw new ConflictException('Mã giao dịch hoàn tiền đã sử dụng');
+          throw error;
+        }
+        return tx.order.findUniqueOrThrow({
+          where: { id },
+          include: orderInclude,
+        });
+      });
+      return this.toResponseWithQr(updated, UserRole.ARTISAN);
+    } catch (error) {
+      await this.cleanupPrivateKeys(storedKeys);
+      throw error;
+    }
+  }
+
+  /** Ban quản lý yêu cầu xưởng kiểm tra và gửi lại thông tin giao dịch hoàn tiền. */
+  async returnRefundToWorkshop(
+    adminId: string,
+    id: string,
+    refundId: string,
+    reason: string,
+  ) {
+    const updated = await this.mutateOrder(async (tx) => {
+      const order = await this.lockPaidOrder(tx, id);
+      const current = order.refunds[0];
+      if (
+        !current ||
+        current.id !== refundId.toLowerCase() ||
+        current.status !== RefundStatus.WORKSHOP_SUBMITTED
+      )
+        throw stateConflict();
+      if (
+        !current.reference ||
+        !current.workshopSubmittedAt ||
+        !current.workshopSubmittedBy
+      )
+        throw stateConflict();
+      const entry = await tx.refundReturn.create({
+        data: {
+          refundId: current.id,
+          reference: current.reference,
+          note: current.workshopNote,
+          goodsReturned: current.goodsReturned,
+          submittedAt: current.workshopSubmittedAt,
+          submittedBy: current.workshopSubmittedBy,
+          reason,
+          returnedBy: adminId,
+        },
+      });
+      await tx.orderRefundImage.updateMany({
+        where: {
+          refundId: current.id,
+          kind: RefundImageKind.WORKSHOP_PROOF,
+          returnId: null,
+        },
+        data: { returnId: entry.id },
+      });
+      await tx.orderRefund.update({
+        where: { id: current.id },
+        data: {
+          status: RefundStatus.AWAITING_WORKSHOP,
+          workshopSubmittedBy: null,
+          workshopSubmittedAt: null,
+          reference: null,
+          workshopNote: null,
+          goodsReturned: false,
+          adminNote: reason,
+        },
+      });
+      return tx.order.findUniqueOrThrow({
+        where: { id },
+        include: orderInclude,
+      });
+    });
+    return this.toResponseWithQr(updated, UserRole.ADMIN);
   }
 
   async resolveRefund(
@@ -828,19 +1259,46 @@ export class OrdersService {
         throw stateConflict();
       const resolved = { resolvedBy: adminId, resolvedAt: new Date() };
       if ('reason' in dto) {
-        const refund = await tx.orderRefund.update({
+        if (
+          current.status !== RefundStatus.PENDING_ADMIN &&
+          current.status !== RefundStatus.AWAITING_WORKSHOP
+        )
+          throw stateConflict();
+        await tx.orderRefund.update({
           where: { id: current.id },
-          data: { ...resolved, rejection: dto.reason },
+          data: {
+            status: RefundStatus.REJECTED,
+            ...resolved,
+            rejection: dto.reason,
+          },
         });
-        return this.toResponse({ ...order, refunds: [refund] });
+        const updated = await tx.order.findUniqueOrThrow({
+          where: { id },
+          include: orderInclude,
+        });
+        return this.toResponse(updated, UserRole.ADMIN);
       }
+      if (current.status !== RefundStatus.WORKSHOP_SUBMITTED)
+        throw stateConflict();
+      if (
+        !current.images.some(
+          (image) => image.kind === RefundImageKind.WORKSHOP_PROOF,
+        )
+      )
+        throw new ConflictException(
+          'Yêu cầu xưởng gửi lại biên lai trước khi xác nhận',
+        );
       if (dto.refundedAmount !== order.totalAmount.toFixed(2))
         throw new BadRequestException(
           'Phải hoàn toàn bộ tổng tiền gồm phí vận chuyển',
         );
+      const reference = dto.reference?.trim() || current.reference;
+      if (!reference)
+        throw new BadRequestException('Cần mã giao dịch hoàn tiền');
+      const goodsReturned = dto.goodsReturned ?? current.goodsReturned;
       if (
         (order.status === 'SHIPPING' || order.status === 'DELIVERED') &&
-        dto.goodsReturned !== true
+        goodsReturned !== true
       )
         throw new BadRequestException(
           'Cần xác nhận đã nhận lại hàng trước khi hoàn kho',
@@ -849,10 +1307,11 @@ export class OrdersService {
         await tx.orderRefund.update({
           where: { id: current.id },
           data: {
+            status: RefundStatus.REFUNDED,
             ...resolved,
-            reference: dto.reference,
+            reference,
             amount: order.totalAmount,
-            goodsReturned: dto.goodsReturned === true,
+            goodsReturned,
           },
         });
       } catch (error) {
@@ -874,8 +1333,62 @@ export class OrdersService {
         },
         include: orderInclude,
       });
-      return this.toResponse(updated);
+      return this.toResponse(updated, UserRole.ADMIN);
     });
+  }
+
+  async refundImage(
+    user: AuthUser,
+    orderId: string,
+    refundId: string,
+    imageId: string,
+  ) {
+    if (!this.images)
+      throw new ServiceUnavailableException('Chưa cấu hình kho ảnh riêng tư');
+    const image = await this.prisma.orderRefundImage.findFirst({
+      where: {
+        id: imageId,
+        refundId,
+        refund: { orderId },
+      },
+      omit: { storageKey: false },
+      include: {
+        refund: {
+          select: {
+            status: true,
+            forwardedAt: true,
+            order: {
+              select: {
+                buyerId: true,
+                workshop: { select: { ownerId: true } },
+              },
+            },
+          },
+        },
+      },
+    });
+    if (!image) throw new NotFoundException('Không tìm thấy ảnh');
+
+    if (image.returnId && user.role !== UserRole.ADMIN)
+      throw new NotFoundException('Không tìm thấy ảnh');
+    const { refund } = image;
+    const allowed =
+      user.role === UserRole.ADMIN ||
+      (user.role === UserRole.BUYER &&
+        refund.order.buyerId === user.id &&
+        (image.kind === RefundImageKind.BUYER_EVIDENCE ||
+          refund.status === RefundStatus.WORKSHOP_SUBMITTED ||
+          refund.status === RefundStatus.REFUNDED)) ||
+      (user.role === UserRole.ARTISAN &&
+        refund.order.workshop.ownerId === user.id &&
+        refund.forwardedAt !== null &&
+        (refund.status === RefundStatus.AWAITING_WORKSHOP ||
+          refund.status === RefundStatus.WORKSHOP_SUBMITTED ||
+          (refund.status === RefundStatus.REFUNDED &&
+            image.kind === RefundImageKind.WORKSHOP_PROOF)));
+
+    if (!allowed) throw new NotFoundException('Không tìm thấy ảnh');
+    return this.images.streamPrivate(image.storageKey);
   }
 
   private async mutateOrder<T>(
@@ -1141,6 +1654,47 @@ export class OrdersService {
     viewerRole: UserRole = UserRole.BUYER,
   ) {
     const refund = order.refunds?.[0];
+    const isAdmin = viewerRole === UserRole.ADMIN;
+    const isBuyer = viewerRole === UserRole.BUYER;
+    const isArtisan = viewerRole === UserRole.ARTISAN;
+    const forwarded = Boolean(refund?.forwardedAt);
+    const refundBank = refund ? bankAccountOf(refund) : null;
+    const canSeeBuyerDetails =
+      isAdmin ||
+      isBuyer ||
+      (isArtisan &&
+        forwarded &&
+        (refund?.status === RefundStatus.AWAITING_WORKSHOP ||
+          refund?.status === RefundStatus.WORKSHOP_SUBMITTED));
+    const canSeeAdminNote = isAdmin || (isArtisan && forwarded);
+    const canSeeTransfer =
+      (isArtisan || isAdmin) &&
+      refund?.status === RefundStatus.AWAITING_WORKSHOP &&
+      refundBank !== null;
+    const canSeeWorkshopSubmission =
+      isAdmin ||
+      (isArtisan && forwarded) ||
+      (isBuyer && refund?.status === RefundStatus.REFUNDED);
+    const canSeeProofImages =
+      isAdmin ||
+      (isArtisan && forwarded) ||
+      (isBuyer &&
+        (refund?.status === RefundStatus.WORKSHOP_SUBMITTED ||
+          refund?.status === RefundStatus.REFUNDED));
+    const allImages = refund?.images ?? [];
+    const evidenceImages = allImages
+      .filter((img) => img.kind === RefundImageKind.BUYER_EVIDENCE)
+      .map((img) => ({
+        id: img.id,
+        url: `/api/orders/${order.id}/refunds/${refund!.id}/images/${img.id}`,
+      }));
+    const proofImages = allImages
+      .filter((img) => img.kind === RefundImageKind.WORKSHOP_PROOF)
+      .map((img) => ({
+        id: img.id,
+        url: `/api/orders/${order.id}/refunds/${refund!.id}/images/${img.id}`,
+      }));
+
     return {
       id: order.id,
       orderCode: order.orderCode,
@@ -1167,13 +1721,23 @@ export class OrdersService {
       refund: refund
         ? {
             id: refund.id,
-            status: !refund.resolvedAt
-              ? 'PENDING'
-              : refund.rejection
-                ? 'REJECTED'
-                : 'REFUNDED',
+            status: refund.status,
             requestedAt: refund.requestedAt,
             reason: refund.reason,
+            bank:
+              canSeeBuyerDetails && (!isArtisan || canSeeTransfer)
+                ? refundBank
+                : null,
+            transferContent: canSeeTransfer ? `HOAN ${order.orderCode}` : null,
+            transferQr: null as string | null,
+            evidenceImages: canSeeBuyerDetails ? evidenceImages : [],
+            forwardedAt: refund.forwardedAt,
+            adminNote: canSeeAdminNote ? refund.adminNote : null,
+            workshopSubmittedAt: refund.workshopSubmittedAt,
+            workshopNote: canSeeWorkshopSubmission ? refund.workshopNote : null,
+            reference: canSeeWorkshopSubmission ? refund.reference : null,
+            goodsReturned: refund.goodsReturned,
+            proofImages: canSeeProofImages ? proofImages : [],
             resolvedAt: refund.resolvedAt,
             rejection: refund.rejection,
             amount: refund.amount?.toFixed(2) ?? null,

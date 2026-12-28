@@ -128,6 +128,24 @@ enum PaymentStatus {
   @@map("payment_status")
 }
 
+/// Quy trình hoàn tiền nhiều bước: Khách gửi -> BQL chuyển xưởng -> Xưởng hoàn & gửi giao dịch -> BQL duyệt hoàn tất.
+enum RefundStatus {
+  PENDING_ADMIN
+  AWAITING_WORKSHOP
+  WORKSHOP_SUBMITTED
+  REFUNDED
+  REJECTED
+
+  @@map("refund_status")
+}
+
+enum RefundImageKind {
+  BUYER_EVIDENCE
+  WORKSHOP_PROOF
+
+  @@map("refund_image_kind")
+}
+
 // ───────────────────── 01. TÀI KHOẢN ─────────────────────
 
 model User {
@@ -150,6 +168,8 @@ model User {
 
   verifiedCertificates WorkshopCertificate[]
   requestedRefunds     OrderRefund[]         @relation("RefundRequester")
+  forwardedRefunds     OrderRefund[]         @relation("RefundForwarder")
+  submittedRefunds     OrderRefund[]         @relation("RefundWorkshopSubmitter")
   resolvedRefunds      OrderRefund[]         @relation("RefundResolver")
 
   @@map("users")
@@ -492,26 +512,77 @@ model Order {
   @@map("orders")
 }
 
-/// Nhật ký hoàn toàn bộ tiền. Mỗi đơn chỉ có một yêu cầu đang chờ.
+/// Nhật ký hoàn toàn bộ tiền. Mỗi đơn chỉ có một yêu cầu đang mở (resolved_at IS NULL).
 model OrderRefund {
-  id            String    @id @default(uuid()) @db.Uuid
-  orderId       String    @map("order_id") @db.Uuid
-  requestedBy   String    @map("requested_by") @db.Uuid
-  requestedAt   DateTime  @default(now()) @map("requested_at")
-  reason        String    @db.VarChar(500)
-  resolvedBy    String?   @map("resolved_by") @db.Uuid
-  resolvedAt    DateTime? @map("resolved_at")
-  rejection     String?   @db.VarChar(500)
-  reference     String?   @unique @db.VarChar(160)
-  amount        Decimal?  @db.Decimal(14, 2)
-  goodsReturned Boolean   @default(false) @map("goods_returned")
+  id                  String       @id @default(uuid()) @db.Uuid
+  orderId             String       @map("order_id") @db.Uuid
+  status              RefundStatus @default(PENDING_ADMIN)
+  requestedBy         String       @map("requested_by") @db.Uuid
+  requestedAt         DateTime     @default(now()) @map("requested_at")
+  reason              String       @db.VarChar(500)
+  /// Tài khoản nhận tiền hoàn của khách. CHECK order_refunds_bank_account_complete: đủ cả ba hoặc trống cả ba
+  bankBin             String?      @map("bank_bin") @db.VarChar(6)
+  bankAccountNumber   String?      @map("bank_account_number") @db.VarChar(19)
+  bankAccountHolder   String?      @map("bank_account_holder") @db.VarChar(100)
+  forwardedBy         String?      @map("forwarded_by") @db.Uuid
+  forwardedAt         DateTime?    @map("forwarded_at")
+  adminNote           String?      @map("admin_note") @db.VarChar(500)
+  workshopSubmittedBy String?      @map("workshop_submitted_by") @db.Uuid
+  workshopSubmittedAt DateTime?    @map("workshop_submitted_at")
+  workshopNote        String?      @map("workshop_note") @db.VarChar(500)
+  resolvedBy          String?      @map("resolved_by") @db.Uuid
+  resolvedAt          DateTime?    @map("resolved_at")
+  rejection           String?      @db.VarChar(500)
+  reference           String?      @unique @db.VarChar(160)
+  amount              Decimal?     @db.Decimal(14, 2)
+  goodsReturned       Boolean      @default(false) @map("goods_returned")
 
-  order     Order @relation(fields: [orderId], references: [id], onDelete: Restrict)
-  requester User  @relation("RefundRequester", fields: [requestedBy], references: [id], onDelete: Restrict)
-  resolver  User? @relation("RefundResolver", fields: [resolvedBy], references: [id], onDelete: Restrict)
+  order             Order              @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  requester         User               @relation("RefundRequester", fields: [requestedBy], references: [id], onDelete: Restrict)
+  forwarder         User?              @relation("RefundForwarder", fields: [forwardedBy], references: [id], onDelete: Restrict)
+  workshopSubmitter User?              @relation("RefundWorkshopSubmitter", fields: [workshopSubmittedBy], references: [id], onDelete: Restrict)
+  resolver          User?              @relation("RefundResolver", fields: [resolvedBy], references: [id], onDelete: Restrict)
+  images            OrderRefundImage[]
+  returns           RefundReturn[]
 
   @@index([orderId, requestedAt])
+  @@index([status, requestedAt])
   @@map("order_refunds")
+}
+
+/// Lịch sử biên lai bị trả lại, chỉ BQL được truy cập.
+model RefundReturn {
+  id String @id @default(uuid()) @db.Uuid
+  refundId String @map("refund_id") @db.Uuid
+  refund OrderRefund @relation(fields: [refundId], references: [id], onDelete: Restrict)
+  reference String @db.VarChar(160)
+  note String? @db.VarChar(500)
+  goodsReturned Boolean @map("goods_returned")
+  submittedBy String @map("submitted_by") @db.Uuid
+  submittedAt DateTime @map("submitted_at")
+  returnedBy String @map("returned_by") @db.Uuid
+  returnedAt DateTime @default(now()) @map("returned_at")
+  reason String @db.VarChar(500)
+  images OrderRefundImage[]
+  @@index([refundId, returnedAt])
+  @@map("refund_returns")
+}
+
+/// Ảnh minh chứng của khách và ảnh biên lai giao dịch hoàn tiền của xưởng (lưu kho riêng tư).
+model OrderRefundImage {
+  returnId String? @map("return_id") @db.Uuid
+  archivedBy RefundReturn? @relation(fields: [returnId], references: [id], onDelete: Restrict)
+  id         String          @id @default(uuid()) @db.Uuid
+  refundId   String          @map("refund_id") @db.Uuid
+  kind       RefundImageKind
+  storageKey String          @unique @map("storage_key") @db.VarChar(220)
+  sortOrder  Int             @default(0) @map("sort_order")
+  createdAt  DateTime        @default(now()) @map("created_at")
+
+  refund OrderRefund @relation(fields: [refundId], references: [id], onDelete: Cascade)
+
+  @@index([refundId, kind])
+  @@map("order_refund_images")
 }
 
 /// Snapshot đơn giá/thành tiền; service gộp hoặc từ chối artwork trùng trong request.

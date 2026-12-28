@@ -15,6 +15,7 @@ import type { ComponentType } from 'react'
 import { createBrowserRouter } from 'react-router-dom'
 import { AppLoading } from '@/components/common/AppLoading'
 import { PendingOrdersBadge } from '@/features/orders/components/PendingOrdersBadge'
+import { PendingWorkshopRefundsBadge } from '@/features/orders/components/PendingWorkshopRefundsBadge'
 import { DashboardLayout, type DashboardNavItem } from '@/layouts/DashboardLayout'
 import { PublicLayout } from '@/layouts/PublicLayout'
 import { RequireRole } from '@/routes/RequireRole'
@@ -31,6 +32,7 @@ const artisanNav: DashboardNavItem[] = [
   { to: '/artisan/artworks', label: 'Tác phẩm', icon: Image },
   { to: '/artisan/batches', label: 'Lô sản xuất & QR', icon: QrCode },
   { to: '/artisan/orders', label: 'Đơn bán lẻ', icon: ShoppingBag, badge: PendingOrdersBadge },
+  { to: '/artisan/refunds', label: 'Hoàn tiền', icon: Undo2, badge: PendingWorkshopRefundsBadge },
   { to: '/artisan/invitations', label: 'Yêu cầu báo giá', icon: ClipboardList },
 ]
 
@@ -91,6 +93,7 @@ export const router = createBrowserRouter([
           { path: 'batches/:id', lazy: page(() => import('@/features/traceability/pages/BatchDetailPage')) },
           { path: 'orders', lazy: page(() => import('@/features/orders/pages/WorkshopOrdersPage')) },
           { path: 'orders/:id', lazy: page(() => import('@/features/orders/pages/OrderDetailPage')) },
+          { path: 'refunds', lazy: page(() => import('@/features/orders/pages/WorkshopRefundsPage')) },
           { path: 'invitations', lazy: page(() => import('@/features/bids/pages/InvitationsPage')) },
         ],
       },

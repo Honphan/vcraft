@@ -109,6 +109,7 @@ export function apiDocument(app: INestApplication): OpenAPIObject {
         method === 'get' &&
         (path.endsWith('/qr') ||
           path.endsWith('/reference-image') ||
+          path.endsWith('/images/{imageId}') ||
           path.includes('/trace/images/'))
       ) {
         const mime = path.endsWith('/qr') ? 'image/png' : 'image/webp';

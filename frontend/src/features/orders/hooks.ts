@@ -1,7 +1,8 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useEffect } from 'react'
 import { artworkKeys } from '@/features/artworks/hooks'
 import type { CartItem } from '@/stores/cart.store'
-import type { OrderStatus } from '@/types/enums'
+import { RefundStatus, type OrderStatus } from '@/types/enums'
 import {
   ordersApi,
   type OrderAction,
@@ -9,6 +10,8 @@ import {
   type OrderListScope,
   type OrderScope,
   type RefundDecision,
+  type RefundRequestPayload,
+  type WorkshopRefundSubmitPayload,
 } from './api'
 
 const POLL_MS = 60_000
@@ -18,7 +21,10 @@ export const orderKeys = {
   preview: (items: CartItem[]) => ['orders', 'preview', items] as const,
   list: (scope: OrderListScope, params: object) => ['orders', 'list', scope, params] as const,
   count: (status: OrderStatus) => ['orders', 'count', status] as const,
+  workshopRefundCount: ['orders', 'workshop-refund-count'] as const,
   detail: (id: string) => ['orders', 'detail', id] as const,
+  refundImage: (orderId: string, refundId: string, imageId: string) =>
+    ['orders', 'refund-image', orderId, refundId, imageId] as const,
 }
 
 export const useOrders = (scope: OrderListScope, params: OrderListParams) =>
@@ -26,8 +32,8 @@ export const useOrders = (scope: OrderListScope, params: OrderListParams) =>
     queryKey: orderKeys.list(scope, params),
     queryFn: () => ordersApi.list(scope, params),
     refetchOnWindowFocus: 'always',
-    // Đơn quá hạn tự huỷ, nên danh sách của xưởng phải tự cập nhật
-    refetchInterval: scope === 'workshop' ? POLL_MS : false,
+    // Đơn quá hạn tự huỷ hoặc BQL chuyển hoàn tiền, nên danh sách của xưởng tự cập nhật
+    refetchInterval: scope === 'workshop' || scope === 'workshopRefunds' ? POLL_MS : false,
   })
 
 /** Số đơn của xưởng ở một trạng thái, tự cập nhật mỗi phút. */
@@ -40,6 +46,18 @@ export const useWorkshopOrderCount = (status: OrderStatus) =>
     refetchInterval: (query) => (query.state.status === 'error' ? false : POLL_MS),
   })
 
+/** Số yêu cầu hoàn tiền BQL đã chuyển xuống xưởng và đang chờ xưởng thực hiện. */
+export const useWorkshopRefundCount = () =>
+  useQuery({
+    queryKey: orderKeys.workshopRefundCount,
+    queryFn: () =>
+      ordersApi
+        .list('workshopRefunds', { limit: 1, refundStatus: RefundStatus.AWAITING_WORKSHOP })
+        .then((data) => data.meta.total),
+    refetchOnWindowFocus: 'always',
+    refetchInterval: (query) => (query.state.status === 'error' ? false : POLL_MS),
+  })
+
 export const useOrder = (id: string) =>
   useQuery({
     queryKey: orderKeys.detail(id),
@@ -49,6 +67,24 @@ export const useOrder = (id: string) =>
     // Khách vừa chuyển khoản để mở trang chờ xưởng xác nhận
     refetchInterval: (query) => (query.state.data?.bankTransfer ? POLL_MS : false),
   })
+
+/** Tải ảnh minh chứng/biên lai hoàn tiền riêng tư, tự thu hồi object URL khi unmount. */
+export function useRefundImage(orderId: string, refundId: string, imageId: string) {
+  const query = useQuery({
+    queryKey: orderKeys.refundImage(orderId, refundId, imageId),
+    queryFn: () => ordersApi.refundImageUrl(orderId, refundId, imageId),
+    enabled: Boolean(orderId && refundId && imageId),
+    staleTime: Infinity,
+    gcTime: 0,
+  })
+  useEffect(() => {
+    const url = query.data
+    return () => {
+      if (url) URL.revokeObjectURL(url)
+    }
+  }, [query.data])
+  return query
+}
 
 /** Giá, phí vận chuyển và tồn kho do backend tính; giỏ hàng không tự cộng. */
 export const useOrderPreview = (items: CartItem[], enabled: boolean) =>
@@ -93,7 +129,18 @@ export const useAssignOrderItemBatch = (orderId: string) =>
   )
 
 export const useRequestRefund = (id: string) =>
-  useOrderMutation((reason: string) => ordersApi.requestRefund(id, reason))
+  useOrderMutation((payload: RefundRequestPayload) => ordersApi.requestRefund(id, payload))
+
+export const useForwardRefund = (id: string, refundId: string) =>
+  useOrderMutation((note?: string) => ordersApi.forwardRefund(id, refundId, note))
+
+export const useSubmitWorkshopRefund = (id: string, refundId: string) =>
+  useOrderMutation((payload: WorkshopRefundSubmitPayload) =>
+    ordersApi.submitWorkshopRefund(id, refundId, payload),
+  )
+
+export const useReturnRefundToWorkshop = (id: string, refundId: string) =>
+  useOrderMutation((reason: string) => ordersApi.returnRefundToWorkshop(id, refundId, reason))
 
 export const useResolveRefund = (id: string, refundId: string) =>
   useOrderMutation((body: RefundDecision) => ordersApi.resolveRefund(id, refundId, body))

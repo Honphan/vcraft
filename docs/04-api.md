@@ -168,6 +168,7 @@ Bảng này được sinh tự động từ code. Khi đổi API, chạy `npm ru
 | DELETE | `/api/admin/news/{id}/cover` | ADMIN | — | 200 |
 | GET | `/api/orders/mine` | BUYER | — | 200 |
 | GET | `/api/artisan/orders` | ARTISAN | — | 200 |
+| GET | `/api/artisan/orders/refunds` | ARTISAN | — | 200 |
 | GET | `/api/orders/{id}` | BUYER, ARTISAN, ADMIN | — | 200 |
 | POST | `/api/artisan/orders/{id}/payment` | ARTISAN | ConfirmPaymentDto | 200 |
 | POST | `/api/artisan/orders/{id}/confirm` | ARTISAN | — | 200 |
@@ -175,11 +176,15 @@ Bảng này được sinh tự động từ code. Khi đổi API, chạy `npm ru
 | POST | `/api/artisan/orders/{id}/ship` | ARTISAN | — | 200 |
 | POST | `/api/artisan/orders/{id}/deliver` | ARTISAN | — | 200 |
 | PATCH | `/api/artisan/orders/{id}/items/{itemId}/batch` | ARTISAN | AssignOrderItemBatchDto | 200 |
+| POST | `/api/artisan/orders/{id}/refunds/{refundId}/submit` | ARTISAN | reference, images | 200 |
 | POST | `/api/orders` | BUYER | CreateOrderDto | 200, 201 |
 | POST | `/api/orders/preview` | BUYER | PreviewCartDto | 200 |
-| POST | `/api/orders/{id}/refunds` | BUYER, ADMIN | RefundReasonDto | 201 |
+| POST | `/api/orders/{id}/refunds` | BUYER, ADMIN | reason, bankBin, bankAccountNumber, bankAccountHolder | 201 |
+| GET | `/api/orders/{id}/refunds/{refundId}/images/{imageId}` | BUYER, ARTISAN, ADMIN | — | 200 |
 | GET | `/api/admin/orders` | ADMIN | — | 200 |
 | GET | `/api/admin/orders/refunds` | ADMIN | — | 200 |
+| POST | `/api/admin/orders/{id}/refunds/{refundId}/forward` | ADMIN | ForwardRefundDto | 200 |
+| POST | `/api/admin/orders/{id}/refunds/{refundId}/return-to-workshop` | ADMIN | RefundReasonDto | 200 |
 | POST | `/api/admin/orders/{id}/refunds/{refundId}/confirm` | ADMIN | ConfirmRefundDto | 200 |
 | POST | `/api/admin/orders/{id}/refunds/{refundId}/reject` | ADMIN | RefundReasonDto | 200 |
 | POST | `/api/orders/{id}/cancel` | BUYER | CancelOrderDto | 200 |

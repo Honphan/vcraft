@@ -44,7 +44,11 @@ export class ImageProcessingService {
     private readonly config: ConfigService = new ConfigService(),
   ) {}
 
-  async validateImage(file: Express.Multer.File) {
+  async validateImage(
+    file: Express.Multer.File,
+    options?: { minDimension?: number },
+  ) {
+    const minDimension = options?.minDimension ?? 400;
     if (!file?.buffer?.length) throw new BadRequestException('Thiếu ảnh');
     const maxMb = this.config.get<number>('upload.maxMb') ?? 10;
     if (
@@ -72,7 +76,7 @@ export class ImageProcessingService {
     if (
       !width ||
       !height ||
-      Math.min(width, height) < 400 ||
+      Math.min(width, height) < minDimension ||
       Math.max(width, height) > 6000 ||
       width * height > 20_000_000
     )
@@ -131,6 +135,11 @@ export class ImageProcessingService {
 
   async storeReference(file: Express.Multer.File, id: string) {
     return this.storePrivate(await this.validateImage(file), `rfqs/${id}`);
+  }
+
+  /** Ảnh chụp màn hình / hóa đơn hoàn tiền có thể nhỏ hơn ảnh trưng bày (từ 100px mỗi cạnh). */
+  validateRefundImage(file: Express.Multer.File) {
+    return this.validateImage(file, { minDimension: 100 });
   }
 
   async streamPrivate(key: string) {

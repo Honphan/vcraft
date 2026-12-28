@@ -80,6 +80,15 @@ export type PaymentMethod = (typeof PaymentMethod)[keyof typeof PaymentMethod]
 export const PaymentStatus = { UNPAID: 'UNPAID', PAID: 'PAID', REFUNDED: 'REFUNDED' } as const
 export type PaymentStatus = (typeof PaymentStatus)[keyof typeof PaymentStatus]
 
+export const RefundStatus = {
+  PENDING_ADMIN: 'PENDING_ADMIN',
+  AWAITING_WORKSHOP: 'AWAITING_WORKSHOP',
+  WORKSHOP_SUBMITTED: 'WORKSHOP_SUBMITTED',
+  REFUNDED: 'REFUNDED',
+  REJECTED: 'REJECTED',
+} as const
+export type RefundStatus = (typeof RefundStatus)[keyof typeof RefundStatus]
+
 /** Nhãn riêng cho đơn mua lẻ: PENDING ở đây là chờ xưởng, không phải chờ duyệt. */
 export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
   PENDING: 'Chờ xác nhận',
@@ -99,6 +108,14 @@ export const PAYMENT_STATUS_LABELS: Record<PaymentStatus, string> = {
   UNPAID: 'Chưa thanh toán',
   PAID: 'Đã thanh toán',
   REFUNDED: 'Đã hoàn tiền',
+}
+
+export const REFUND_STATUS_LABELS: Record<RefundStatus, string> = {
+  PENDING_ADMIN: 'Chờ BQL duyệt',
+  AWAITING_WORKSHOP: 'Chờ xưởng hoàn tiền',
+  WORKSHOP_SUBMITTED: 'Chờ BQL duyệt hoàn tất',
+  REFUNDED: 'Đã hoàn tiền',
+  REJECTED: 'Từ chối hoàn tiền',
 }
 
 /** Nhãn tiếng Việt để hiển thị */
@@ -133,4 +150,8 @@ export const LABELS: Record<string, string> = {
   SUBMITTED: 'Đã gửi giá',
   WITHDRAWN: 'Đã rút',
   ASSIGNED: 'Đã giao việc',
+  PENDING_ADMIN: 'Chờ BQL duyệt',
+  AWAITING_WORKSHOP: 'Chờ xưởng hoàn tiền',
+  WORKSHOP_SUBMITTED: 'Chờ BQL duyệt hoàn tất',
+  REFUNDED: 'Đã hoàn tiền',
 }
